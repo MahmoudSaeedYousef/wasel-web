@@ -83,6 +83,14 @@ try {
     assert.ok(readFileSync(path, "utf8").includes("useAuth"), `${path} missing useAuth`);
   }
 
+  // عقد nginx: alias بمجموعة التقاط + try_files في location regex
+  // بيرجع 404 لكل ملف ثابت (خطوط أيقونات وصور مدمجة) حتى لو موجود.
+  const nginx = readFileSync("deploy/nginx-wasel-locations.conf", "utf8");
+  assert.ok(!/alias [^;]*\$1;[\s\S]{0,200}?try_files/.test(nginx),
+    "nginx /app regex alias must not use try_files");
+  for (const s of ["/app/assets/FontManifest.json", "/app/assets/AssetManifest.bin"])
+    assert.ok(nginx.includes(s), `nginx missing ${s}`);
+
   console.log("SMOKE OK");
 } finally {
   web?.kill("SIGTERM");
