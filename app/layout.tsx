@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./globals.css";
+import { Logo } from "@/components/brand";
+import { fetchSettings, SITE_URL } from "@/lib/api";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: { default: "واصل — تبرعك يوصل وتشوف إثبات وصوله", template: "%s | واصل" },
+  description: "واصل يربط أسر القرية المحتاجة بالمتبرعين، بحالات موثقة من لجنة زكاة زاوية البقلي. مفيش نسبة بتتاخد من تبرعك.",
+  openGraph: { siteName: "واصل", locale: "ar_EG", type: "website" },
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const settings = await fetchSettings();
+  const wa = settings?.supportWhatsAppNumber;
+  return (
+    <html lang="ar" dir="rtl">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Baloo+Bhaijaan+2:wght@700;800&display=swap" rel="stylesheet" />
+      </head>
+      <body>
+        <header className="site">
+          <div className="wrap topbar">
+            <Link className="brand" href="/">
+              <Logo />
+              <span><span className="name">واصل</span><br /><span className="sub">{settings?.villageName ?? "زاوية البقلي"}</span></span>
+            </Link>
+            <nav className="main">
+              <Link href="/cases">الحالات</Link>
+              <Link href="/donate">تبرع عام</Link>
+              <Link href="/track">تابع تبرعك</Link>
+              <Link href="/create-case">اطلب مساعدة</Link>
+              <Link href="/my">أثري</Link>
+            </nav>
+            <Link className="btn btn-ghost" href="/login">سجّل دخول</Link>
+          </div>
+        </header>
+        <main>{children}</main>
+        <footer className="site">
+          <div className="wrap">
+            <div><b style={{ color: "#fff" }}>واصل</b> — تحت إشراف {settings?.committeeName ?? "لجنة زكاة زاوية البقلي"}<br />مفيش نسبة بتتاخد من تبرعك، ومصاريف التشغيل منفصلة.</div>
+            <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
+              <Link href="/terms">الشروط</Link>
+              <Link href="/privacy">الخصوصية</Link>
+              {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">كلمنا واتساب</a>}
+              <Link href="/track">تابع تبرعك</Link>
+            </div>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}
