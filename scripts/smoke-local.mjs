@@ -83,12 +83,35 @@ try {
     assert.ok(readFileSync(path, "utf8").includes("useAuth"), `${path} missing useAuth`);
   }
 
-  // عقد nginx: alias بمجموعة التقاط + try_files في location regex
-  // بيرجع 404 لكل ملف ثابت (خطوط أيقونات وصور مدمجة) حتى لو موجود.
+  // عقد nginx: Flutter Web على app.orderly365.top، و/app/ على wasel
+  // مجرد تحويل دائم 301 ليه مع الحفاظ على باقي المسار والـquery string
+  // (فـ/app/c/{id} يروح https://app.orderly365.top/c/{id}). ممنوع رجوع
+  // خدمة ملفات Flutter من wasel: لا alias لملفات الإصدار، ولا try_files
+  // لشل /app/، ولا ملف FCM service worker على جذر wasel.
   const nginx = readFileSync("deploy/nginx-wasel-locations.conf", "utf8");
-  assert.ok(!/alias [^;]*\$1;[\s\S]{0,200}?try_files/.test(nginx),
-    "nginx /app regex alias must not use try_files");
-  for (const s of ["/app/assets/FontManifest.json", "/app/assets/AssetManifest.bin"])
+  assert.ok(nginx.includes("location = /app {"),
+    "nginx missing exact /app redirect location");
+  assert.ok(nginx.includes(
+    "return 301 https://app.orderly365.top/$is_args$args;"),
+    "nginx /app must 301 to app root preserving query string");
+  assert.ok(nginx.includes("location /app/ {"),
+    "nginx missing /app/ redirect location");
+  assert.ok(nginx.includes(
+    "rewrite ^/app/(.*)$ https://app.orderly365.top/$1 permanent;"),
+    "nginx /app/ must 301 to app preserving the rest of the path");
+  assert.ok(!nginx.includes("alias"),
+    "nginx must not serve Flutter files via alias on wasel");
+  assert.ok(!nginx.includes("try_files"),
+    "nginx must not SPA-fallback /app/ on wasel");
+  assert.ok(!nginx.includes("/var/www/app-orderly365"),
+    "nginx must not reference the Flutter release dir on wasel");
+  assert.ok(!/location\s*=\s*\/firebase-messaging-sw\.js/.test(nginx),
+    "nginx must not serve FCM service worker from wasel root");
+  // مسارات الباك إند وNext تفضل موجودة زي ما هي.
+  for (const s of ["location /api/ {", "location /c/ {", "location /hubs/ {",
+                   "location /download/ {", "location = /health {",
+                   "location = /ping {", "location /.well-known/ {",
+                   "location / {"])
     assert.ok(nginx.includes(s), `nginx missing ${s}`);
 
   console.log("SMOKE OK");
