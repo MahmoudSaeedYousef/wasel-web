@@ -8,7 +8,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "واصل — تبرعك يوصل وتشوف إثبات وصوله", template: "%s | واصل" },
   description: "واصل يربط أسر القرية المحتاجة بالمتبرعين، بحالات موثقة من لجنة زكاة زاوية البقلي. مفيش نسبة بتتاخد من تبرعك.",
-  openGraph: { siteName: "واصل", locale: "ar_EG", type: "website" },
+  icons: { icon: "/wasel-logo.png", apple: "/wasel-logo.png" },
+  openGraph: { siteName: "واصل", locale: "ar_EG", type: "website", images: [{ url: "/wasel-logo.png", width: 400, height: 400, alt: "واصل" }] },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

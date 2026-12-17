@@ -1,12 +1,7 @@
 export function Logo({ size = 56 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 120 120" aria-label="واصل" role="img">
-      <circle cx="60" cy="60" r="52" fill="none" stroke="#C79A45" strokeWidth="7" />
-      <circle cx="34" cy="34" r="8" fill="#C79A45" /><circle cx="86" cy="34" r="8" fill="#C79A45" />
-      <circle cx="42" cy="88" r="5.5" fill="#C79A45" /><circle cx="78" cy="88" r="5.5" fill="#C79A45" />
-      <text x="60" y="72" textAnchor="middle" fontFamily="'Baloo Bhaijaan 2',cursive" fontSize="30" fontWeight="800" fill="#0E6F7E">واصل</text>
-    </svg>
-  );
+  // لوجو واصل الحقيقي نفسه (wasel_logo_launch.png من تطبيق الموبايل)،
+  // من غير إعادة رسم أو تقريب.
+  return <img src="/wasel-logo.png" width={size} height={size} alt="واصل" />;
 }
 
 export function VillageSun({ className }: { className?: string }) {
