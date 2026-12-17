@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand";
 import { fetchSettings, SITE_URL } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import HeaderAuth from "@/components/header-auth";
+import BottomNav from "@/components/bottom-nav";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -53,6 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </div>
         </footer>
+        <BottomNav />
         </AuthProvider>
       </body>
     </html>

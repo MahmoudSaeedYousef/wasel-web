@@ -41,6 +41,22 @@ try {
   const home = await (await fetch(WEB)).text();
   assert.ok(home.includes("حالة اختبار محلية"), "home renders mock case");
   assert.ok(home.includes("مفيش نسبة"), "home shows no-percentage promise");
+  // الدفعة 0: شريط سفلي بـ«حسابي»، بطاقة صادقة من غير «اتجمع»،
+  // ومسار «أتممت الدفع بالفعل» ظاهر في الحالة مكتملة التعهدات
+  assert.ok(home.includes("bottomnav") && home.includes("حسابي"),
+    "home missing bottom nav with account tab");
+  assert.ok(home.includes("مؤكد وصل") && home.includes("تعهدات قيد التأكيد"),
+    "case card must split confirmed from pledged");
+  assert.ok(!home.includes("اتجمع"), "case card must not say اتجمع");
+  const coveredId = "55555555-5555-5555-5555-555555555555";
+  const coveredPage = await (await fetch(`${WEB}/cases/${coveredId}`)).text();
+  assert.ok(coveredPage.includes("حوّلت فعلًا؟ سجّل دفعتك"),
+    "covered case must show already-paid path");
+  assert.ok(coveredPage.includes("أتممت الدفع بالفعل"),
+    "covered case must show already-paid submit");
+  const casesPage = await (await fetch(`${WEB}/cases`)).text();
+  assert.ok(casesPage.includes("مفتوحة للتبرع") && casesPage.includes("رتّب حسب"),
+    "cases page missing server filters/sort");
 
   console.log("== flow contracts against mock ==");
   const form = new FormData();
@@ -68,8 +84,17 @@ try {
   console.log("== source contract assertions ==");
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
   for (const s of ["/api/donations/guest", "/api/donations/fund", "donation-queue",
-                   "alreadyPaid", "queueEntryId", "Idempotency-Key"])
+                   "alreadyPaid", "queueEntryId", "Idempotency-Key",
+                   "pagehide", "activeExpiresAtUtc", "queueError",
+                   "idempotencyKey.current = null"])
     assert.ok(donate.includes(s), `donate-flow missing ${s}`);
+  const surplus = readFileSync("components/surplus-choice.tsx", "utf8");
+  assert.ok(surplus.includes("Idempotency-Key"), "surplus choice missing idempotency key");
+  assert.ok(!surplus.includes("pageSize=60"), "surplus choice must not cap at 60 cases");
+  const browser = readFileSync("components/cases-browser.tsx", "utf8");
+  assert.ok(browser.includes("scanOpenCases"), "cases browser must scan server pages");
+  const myFlow = readFileSync("components/my-flow.tsx", "utf8");
+  assert.ok(myFlow.includes("جزء من بياناتك ما اتحمّلش"), "my-flow must warn on partial failure");
   const create = readFileSync("components/create-case-flow.tsx", "utf8");
   for (const s of ["displayImages", "evidenceDocuments"])
     assert.ok(create.includes(s), `create-case-flow missing ${s}`);

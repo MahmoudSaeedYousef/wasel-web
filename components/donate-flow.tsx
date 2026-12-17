@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DonationQueueStatus, TransferMethod, WaselCase } from "@/lib/types";
 import { PURPOSE_LABEL } from "@/lib/types";
 import { egp } from "@/lib/format";
-import { apiFetch, getToken } from "@/lib/client";
+import { API_BASE } from "@/lib/api";
+import { apiFetch, deviceId, getToken } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import SurplusChoice from "./surplus-choice";
 
@@ -13,8 +14,14 @@ const GENERAL_PURPOSES = [...CASE_PURPOSES, "PlatformOperations"] as const;
 const KIND_LABEL: Record<string, string> = { InstaPay: "إنستاباي", VodafoneCash: "فودافون كاش" };
 
 type Result = { code: string; surplus: boolean; donationId?: string | null; amount: number };
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCase; methods: TransferMethod[] }) {
+export default function DonateFlow({ waselCase, methods, methodsError }: {
+  waselCase?: WaselCase; methods: TransferMethod[]; methodsError?: boolean;
+}) {
+  // حالة اكتملت تعهداتها: مفيش تبرع جديد، بس اللي حوّل فعلًا يقدر يسجل
+  // دفعته فائضًا بكود من نفس الصفحة — المسار ده ظاهر دايمًا.
+  const covered = !!waselCase && waselCase.remainingToPledge <= 0;
   const [amount, setAmount] = useState("");
   const [purpose, setPurpose] = useState<string>("Sadaqa");
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
@@ -25,84 +32,138 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
   const [result, setResult] = useState<Result | null>(null);
   const [queue, setQueue] = useState<DonationQueueStatus | null>(null);
   const [queueBusy, setQueueBusy] = useState(false);
+  const [queueError, setQueueError] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
-  const [paidMode, setPaidMode] = useState(false);
+  const [activeSecondsLeft, setActiveSecondsLeft] = useState<number | null>(null);
+  const [paidMode, setPaidMode] = useState(covered);
   const submitting = useRef(false);
+  const joining = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
+  const joinedEntryRef = useRef<string | null>(null);
+  const resultRef = useRef(false);
 
   const { status: authStatus } = useAuth();
   const method = methods.find((m) => m.id === methodId);
   const remaining = queue?.remainingAmount ?? waselCase?.remainingToPledge ?? Infinity;
   const amt = Number(amount);
   const purposes = waselCase ? CASE_PURPOSES : GENERAL_PURPOSES;
+  const joined = !!queue?.queueEntryId && ["active", "waiting"].includes(queue.state);
+  joinedEntryRef.current = joined ? queue!.queueEntryId : null;
+  resultRef.current = !!result;
 
   // ── طابور الدفع: /api/cases/{id}/donation-queue ──
   // الرد DonationQueueStatusDto مباشرة، والخطأ {code,message,status}.
   const applyQueue = useCallback((body: unknown) => {
     const status = (body as { status?: DonationQueueStatus })?.status ?? (body as DonationQueueStatus);
-    if (status && typeof status === "object" && "queueRequired" in status) setQueue(status);
-    return status as DonationQueueStatus;
+    if (status && typeof status === "object" && "queueRequired" in status) {
+      setQueue(status);
+      setQueueError(false);
+      return status;
+    }
+    return null;
   }, []);
 
   const fetchQueue = useCallback(async () => {
     if (!waselCase) return;
     try {
       const res = await apiFetch(`/api/cases/${waselCase.id}/donation-queue`);
-      applyQueue(await res.json().catch(() => null));
-    } catch { /* الحالة اللي عندنا تفضل زي ما هي */ }
+      if (!res.ok || !applyQueue(await res.json().catch(() => null))) setQueueError(true);
+    } catch { setQueueError(true); }
   }, [waselCase, applyQueue]);
 
   useEffect(() => { fetchQueue(); }, [fetchQueue]);
 
-  const joined = !!queue?.queueEntryId && ["active", "waiting"].includes(queue.state);
-  // نبض كل 10 ثواني طول ما إحنا في الطابور (الانقطاع 90 ثانية بيطلّعك)،
-  // ومتابعة خفيفة للحالة قبل الدخول عشان عدد اللي قدامك يفضل حي.
+  // متابعة مستمرة من لحظة فتح الصفحة، مش بس لما الطابور يبقى مطلوب:
+  // لو الحالة دخلت آخر 25% وانت واقف، الطابور يظهر والأدوات تتقفل قبل
+  // ما تحوّل. نبض كل 10 ثواني طول ما إحنا في الطابور (الانقطاع 90
+  // ثانية بيطلّعك)، وفحص كل 15 ثانية قبل الدخول.
   useEffect(() => {
     if (!waselCase || result) return;
     const tick = async () => {
       if (joined && queue?.queueEntryId) {
         try {
           const res = await apiFetch(`/api/cases/${waselCase.id}/donation-queue/${queue.queueEntryId}/heartbeat`, { method: "POST" });
-          applyQueue(await res.json().catch(() => null));
-        } catch { /* هنحاول في النبضة الجاية */ }
-      } else if (queue?.queueRequired) {
+          if (!res.ok || !applyQueue(await res.json().catch(() => null))) setQueueError(true);
+        } catch { setQueueError(true); }
+      } else {
         fetchQueue();
       }
     };
     const t = setInterval(tick, joined ? 10_000 : 15_000);
-    return () => clearInterval(t);
-  }, [waselCase, joined, queue?.queueEntryId, queue?.queueRequired, result, applyQueue, fetchQueue]);
+    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [waselCase, joined, queue?.queueEntryId, result, applyQueue, fetchQueue]);
 
-  // عدّاد الدور من expiresAtUtc
+  // مغادرة الطابور عند قفل الصفحة أو التنقل بعيد، عشان المكان ما يفضلش
+  // محجوز على الفاضي. مش عند إخفاء الصفحة: المتبرع بيبدّل لتطبيق التحويل.
   useEffect(() => {
-    if (!queue?.isActive || !queue.expiresAtUtc) { setSecondsLeft(null); return; }
-    const update = () => setSecondsLeft(Math.max(0, Math.ceil((new Date(queue.expiresAtUtc!).getTime() - Date.now()) / 1000)));
+    if (!waselCase) return;
+    const leave = () => {
+      const entryId = joinedEntryRef.current;
+      if (!entryId || resultRef.current) return;
+      joinedEntryRef.current = null;
+      const headers: Record<string, string> = { "X-Device-Id": deviceId() };
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      fetch(`${API_BASE}/api/cases/${waselCase.id}/donation-queue/${entryId}`, {
+        method: "DELETE", headers, keepalive: true,
+      }).catch(() => { /* الانقطاع بيطلّعه من الطابور لوحده */ });
+    };
+    window.addEventListener("pagehide", leave);
+    return () => { window.removeEventListener("pagehide", leave); leave(); };
+  }, [waselCase]);
+
+  // عدّاد دورك من expiresAtUtc، وعدّاد الدور الحالي للمنتظر من activeExpiresAtUtc
+  useEffect(() => {
+    const target = queue?.isActive ? queue.expiresAtUtc : null;
+    const activeTarget = !queue?.isActive ? queue?.activeExpiresAtUtc : null;
+    const update = () => {
+      setSecondsLeft(target ? Math.max(0, Math.ceil((new Date(target).getTime() - Date.now()) / 1000)) : null);
+      setActiveSecondsLeft(activeTarget ? Math.max(0, Math.ceil((new Date(activeTarget).getTime() - Date.now()) / 1000)) : null);
+    };
     update();
     const t = setInterval(update, 1000);
     return () => clearInterval(t);
-  }, [queue?.isActive, queue?.expiresAtUtc]);
+  }, [queue?.isActive, queue?.expiresAtUtc, queue?.activeExpiresAtUtc]);
 
   async function joinQueue() {
-    if (!waselCase) return;
+    if (!waselCase || joining.current) return;
+    joining.current = true;
     setQueueBusy(true); setError(null);
     try {
       const res = await apiFetch(`/api/cases/${waselCase.id}/donation-queue`, {
         method: "POST",
         headers: { "Idempotency-Key": crypto.randomUUID() },
       });
-      applyQueue(await res.json().catch(() => null));
-    } catch { setError("الاتصال قطع، جرّب تدخل الطابور تاني."); }
-    finally { setQueueBusy(false); }
+      if (!res.ok || !applyQueue(await res.json().catch(() => null))) {
+        setQueueError(true);
+        setError("ما قدرناش ندخّلك الطابور دلوقتي، جرّب تاني.");
+      }
+    } catch {
+      setQueueError(true);
+      setError("الاتصال قطع، جرّب تدخل الطابور تاني.");
+    } finally { joining.current = false; setQueueBusy(false); }
   }
 
   async function leaveQueue() {
-    if (!waselCase || !queue?.queueEntryId) return;
+    if (!waselCase || !queue?.queueEntryId || queueBusy) return;
     setQueueBusy(true);
     try {
       const res = await apiFetch(`/api/cases/${waselCase.id}/donation-queue/${queue.queueEntryId}`, { method: "DELETE" });
-      applyQueue(await res.json().catch(() => null));
-    } catch { /* الخروج هيبان في المتابعة الجاية */ }
-    finally { setQueueBusy(false); }
+      if (!res.ok || !applyQueue(await res.json().catch(() => null))) {
+        setQueueError(true);
+        setError("ما قدرناش نطلّعك من الطابور دلوقتي، مكانك هيتحرر لوحده بعد شوية لو قفلت الصفحة.");
+      }
+    } catch {
+      setQueueError(true);
+      setError("الاتصال قطع واحنا بنطلّعك من الطابور، مكانك هيتحرر لوحده بعد شوية لو قفلت الصفحة.");
+    } finally { setQueueBusy(false); }
   }
 
   const locked = !!queue?.queueRequired && !queue.isActive && !result && !paidMode;
@@ -155,6 +216,9 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
         const surplus = data.isSurplus === true || data.needsDonorChoice === true
           || body?.isSurplus === true || body?.needsDonorChoice === true
           || data.outcome === "AwaitingDonorChoice" || body?.outcome === "AwaitingDonorChoice";
+        // العملية اكتملت: مفتاح جديد لأي عملية جاية، عشان ما تتعطلش
+        // بمفتاح قديم ولا تتسجل مرتين.
+        idempotencyKey.current = null;
         setResult({
           code, surplus, amount: amt,
           donationId: data.id ?? (typeof body?.data === "string" ? body.data : null),
@@ -189,20 +253,27 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
 
   return (
     <div className="panel" id="donate">
-      <h2>{waselCase ? "تبرع للحالة دي" : "تبرع عام"}</h2>
+      <h2>{covered ? "حوّلت فعلًا؟ سجّل دفعتك" : waselCase ? "تبرع للحالة دي" : "تبرع عام"}</h2>
       <p className="section-sub" style={{ marginBottom: 14 }}>
-        {waselCase ? <>المتبقي على الحالة <b>{egp(Math.max(0, remaining))}</b>. </> : "تبرعك بيروح لأكتر حالة محتاجة حسب تصنيفه. "}
+        {covered
+          ? "لو كنت حوّلت قبل ما الحالة تكتمل، دفعتك ما ضاعتش. اكتب المبلغ وارفع الإيصال، وهتاخد كود متابعة وتختار تحويلها لحالة مشابهة أو استردادها. "
+          : waselCase ? <>المتبقي على الحالة <b>{egp(Math.max(0, remaining))}</b>. </> : "تبرعك بيروح لأكتر حالة محتاجة حسب تصنيفه. "}
         مفيش نسبة بتتاخد من تبرعك{authStatus === "guest" ? "، وتقدر تتبرع من غير حساب" : ""}.
       </p>
 
-      {waselCase && queue?.queueRequired && (
+      {waselCase && queue?.queueRequired && !covered && (
         <div className="notice warn">
           {queueState === "active" ? (
-            <>دورك دلوقتي: عندك {secondsLeft !== null ? <b>{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</b> : "3 دقايق"} تكمل فيهم التحويل ورفع الإيصال. لو الوقت خلص، مكانك بيروح للي بعدك.</>
+            <>دورك دلوقتي: عندك {secondsLeft !== null ? <b>{mmss(secondsLeft)}</b> : "3 دقايق"} تكمل فيهم التحويل ورفع الإيصال. لو الوقت خلص، مكانك بيروح للي بعدك.</>
           ) : queueState === "waiting" ? (
-            <>انت في طابور الدفع{queue.position ? <>، رقمك <b>{queue.position}</b></> : null}
-              {queue.peopleAhead > 0 ? <> وفي <b>{queue.peopleAhead}</b> قدامك</> : null}.
-              كل خطوات الدفع مقفولة لحد ما ييجي دورك، وسيب الصفحة دي مفتوحة. الخروج من الطابور بيضيّع مكانك.</>
+            <>
+              <b>انت في طابور الدفع.</b> كل خطوات الدفع مقفولة لحد ما ييجي دورك، وسيب الصفحة دي مفتوحة. الخروج من الطابور بيضيّع مكانك.
+              <div className="queue-big">
+                <div className="q">رقمك في الطابور<b>{queue.position ?? "—"}</b></div>
+                <div className="q">قدامك<b>{queue.peopleAhead}</b></div>
+                <div className="q time">الدور الحالي بيخلص بعد<b>{activeSecondsLeft !== null ? mmss(activeSecondsLeft) : "—"}</b></div>
+              </div>
+            </>
           ) : queueState === "expired" ? (
             <>مهلة الدفع انتهت. تقدر تحاول الدفع مرة أخرى من آخر الطابور، أو لو أتممت الدفع بالفعل سجّل دفعتك بالإيصال من تحت.</>
           ) : queueState === "awaiting_confirmation" ? (
@@ -221,12 +292,29 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
               </button>
             )}
             {joined && (
-              <button className="btn btn-ghost" disabled={queueBusy} onClick={leaveQueue}>اخرج من الطابور</button>
+              <button className="btn btn-ghost" disabled={queueBusy} onClick={leaveQueue}>
+                {queueBusy ? "استنى…" : "اخرج من الطابور"}
+              </button>
             )}
             {queue.suggestedCaseId && (queueState === "case_completed" || queueState === "awaiting_confirmation") && (
               <a className="btn btn-primary" href={`/cases/${queue.suggestedCaseId}#donate`}>شوف الحالة المقترحة</a>
             )}
           </div>
+        </div>
+      )}
+
+      {waselCase && queueError && !covered && (
+        <div className="notice err">
+          <b>الاتصال قطع واحنا بنتابع دورك.</b>{" "}
+          {joined ? "مكانك محفوظ، وهنحاول تاني لوحدنا." : "هنحاول تاني لوحدنا، وما تحوّلش لحد ما الحالة تبان قدامك."}{" "}
+          <button className="btn btn-ghost" style={{ padding: "4px 14px" }} onClick={fetchQueue}>حاول دلوقتي</button>
+        </div>
+      )}
+
+      {methodsError && (
+        <div className="notice err">
+          <b>وسائل التحويل مش ظاهرة دلوقتي</b> بسبب مشكلة مؤقتة. حدّث الصفحة بعد شوية،
+          ولو كنت حوّلت فعلًا احتفظ بالإيصال وكلمنا واتساب.
         </div>
       )}
 
@@ -239,15 +327,20 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
         </div>
       ) : error ? <div className="notice err">{error}</div> : null}
 
-      <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      <fieldset disabled={locked} className={locked ? "locked" : undefined}
+        style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <div className="field">
-          <label htmlFor="amount">المبلغ بالجنيه</label>
-          <div className="chips">
-            {[50, 100, 200, 500].map((v) => (
-              <button key={v} type="button" className={`chip ${amt === v ? "sel" : ""}`} onClick={() => setAmount(String(v))}>{v}</button>
-            ))}
-          </div>
-          <input id="amount" inputMode="numeric" type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="أو اكتب مبلغ تاني" />
+          <label htmlFor="amount">{paidMode ? "المبلغ اللي حوّلته بالجنيه" : "المبلغ بالجنيه"}</label>
+          {!paidMode && (
+            <div className="chips">
+              {[50, 100, 200, 500].map((v) => (
+                <button key={v} type="button" className={`chip ${amt === v ? "sel" : ""}`} onClick={() => setAmount(String(v))}>{v}</button>
+              ))}
+            </div>
+          )}
+          <input id="amount" inputMode="numeric" type="number" min="1" value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder={paidMode ? "مثال: 200" : "أو اكتب مبلغ تاني"} />
         </div>
 
         <div className="field">
@@ -262,9 +355,10 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
         <div className="field">
           <label htmlFor="method">وسيلة التحويل</label>
           <select id="method" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
+            {methods.length === 0 && <option value="">مفيش وسيلة تحويل ظاهرة دلوقتي</option>}
             {methods.map((m) => <option key={m.id} value={m.id}>{KIND_LABEL[m.kind] ?? m.kind}</option>)}
           </select>
-          {method && (
+          {method && !paidMode && (
             <div className="notice info">
               حوّل {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على {KIND_LABEL[method.kind] ?? method.kind}: <b dir="ltr">{method.number}</b>
               {method.recipientName ? <> باسم {method.recipientName}</> : null}
@@ -279,23 +373,26 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
           <input id="receipt" type="file" accept="image/*" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} />
         </div>
 
-        <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy || (paidMode && !!queue?.queueRequired && !queue.isActive)} onClick={() => submit(false)}>
-          {busy ? "بيتسجل…" : "أكد التبرع وارفع الإيصال"}
+        <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy}
+          onClick={() => submit(paidMode)}>
+          {busy ? "بيتسجل…" : paidMode ? "أتممت الدفع بالفعل — سجّل وخد كود" : "أكد التبرع وارفع الإيصال"}
         </button>
       </fieldset>
-      {waselCase && (
+      {waselCase && !covered && (
         <>
-          {locked && (
+          {locked && !paidMode && (
             <p style={{ fontSize: 14, color: "#5B6B70", marginTop: 12 }}>
-              لو حوّلت فعلًا قبل ما تعرف إن الدفع بالدور، سجّل دفعتك من هنا بالإيصال، وهتاخد كود متابعة وتختار تحويلها لحالة مشابهة أو استردادها لو الحالة اكتملت.
+              حوّلت فعلًا قبل ما تعرف إن الدفع بالدور؟
             </p>
           )}
           <button className="btn btn-ghost" style={{ width: "100%", marginTop: 10 }} disabled={busy}
-            onClick={() => (locked ? setPaidMode(true) : submit(true))}>
-            {locked ? "أتممت الدفع بالفعل" : paidMode ? "سجّل دفعتك بالإيصال" : "أتممت الدفع بالفعل"}
+            onClick={() => setPaidMode(!paidMode)}>
+            {paidMode ? "رجوع للتبرع العادي" : "أتممت الدفع بالفعل"}
           </button>
-          {paidMode && locked === false && queue?.queueRequired && !queue.isActive && (
-            <p style={{ fontSize: 14, color: "#5B6B70", marginTop: 8 }}>اكتب المبلغ اللي حوّلته وارفع الإيصال، وبعدين دوس «سجّل دفعتك بالإيصال».</p>
+          {paidMode && (
+            <p style={{ fontSize: 14, color: "#5B6B70", marginTop: 8 }}>
+              اكتب المبلغ اللي حوّلته وارفع الإيصال، وبعدين دوس «أتممت الدفع بالفعل — سجّل وخد كود».
+            </p>
           )}
         </>
       )}

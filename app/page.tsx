@@ -1,13 +1,19 @@
 import Link from "next/link";
-import { fetchCases, fetchStats } from "@/lib/api";
+import { fetchCasesPage, fetchStats } from "@/lib/api";
+import { scanOpenCases } from "@/lib/cases-scan";
 import { egp } from "@/lib/format";
 import CaseCard from "@/components/case-card";
 import { VillageSun } from "@/components/brand";
 
 export default async function Home() {
-  const [cases, stats] = await Promise.all([fetchCases(9), fetchStats()]);
-  const open = cases.filter((c) => c.remainingToPledge > 0).slice(0, 6);
-  const shown = open.length ? open : cases.slice(0, 6);
+  const [scan, stats] = await Promise.all([
+    scanOpenCases(
+      (page, pageSize) => fetchCasesPage({ statuses: "Published", page, pageSize }),
+      { page: 1, skip: 0 }, 6),
+    fetchStats(),
+  ]);
+  // المفتوحة للتبرع الأول دايمًا؛ المكتملة تعهداتها بديل بس لو مفيش مفتوحة
+  const shown = scan.items.length ? scan.items : scan.coveredSeen.slice(0, 6);
   return (
     <div className="wrap">
       <div className="hero">
@@ -35,9 +41,11 @@ export default async function Home() {
 
       <section>
         <h2>حالات مستنية مساعدتك</h2>
-        <p className="section-sub">حالات منشورة ومعتمدة من اللجنة. اختار حالة واتبرع من هنا على طول.</p>
+        <p className="section-sub">المفتوحة للتبرع بتظهر الأول دايمًا. اختار حالة واتبرع من هنا على طول.</p>
         {shown.length ? (
           <div className="cards">{shown.map((c) => <CaseCard key={c.id} c={c} />)}</div>
+        ) : scan.error ? (
+          <div className="notice err"><b>في مشكلة مؤقتة في تحميل الحالات.</b> ده مش معناه إن مفيش حالات، حدّث الصفحة بعد شوية أو شوف <Link href="/cases">صفحة الحالات</Link>.</div>
         ) : (
           <div className="notice info">مفيش حالات منشورة دلوقتي. تقدر تعمل تبرع عام وهيروح لأكتر حالة محتاجة.</div>
         )}

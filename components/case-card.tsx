@@ -1,13 +1,32 @@
 import Link from "next/link";
 import type { WaselCase } from "@/lib/types";
 import { imageUrl } from "@/lib/api";
-import { egp, pct } from "@/lib/format";
+import { egp, confirmedShare, pledgedShare } from "@/lib/format";
 import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "./brand";
 
+export function CaseAmounts({ c }: { c: WaselCase }) {
+  return (
+    <>
+      <div className="progress" aria-hidden="true">
+        <i className="confirmed" style={{ width: `${confirmedShare(c)}%` }} />
+        <i className="pledged" style={{ width: `${pledgedShare(c)}%` }} />
+      </div>
+      <div className="legend">
+        <span><i className="c" />مؤكد وصل فعلًا</span>
+        <span><i className="p" />تعهدات مستنية تأكيد الحكيم</span>
+      </div>
+      <div className="amounts">
+        <div className="amt">مؤكد وصل<b>{egp(c.collectedAmount)}</b></div>
+        <div className="amt pledge">تعهدات قيد التأكيد<b>{egp(c.pledgedAmount)}</b></div>
+        <div className="amt">المتبقي<b>{egp(Math.max(0, c.remainingToPledge))}</b></div>
+      </div>
+    </>
+  );
+}
+
 export default function CaseCard({ c }: { c: WaselCase }) {
   const img = imageUrl(c.defaultImageUrl);
-  const p = pct(c);
   const covered = c.remainingToPledge <= 0;
   return (
     <article className="card">
@@ -25,12 +44,7 @@ export default function CaseCard({ c }: { c: WaselCase }) {
         </div>
         <h3><Link href={`/cases/${c.id}`}>{c.title}</Link></h3>
         <p className="story">{c.description}</p>
-        <div className="progress"><i style={{ width: `${p}%` }} /></div>
-        <div className="amounts">
-          <span>اتجمع <b>{egp(c.collectedAmount + c.pledgedAmount)}</b></span>
-          <span>المتبقي <b>{egp(Math.max(0, c.remainingToPledge))}</b></span>
-          <span>{p}%</span>
-        </div>
+        <CaseAmounts c={c} />
         {covered ? (
           <Link className="btn btn-ghost" href={`/cases/${c.id}`}>شوف التفاصيل</Link>
         ) : (

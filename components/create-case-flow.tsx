@@ -104,6 +104,8 @@ export default function CreateCaseFlow() {
         setMsg({ kind: "err", text: data?.message || "ما قدرناش نبعت الطلب، راجع البيانات وجرّب تاني." });
         return;
       }
+      // الطلب اتبعت: مفتاح جديد لأي طلب جاي، عشان ما يتعطلش بمفتاح قديم
+      idempotencyKey.current = null;
       localStorage.removeItem("wasel-case-draft");
       setMsg({ kind: "ok", text: "طلبك اتبعت للجنة. باحث هيتحقق من الحالة، والحكيم يعتمدها قبل ما تتنشر. هنكلمك على رقم التواصل لو احتجنا حاجة." });
     } catch { setMsg({ kind: "err", text: "الاتصال قطع، بياناتك محفوظة هنا، جرّب تاني." }); }
