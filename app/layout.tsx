@@ -3,6 +3,8 @@ import Link from "next/link";
 import "./globals.css";
 import { Logo } from "@/components/brand";
 import { fetchSettings, SITE_URL } from "@/lib/api";
+import { AuthProvider } from "@/lib/auth";
+import HeaderAuth from "@/components/header-auth";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -22,6 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Baloo+Bhaijaan+2:wght@700;800&display=swap" rel="stylesheet" />
       </head>
       <body>
+        <AuthProvider>
         <header className="site">
           <div className="wrap topbar">
             <Link className="brand" href="/">
@@ -35,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/create-case">اطلب مساعدة</Link>
               <Link href="/my">أثري</Link>
             </nav>
-            <Link className="btn btn-ghost" href="/login">سجّل دخول</Link>
+            <HeaderAuth />
           </div>
         </header>
         <main>{children}</main>
@@ -50,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </div>
         </footer>
+        </AuthProvider>
       </body>
     </html>
   );

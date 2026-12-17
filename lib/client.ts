@@ -1,20 +1,54 @@
 "use client";
 import { API_BASE } from "./api";
 
+export type AuthUser = {
+  fullName?: string | null;
+  phoneNumber?: string | null;
+  role?: string | null;
+};
+
+export const AUTH_CHANGED_EVENT = "wasel-auth-changed";
+const ACCESS_TOKEN_KEY = "wasel-access-token";
+const REFRESH_TOKEN_KEY = "wasel-refresh-token";
+const AUTH_USER_KEY = "wasel-auth-user";
+export const AUTH_STORAGE_KEYS = [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, AUTH_USER_KEY] as const;
+
+function notifyAuthChanged() {
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
 export function deviceId(): string {
   let id = localStorage.getItem("wasel-device-id");
   if (!id) { id = crypto.randomUUID(); localStorage.setItem("wasel-device-id", id); }
   return id;
 }
-export const getToken = () => localStorage.getItem("wasel-access-token");
-export const getRefreshToken = () => localStorage.getItem("wasel-refresh-token");
-export function setTokens(access: string, refresh?: string) {
-  localStorage.setItem("wasel-access-token", access);
-  if (refresh) localStorage.setItem("wasel-refresh-token", refresh);
+export const getToken = () => localStorage.getItem(ACCESS_TOKEN_KEY);
+export const getRefreshToken = () => localStorage.getItem(REFRESH_TOKEN_KEY);
+export function getAuthUser(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(AUTH_USER_KEY);
+    if (!raw) return null;
+    const user = JSON.parse(raw) as AuthUser;
+    return user && typeof user === "object" ? user : null;
+  } catch { return null; }
+}
+export function setTokens(access: string, refresh?: string, user?: AuthUser | null) {
+  localStorage.setItem(ACCESS_TOKEN_KEY, access);
+  if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
+  if (user) {
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify({
+      fullName: user.fullName ?? null,
+      phoneNumber: user.phoneNumber ?? null,
+      role: user.role ?? null,
+    }));
+  }
+  notifyAuthChanged();
 }
 export function clearTokens() {
-  localStorage.removeItem("wasel-access-token");
-  localStorage.removeItem("wasel-refresh-token");
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_USER_KEY);
+  notifyAuthChanged();
 }
 
 async function rawFetch(path: string, init: RequestInit): Promise<Response> {
@@ -29,9 +63,11 @@ async function rawFetch(path: string, init: RequestInit): Promise<Response> {
 // { refreshToken, expiredToken, deviceId } والرد data.{token,refreshToken}
 let refreshing: Promise<boolean> | null = null;
 async function tryRefresh(): Promise<boolean> {
+  if (refreshing) return refreshing;
   const refreshToken = getRefreshToken();
   if (!refreshToken) return false;
-  refreshing ??= (async () => {
+
+  const pending = (async () => {
     try {
       const res = await fetch(`${API_BASE}/api/auth/refresh`, {
         method: "POST",
@@ -41,17 +77,28 @@ async function tryRefresh(): Promise<boolean> {
       const body = await res.json().catch(() => ({}));
       const data = body?.data;
       if (!res.ok || !data?.token) { clearTokens(); return false; }
-      setTokens(data.token, data.refreshToken);
+      setTokens(data.token, data.refreshToken, data);
       return true;
     } catch { return false; }
-    finally { refreshing = null; }
   })();
-  return refreshing;
+
+  refreshing = pending;
+  try {
+    return await pending;
+  } finally {
+    // ما نصفّرش الوعد المشترك إلا بعد ما نتيجته توصل، وبشرط إنه لسه
+    // نفس الوعد؛ كده طلب متزامن متأخر ما يبدأش تجديد تاني بتوكن اتدوّر.
+    if (refreshing === pending) refreshing = null;
+  }
 }
 
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await rawFetch(path, init);
-  if (res.status !== 401 || path.startsWith("/api/auth/") || !getRefreshToken()) return res;
+  if (res.status !== 401 || path.startsWith("/api/auth/")) return res;
+  if (!getRefreshToken()) {
+    if (getToken()) clearTokens();
+    return res;
+  }
   return (await tryRefresh()) ? rawFetch(path, init) : res;
 }
 

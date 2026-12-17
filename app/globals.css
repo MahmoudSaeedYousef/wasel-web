@@ -10,6 +10,9 @@ header.site{background:linear-gradient(180deg,#E2F0F1,#F4FAFA);padding:16px 0 6p
 .brand .sub{font-size:13px;color:#5B6B70}
 nav.main{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:600}
 nav.main a{color:#123B42;text-decoration:none}
+.header-auth{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.header-auth .btn{padding:10px 18px}
+.header-user{font-weight:700;color:#0E6F7E;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btn{display:inline-block;border:0;cursor:pointer;font-family:inherit;font-weight:700;border-radius:14px;padding:12px 26px;font-size:16px;text-decoration:none;text-align:center}
 .btn-primary{background:linear-gradient(180deg,#12879A,#0E6F7E);color:#fff;box-shadow:0 4px 14px rgba(14,111,126,.18)}
 .btn-primary:disabled{opacity:.55;cursor:not-allowed}

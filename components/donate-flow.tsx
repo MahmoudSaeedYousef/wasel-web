@@ -4,6 +4,7 @@ import type { DonationQueueStatus, TransferMethod, WaselCase } from "@/lib/types
 import { PURPOSE_LABEL } from "@/lib/types";
 import { egp } from "@/lib/format";
 import { apiFetch, getToken } from "@/lib/client";
+import { useAuth } from "@/lib/auth";
 import SurplusChoice from "./surplus-choice";
 
 // قيم DonationPurpose الحقيقية. تشغيل المنصة للتبرع العام بس.
@@ -22,7 +23,6 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
   const [error, setError] = useState<string | null>(null);
   const [rateWait, setRateWait] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
-  const [loggedIn, setLoggedIn] = useState(false);
   const [queue, setQueue] = useState<DonationQueueStatus | null>(null);
   const [queueBusy, setQueueBusy] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -30,7 +30,7 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
   const submitting = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
 
-  useEffect(() => { setLoggedIn(!!getToken()); }, []);
+  const { status: authStatus } = useAuth();
   const method = methods.find((m) => m.id === methodId);
   const remaining = queue?.remainingAmount ?? waselCase?.remainingToPledge ?? Infinity;
   const amt = Number(amount);
@@ -132,7 +132,7 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
       form.set("alreadyPaid", paidAlready ? "true" : "false");
       form.set("receipt", receipt);
       // الضيف: /guest للحالة والعام. المسجل: / للحالة و/fund للعام.
-      const path = !loggedIn
+      const path = !getToken()
         ? "/api/donations/guest"
         : waselCase ? "/api/donations" : "/api/donations/fund";
       const res = await apiFetch(path, {
@@ -192,7 +192,7 @@ export default function DonateFlow({ waselCase, methods }: { waselCase?: WaselCa
       <h2>{waselCase ? "تبرع للحالة دي" : "تبرع عام"}</h2>
       <p className="section-sub" style={{ marginBottom: 14 }}>
         {waselCase ? <>المتبقي على الحالة <b>{egp(Math.max(0, remaining))}</b>. </> : "تبرعك بيروح لأكتر حالة محتاجة حسب تصنيفه. "}
-        مفيش نسبة بتتاخد من تبرعك{loggedIn ? "" : "، وتقدر تتبرع من غير حساب"}.
+        مفيش نسبة بتتاخد من تبرعك{authStatus === "guest" ? "، وتقدر تتبرع من غير حساب" : ""}.
       </p>
 
       {waselCase && queue?.queueRequired && (
