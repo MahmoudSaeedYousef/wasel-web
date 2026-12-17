@@ -22,22 +22,30 @@ jobs:
       - run: npm ci
       - run: npm run test:smoke
 
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Build Docker image
+      # بننقل ناتج بناء Next بس، مش الصورة كاملة: طبقة الأساس
+      # (node:22-alpine) موجودة على السيرفر، ونقلها كل مرة بيبطّأ
+      # النشر جدًا لما شبكة السيرفر تبطأ.
+      - name: Build Next.js standalone output
+        env:
+          NEXT_PUBLIC_API_BASE: https://wasel.orderly365.top
+          NEXT_PUBLIC_SITE_URL: https://wasel.orderly365.top
+          NEXT_TELEMETRY_DISABLED: '1'
         run: |
-          docker build -t ${{ env.IMAGE_NAME }}:latest -t ${{ env.IMAGE_NAME }}:${{ github.sha }} .
+          npm run build
+          mkdir -p web-publish/.next
+          cp -r .next/standalone/. web-publish/
+          cp -r .next/static web-publish/.next/static
+          cp -r public web-publish/public
+          tar -czf wasel-web-publish.tar.gz web-publish
+          ls -lh wasel-web-publish.tar.gz
 
-      - name: Save Docker image
-        run: docker save ${{ env.IMAGE_NAME }}:latest | gzip > wasel-web.tar.gz
-
-      - name: Copy image and compose file to server
+      - name: Copy publish output and compose file to server
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
-          source: "wasel-web.tar.gz,compose.web.yaml"
+          source: "wasel-web-publish.tar.gz,compose.web.yaml"
           target: "/root/wasel-web"
 
       - name: Deploy on server
@@ -52,8 +60,24 @@ jobs:
             if docker image inspect wasel-web:latest >/dev/null 2>&1; then
               docker tag wasel-web:latest wasel-web:previous
             fi
-            docker load < wasel-web.tar.gz || exit 1
-            rm -f wasel-web.tar.gz
+            rm -rf publish-next
+            mkdir publish-next
+            tar -xzf wasel-web-publish.tar.gz -C publish-next || exit 1
+            rm -f wasel-web-publish.tar.gz
+            cat > publish-next/Dockerfile.runtime <<'EOF'
+            FROM node:22-alpine
+            WORKDIR /app
+            ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3100 HOSTNAME=0.0.0.0
+            RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+            COPY --chown=nextjs:nodejs web-publish/ ./
+            USER nextjs
+            EXPOSE 3100
+            CMD ["node", "server.js"]
+            EOF
+            docker build -t wasel-web:next -f publish-next/Dockerfile.runtime publish-next || exit 1
+            rm -rf publish-next
+            docker tag wasel-web:next wasel-web:latest
+            docker rmi wasel-web:next >/dev/null 2>&1 || true
             docker compose -f compose.web.yaml up -d || exit 1
             ok=0
             for i in $(seq 1 30); do
