@@ -26,11 +26,50 @@ export interface WaselCase {
   beneficiaryAddress?: string | null;
   createdBy?: string;
   extraDetails?: Record<string, string>;
-  items?: {
-    name: string; description?: string; type?: string;
-    targetAmount?: number; pledgedAmount?: number; fulfilledAmount?: number; status?: string;
-  }[];
+  items?: CaseItem[];
 }
+
+// بند حالة عينية: الرد العام للزائر من غير معرّف، والرد الموثّق للمسجل
+// فيه id البند وهو اللي التعهد بيتبعت بيه. pledgedAmount هي الكمية
+// المحجوزة بعد قبول الحكيم بس، والتعهد المعلّق ما بيحجزش لحد القبول.
+export interface CaseItem {
+  id?: string;
+  name: string;
+  description?: string;
+  type?: string;
+  targetAmount?: number;
+  pledgedAmount?: number;
+  fulfilledAmount?: number;
+  status?: string;
+}
+
+// MyPledgeDto من GET /api/donations/my-pledges
+export interface MyPledge {
+  id: string;
+  caseId: string;
+  caseItemId?: string | null;
+  caseTitle: string;
+  itemName?: string;
+  quantity?: number;
+  amount?: number | null;
+  status: string;
+  createdAt: string;
+  confirmDeadline?: string | null;
+  hoursLeftToConfirm?: number | null;
+  rejectionReason?: string | null;
+  requiresProof?: boolean;
+  proofDeadline?: string | null;
+  proofSubmitted?: boolean;
+  proofPhotoUrl?: string | null;
+}
+
+export const PLEDGE_STATUS_LABEL: Record<string, string> = {
+  Pending: "قيد المراجعة",
+  Verified: "مقبول",
+  Delivered: "تم التسليم",
+  Rejected: "مرفوض",
+  Cancelled: "ملغي",
+};
 export interface TransferMethod {
   id: string; kind: string; number: string;
   recipientName: string | null; noteInstruction: string | null; isEnabled: boolean;

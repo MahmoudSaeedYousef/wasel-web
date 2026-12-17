@@ -22,7 +22,32 @@ const urgentCase = {
   ...waselCase, id: "66666666-6666-6666-6666-666666666666",
   title: "حالة عاجلة للاختبار", caseType: "HospitalityType", isUrgent: true,
 };
-const allCases = [coveredCase, waselCase, urgentCase];
+const inKindId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+const item1 = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+const item2 = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+const item3 = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+// الرد العام للزائر: بنود من غير معرّفات. الرد الموثّق: بالمعرّفات.
+const inKindItems = (withIds) => [
+  { ...(withIds ? { id: item1 } : {}), name: "بطانية شتوية", description: "",
+    type: "PhysicalItem", targetAmount: 10, pledgedAmount: 6, fulfilledAmount: 0,
+    status: "Available" },
+  { ...(withIds ? { id: item2 } : {}), name: "جاكيت أطفال", description: "",
+    type: "PhysicalItem", targetAmount: 6, pledgedAmount: 6, fulfilledAmount: 6,
+    status: "Delivered" },
+  { ...(withIds ? { id: item3 } : {}), name: "حذاء شتوي", description: "",
+    type: "PhysicalItem", targetAmount: 4, pledgedAmount: 2, fulfilledAmount: 0,
+    status: "Available" },
+];
+const inKindCase = {
+  ...waselCase, id: inKindId, title: "كسوة شتاء لأسر القرية للاختبار",
+  caseType: "PhysicalItem", targetAmount: 0, collectedAmount: 0,
+  pledgedAmount: 0, remainingToPledge: 0, items: inKindItems(false),
+};
+const similarCase = {
+  ...waselCase, id: "12121212-1212-1212-1212-121212121212",
+  title: "عملية جراحية لطفل للاختبار", remainingToPledge: 2000, isUrgent: true,
+};
+const allCases = [coveredCase, waselCase, urgentCase, inKindCase, similarCase];
 const queue = {
   caseId, queueRequired: true, controlsLocked: false, state: "active",
   queueEntryId: "22222222-2222-2222-2222-222222222222", position: 1,
@@ -71,6 +96,79 @@ const myCases = [
     title: "طلب مرفوض للاختبار", caseType: "DebtType", status: "Rejected",
     rejectionReason: "المستندات غير كافية لإثبات الدين" },
 ];
+// حالة الدفعة 3 في المحاكاة: تعهدات وفائض وتتبع بيتبدلوا زي الباك إند
+let myPledges = [
+  { id: "a1111111-1111-1111-1111-111111111111", caseId: inKindId, caseItemId: item3,
+    caseTitle: inKindCase.title, itemName: "حذاء شتوي", quantity: 2, amount: null,
+    status: "Pending", createdAt: "2026-12-18T00:00:00Z",
+    confirmDeadline: new Date(Date.now() + 46 * 3600000).toISOString(),
+    hoursLeftToConfirm: 46, rejectionReason: null, requiresProof: false,
+    proofDeadline: null, proofSubmitted: false, proofPhotoUrl: null },
+  { id: "a2222222-2222-2222-2222-222222222222", caseId: inKindId, caseItemId: item1,
+    caseTitle: "شنط مدرسية لأيتام القرية للاختبار", itemName: "شنطة مدرسية",
+    quantity: 3, amount: null, status: "Verified",
+    createdAt: "2026-12-17T00:00:00Z", confirmDeadline: null,
+    hoursLeftToConfirm: null, rejectionReason: null, requiresProof: true,
+    proofDeadline: new Date(Date.now() + 30 * 3600000).toISOString(),
+    proofSubmitted: false, proofPhotoUrl: null },
+  { id: "a3333333-3333-3333-3333-333333333333", caseId: inKindId, caseItemId: item2,
+    caseTitle: "مواد غذائية لأسرة متعففة للاختبار", itemName: "كرتونة مواد غذائية",
+    quantity: 5, amount: null, status: "Delivered",
+    createdAt: "2026-12-16T00:00:00Z", confirmDeadline: null,
+    hoursLeftToConfirm: null, rejectionReason: null, requiresProof: false,
+    proofDeadline: null, proofSubmitted: true,
+    proofPhotoUrl: "/uploads/pledge-proofs/mock.jpg" },
+  { id: "a4444444-4444-4444-4444-444444444444", caseId: inKindId, caseItemId: item1,
+    caseTitle: "أدوات مطبخ لعروسة يتيمة للاختبار", itemName: "طقم حلل",
+    quantity: 1, amount: null, status: "Rejected",
+    createdAt: "2026-12-15T00:00:00Z", confirmDeadline: null,
+    hoursLeftToConfirm: null,
+    rejectionReason: "الكمية اتغطت بتعهدات تانية قبل المراجعة.",
+    requiresProof: false, proofDeadline: null, proofSubmitted: false,
+    proofPhotoUrl: null },
+];
+let surplusResolution = "PendingDecision";
+let trackReceipt = false;
+const trackByCode = (code) => {
+  const base = { referenceCode: code, donationId: "44444444-4444-4444-4444-444444444444",
+    status: "Pending", type: "Financial", amount: 500, quantity: null,
+    itemName: null, purpose: "Sadaqa", caseId, caseTitle: waselCase.title,
+    caseItemId: null, createdAt: "2026-12-18T00:00:00Z",
+    hasReceipt: trackReceipt, rejectionReason: null,
+    confirmDeadline: new Date(Date.now() + 50 * 3600000).toISOString(),
+    hoursLeftToConfirm: 50, canUploadReceipt: !trackReceipt,
+    isSurplus: false, surplusReason: null, surplusResolution: null,
+    surplusOptions: null, surplusIntendedCaseId: null,
+    needsDonorChoice: false, reasonCode: null,
+    surplusIntendedCaseTitle: null, transferMethodKind: "VodafoneCash",
+    outcome: "PendingHakimConfirmation" };
+  if (code === "SURPAB" || code === "REFUAB") return { ...base,
+    isSurplus: surplusResolution === "PendingDecision" || surplusResolution === "RefundRequested",
+    surplusReason: "CaseCompleted", surplusResolution,
+    surplusOptions: ["RedirectToSimilarCase", "RequestRefund"],
+    surplusIntendedCaseId: coveredId,
+    needsDonorChoice: surplusResolution === "PendingDecision" || surplusResolution === "RefundRequested",
+    reasonCode: "CaseCompleted", surplusIntendedCaseTitle: coveredCase.title,
+    caseId: surplusResolution === "Redirected" ? similarCase.id : coveredId,
+    caseTitle: surplusResolution === "Redirected" ? similarCase.title : coveredCase.title,
+    hasReceipt: true, canUploadReceipt: false,
+    outcome: surplusResolution === "Redirected" ? "PendingHakimConfirmation"
+      : surplusResolution === "Refunded" ? "Refunded" : "AwaitingDonorChoice" };
+  if (code === "DONEAB") return { ...base, status: "Delivered",
+    amount: 1000, purpose: "ZakatMal", hasReceipt: true,
+    canUploadReceipt: false, confirmDeadline: null, hoursLeftToConfirm: null,
+    outcome: "Delivered" };
+  if (code === "REJABX") return { ...base, status: "Rejected", amount: 300,
+    hasReceipt: true, canUploadReceipt: false,
+    rejectionReason: "صورة الإيصال مش واضحة والمبلغ مش باين فيها.",
+    confirmDeadline: null, hoursLeftToConfirm: null, outcome: "Rejected" };
+  if (code === "KYNDAB") return { ...base, type: "InKind", amount: 0,
+    quantity: 2, itemName: "بطانية شتوية", purpose: "",
+    caseId: inKindId, caseTitle: inKindCase.title, caseItemId: item1,
+    hasReceipt: false, canUploadReceipt: false, hoursLeftToConfirm: 46,
+    outcome: "PendingHakimConfirmation" };
+  return base;
+};
 const authData = { token: "test-token", refreshToken: "test-refresh",
   fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
 
@@ -110,6 +208,12 @@ export function startMockApi(port = 4010) {
     if (p === `/api/cases/${ownerCaseId}` && req.method === "GET")
       return send(res, 200, { data: ownerCase });
     if (p === `/api/cases/${caseId}` && req.method === "GET") return send(res, 200, { data: waselCase });
+    if (p === `/api/cases/${inKindId}` && req.method === "GET") {
+      const authed = !!req.headers.authorization;
+      return send(res, 200, { data: { ...inKindCase, items: inKindItems(authed) } });
+    }
+    if (p === `/api/cases/${similarCase.id}` && req.method === "GET")
+      return send(res, 200, { data: similarCase });
     if (p === `/api/cases/${coveredId}` && req.method === "GET") return send(res, 200, { data: coveredCase });
     if (p === "/api/settings/public") return send(res, 200, { data: {
       supportWhatsAppNumber: "201000000000", supportWhatsAppDisplay: "0100 000 0000",
@@ -124,11 +228,93 @@ export function startMockApi(port = 4010) {
     if (p === "/api/donations/guest" || p === "/api/donations" || p === "/api/donations/fund")
       return send(res, 200, { data: { donationId: "44444444-4444-4444-4444-444444444444",
         paymentCode: "W-TEST-1", status: "Pending" }, paymentCode: "W-TEST-1" });
-    if (p === "/api/donations/surplus/redirect" || p === "/api/donations/surplus/refund-request")
-      return send(res, 200, { data: { paymentCode: "W-TEST-1" } });
-    if (p === "/api/donations/track")
-      return send(res, 200, { data: { paymentCode: url.searchParams.get("code"),
-        status: "Pending", amount: 100 } });
+    if (p === "/api/donations/pledge" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      const item = inKindItems(true).find((i) => i.id === body.caseItemId);
+      if (!item || body.caseId !== inKindId)
+        return send(res, 200, { isSuccess: false, message: "Item not found in this case." });
+      const pendingQty = myPledges
+        .filter((x) => x.status === "Pending" && x.caseItemId === item.id)
+        .reduce((sum, x) => sum + x.quantity, 0);
+      const available = item.targetAmount - item.pledgedAmount - pendingQty;
+      if (!body.quantity || body.quantity > available)
+        return send(res, 200, { isSuccess: false,
+          message: `الكمية المطلوبة (${body.quantity}) أكبر من الكمية المتاحة للتعهد (${available}).` });
+      const pledge = { id: "a5555555-5555-5555-5555-555555555555",
+        caseId: inKindId, caseItemId: item.id, caseTitle: inKindCase.title,
+        itemName: item.name, quantity: body.quantity, amount: null,
+        status: "Pending", createdAt: new Date().toISOString(),
+        confirmDeadline: new Date(Date.now() + 48 * 3600000).toISOString(),
+        hoursLeftToConfirm: 48, rejectionReason: null, requiresProof: false,
+        proofDeadline: null, proofSubmitted: false, proofPhotoUrl: null };
+      myPledges = [pledge, ...myPledges];
+      return send(res, 200, { isSuccess: true, data: pledge.id,
+        message: "تم تسجيل التعهد، وهو مستني قبول الحكيم." });
+    }
+    if (p === "/api/donations/cancel-pledge" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      const pledge = myPledges.find((x) => x.id === body.pledgeId);
+      if (!pledge) return send(res, 400, ["Pledge not found."]);
+      if (pledge.status !== "Pending")
+        return send(res, 400, ["التعهد ده حالته اتغيرت بالفعل، مش ممكن يتلغي."]);
+      pledge.status = "Cancelled";
+      return send(res, 200, { isSuccess: true, data: pledge.id,
+        message: "تم إلغاء التعهد بنجاح." });
+    }
+    const proofMatch = p.match(/^\/api\/donations\/pledges\/([^/]+)\/proof$/);
+    if (proofMatch && req.method === "POST") {
+      const pledge = myPledges.find((x) => x.id === proofMatch[1]);
+      if (!pledge) return send(res, 400, ["التعهد مش موجود."]);
+      if (pledge.status !== "Verified" || pledge.proofSubmitted)
+        return send(res, 400, ["إثبات التعهد بيترفع بعد قبول الحكيم مرة واحدة."]);
+      pledge.proofSubmitted = true; pledge.requiresProof = false;
+      pledge.proofPhotoUrl = "/uploads/pledge-proofs/mock.jpg";
+      return send(res, 200, { isSuccess: true,
+        data: pledge.proofPhotoUrl, message: "تم رفع صورة الإثبات." });
+    }
+    if (p === "/api/donations/surplus/redirect" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if (body.targetCaseId !== similarCase.id)
+        return send(res, 409, { isSuccess: false,
+          errors: ["SURPLUS_TARGET_NOT_OPEN"],
+          message: "الحالة اللي اخترتها مش مفتوحة للتبرع دلوقتي." });
+      surplusResolution = "Redirected";
+      return send(res, 200, { isSuccess: true, data: {
+        donationId: "44444444-4444-4444-4444-444444444444",
+        paymentCode: body.paymentCode, amount: 500, isSurplus: false,
+        surplusResolution, caseId: similarCase.id, caseTitle: similarCase.title,
+        surplusOptions: [], status: "Pending",
+        outcome: "PendingHakimConfirmation", needsDonorChoice: false } });
+    }
+    if (p === "/api/donations/surplus/refund-request" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      surplusResolution = "RefundRequested";
+      return send(res, 200, { isSuccess: true, data: {
+        donationId: "44444444-4444-4444-4444-444444444444",
+        paymentCode: body.paymentCode, amount: 500, isSurplus: true,
+        surplusResolution, surplusOptions: ["RedirectToSimilarCase", "RequestRefund"],
+        status: "Pending", outcome: "AwaitingDonorChoice",
+        needsDonorChoice: true } });
+    }
+    if (p === "/api/donations/track" && req.method === "GET") {
+      const code = (url.searchParams.get("code") || "").toUpperCase();
+      if (!/^[A-HJ-NP-Z2-9]{6,8}$/.test(code))
+        return send(res, 400, { isSuccess: false,
+          errors: ["REFERENCE_CODE_INVALID"],
+          message: "الكود لازم يكون من ٦ لـ ٨ حروف أو أرقام، من غير 0 و1 وO وI." });
+      return send(res, 200, { isSuccess: true, data: trackByCode(code) });
+    }
+    const trackReceiptMatch = p.match(/^\/api\/donations\/track\/([^/]+)\/receipt$/);
+    if (trackReceiptMatch && req.method === "POST") {
+      if (trackReceipt)
+        return send(res, 409, { isSuccess: false,
+          errors: ["RECEIPT_ALREADY_UPLOADED"], message: "الإيصال اترفع قبل كده." });
+      trackReceipt = true;
+      return send(res, 200, { isSuccess: true, data: "/uploads/receipts/mock.jpg" });
+    }
+    const receiptMatch = p.match(/^\/api\/donations\/([0-9a-f-]{36})\/receipt$/);
+    if (receiptMatch && req.method === "POST")
+      return send(res, 200, { isSuccess: true, data: "/uploads/receipts/mock.jpg" });
     if (p === "/api/cases" && req.method === "POST") {
       if (identityStatus === "Rejected")
         return send(res, 403, { isSuccess: false, errors: ["IDENTITY_REJECTED"],
@@ -184,6 +370,20 @@ export function startMockApi(port = 4010) {
       return send(res, 200, { data: { donations: [], totalAmount: 0 } });
     if (p === "/api/donations/my-summary-by-purpose")
       return send(res, 200, { data: { purposes: [], grandTotal: 0, donationsCount: 0, pendingCount: 0 } });
+    if (p === "/api/donations/my-pledges")
+      return send(res, 200, { isSuccess: true, data: myPledges });
+    if (p === "/api/donations/my-history")
+      return send(res, 200, { isSuccess: true, data: [
+        { id: "44444444-4444-4444-4444-444444444444", type: "Financial",
+          amount: 1000, status: "Delivered", date: "2026-12-16T00:00:00Z",
+          caseTitle: waselCase.title, itemName: null,
+          deliveryPhotoUrl: "/uploads/delivery/mock.jpg", caseId,
+          receiptUrl: "/uploads/receipts/mock.jpg", purpose: "ZakatMal" },
+        { id: "44444444-4444-4444-4444-444444444445", type: "Financial",
+          amount: 500, status: "Pending", date: "2026-12-18T00:00:00Z",
+          caseTitle: waselCase.title, itemName: null,
+          deliveryPhotoUrl: null, caseId, receiptUrl: null, purpose: "Sadaqa" },
+      ] });
     if (p.startsWith("/api/donations/my-"))
       return send(res, 200, { data: [] });
     return send(res, 404, { error: "not mocked", path: p });

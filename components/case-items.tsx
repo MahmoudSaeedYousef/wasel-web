@@ -1,0 +1,235 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { apiFetch } from "@/lib/client";
+import { useAuth } from "@/lib/auth";
+import { apiErrorMessage } from "@/lib/donation-ui";
+import type { CaseItem, MyPledge, WaselCase } from "@/lib/types";
+import { CancelPledgeButton } from "./pledge-actions";
+
+// بنود الحالة العينية في التفاصيل: الزائر يشوف البنود من غير زر تعهد،
+// والتعهد للمسجلين بس زي التطبيق. معرّفات البنود في الرد الموثّق بس،
+// فالمسجل بيجيب الحالة من جديد بالتوكن. الكمية ما بتتحسبش على البند
+// قبل موافقة الحكيم، والمتاح للتعهد = المطلوب ناقص المحجوز المقبول
+// ناقص تعهدي المعلّق، والباك إند بيحرس الباقي.
+export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
+  const { status: authStatus } = useAuth();
+  const [items, setItems] = useState<CaseItem[]>(waselCase.items ?? []);
+  const [myPledges, setMyPledges] = useState<MyPledge[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [sheetItem, setSheetItem] = useState<CaseItem | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [hideName, setHideName] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const idempotencyKey = useRef<string | null>(null);
+
+  const loadMine = useCallback(async () => {
+    if (authStatus !== "authenticated") return;
+    try {
+      const [caseRes, pledgesRes] = await Promise.all([
+        apiFetch(`/api/cases/${waselCase.id}`),
+        apiFetch("/api/donations/my-pledges"),
+      ]);
+      const caseBody = await caseRes.json().catch(() => ({}));
+      const pledgesBody = await pledgesRes.json().catch(() => ({}));
+      if (caseRes.ok && Array.isArray(caseBody?.data?.items))
+        setItems(caseBody.data.items);
+      else setLoadError(true);
+      if (pledgesRes.ok && Array.isArray(pledgesBody?.data))
+        setMyPledges(pledgesBody.data);
+    } catch { setLoadError(true); }
+  }, [authStatus, waselCase.id]);
+
+  useEffect(() => { loadMine(); }, [loadMine]);
+
+  if (!items.length) return null;
+
+  const totalTarget = items.reduce((s, i) => s + (i.targetAmount ?? 0), 0);
+  const totalCovered = items.reduce((s, i) => s + (i.pledgedAmount ?? 0), 0);
+  const coveredPct = totalTarget > 0
+    ? Math.min(100, Math.round((totalCovered / totalTarget) * 100)) : 0;
+  const pendingOn = (item: CaseItem) => myPledges.find(
+    (p) => p.status === "Pending" && p.caseItemId && item.id && p.caseItemId === item.id);
+  const remainingOf = (item: CaseItem) =>
+    Math.max(0, (item.targetAmount ?? 0) - (item.pledgedAmount ?? 0));
+  const availableOf = (item: CaseItem) =>
+    Math.max(0, remainingOf(item) - (pendingOn(item)?.quantity ?? 0));
+
+  function openSheet(item: CaseItem) {
+    setSheetItem(item);
+    setQuantity(1);
+    setHideName(false);
+    setError(null);
+    setSuccess(null);
+  }
+
+  async function submitPledge() {
+    if (!sheetItem?.id || submitting.current) return;
+    if (quantity <= 0 || quantity > availableOf(sheetItem)) {
+      setError("الكمية أكبر من المتبقي المطلوب للبند ده.");
+      return;
+    }
+    submitting.current = true;
+    setBusy(true); setError(null);
+    idempotencyKey.current ??= crypto.randomUUID();
+    try {
+      const res = await apiFetch("/api/donations/pledge", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey.current,
+        },
+        body: JSON.stringify({
+          caseId: waselCase.id,
+          caseItemId: sheetItem.id,
+          condition: "New",
+          evidencePhotoUrl: null,
+          quantity,
+          isAnonymous: hideName,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body?.isSuccess !== false) {
+        idempotencyKey.current = null;
+        setSheetItem(null);
+        setSuccess("تم تسجيل تعهدك، وهو بانتظار موافقة الحكيم. "
+          + "الحكيم بيراجع التعهد خلال ٤٨ ساعة، ولو ما اتأكدش في المهلة "
+          + "بيتلغي تلقائيًا وترجع الكمية متاحة. الكمية ما بتتحسبش على "
+          + "البند قبل موافقة الحكيم.");
+        loadMine();
+      } else {
+        setError(apiErrorMessage(body,
+          "تعذّر إتمام التعهد بالعنصر. يرجى المحاولة مرة أخرى."));
+      }
+    } catch { setError("الاتصال قطع. جرّب تاني."); }
+    finally { submitting.current = false; setBusy(false); }
+  }
+
+  return (
+    <div className="panel wide" style={{ margin: "20px 0" }}>
+      <div className="items-summary">
+        <div>
+          <span>بنود تمت تغطيتها</span>
+          <b>{totalCovered} <small>من {totalTarget}</small></b>
+        </div>
+        <div>
+          <span>نسبة التغطية</span>
+          <b>{coveredPct}٪</b>
+        </div>
+        <div>
+          <span>المتبقي</span>
+          <b>{Math.max(0, totalTarget - totalCovered)}</b>
+        </div>
+      </div>
+      <h3 style={{ fontSize: 19, marginTop: 18 }}>
+        البنود المطلوبة <span className="badge">{items.length} بند</span>
+      </h3>
+      <p style={{ color: "#3E5A60", fontSize: 15 }}>
+        يغطّى كل بند بصورة مستقلة، ويمكنك التعهد بأي كمية متبقية منه.
+      </p>
+      {success && <div className="notice ok">{success}</div>}
+      {loadError && authStatus === "authenticated" && (
+        <div className="notice err">
+          <b>ما قدرناش نحدّث البنود دلوقتي.</b> اللي شايفه ممكن يكون قديم.{" "}
+          <button type="button" className="btn btn-ghost" style={{ padding: "4px 14px" }}
+            onClick={loadMine}>حاول تاني</button>
+        </div>
+      )}
+      {items.map((item, idx) => {
+        const remaining = remainingOf(item);
+        const pending = pendingOn(item);
+        const pct = (item.targetAmount ?? 0) > 0
+          ? Math.min(100, ((item.pledgedAmount ?? 0) / (item.targetAmount ?? 1)) * 100) : 0;
+        return (
+          <div key={item.id ?? `${item.name}-${idx}`} className="case-item">
+            <div className="case-item-head">
+              <b>{item.name}</b>
+              {remaining <= 0
+                ? <span className="badge done">تمت تغطيته</span>
+                : <span className="badge wait">متبقي {remaining}</span>}
+            </div>
+            {item.description && (
+              <p style={{ color: "#3E5A60", fontSize: 14.5 }}>{item.description}</p>
+            )}
+            <p style={{ color: "#5B6B70", fontSize: 14.5 }}>
+              المطلوب {item.targetAmount ?? 0} · المتبقي {remaining}
+              {(item.fulfilledAmount ?? 0) > 0 && <> · اتسلّم {item.fulfilledAmount}</>}
+            </p>
+            <div className="progress" aria-hidden="true">
+              <i className="confirmed" style={{ width: `${pct}%` }} />
+            </div>
+            {pending ? (
+              <div style={{ marginTop: 10 }}>
+                <p style={{ color: "#7A5A12", fontWeight: 600 }}>
+                  لديك تعهد على هذا البند بانتظار مراجعة الحكيم.
+                </p>
+                <div style={{ marginTop: 8 }}>
+                  <CancelPledgeButton pledge={pending} onCancelled={loadMine} />
+                </div>
+              </div>
+            ) : remaining > 0 && authStatus === "authenticated" && item.id ? (
+              <button type="button" className="btn btn-primary" style={{ marginTop: 10 }}
+                onClick={() => openSheet(item)}>
+                التعهد
+              </button>
+            ) : null}
+          </div>
+        );
+      })}
+      {authStatus === "guest" && (
+        <p style={{ color: "#5B6B70", marginTop: 14 }}>
+          التعهد ببند للمسجلين بس.{" "}
+          <Link href={`/login?returnTo=${encodeURIComponent(`/cases/${waselCase.id}`)}`}>
+            سجّل دخولك عشان تتعهد
+          </Link>
+        </p>
+      )}
+
+      {sheetItem && (
+        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="تأكيد التعهد">
+          <div className="sheet">
+            <h3 style={{ fontSize: 20, marginBottom: 4 }}>تأكيد التعهد</h3>
+            <p style={{ color: "#3E5A60" }}>
+              كم وحدة تريد التعهد بها من عنصر ({sheetItem.name})؟
+            </p>
+            <p style={{ color: "#9A741F", fontWeight: 700 }}>
+              المتبقي المطلوب للقرية: {availableOf(sheetItem)} وحدات
+            </p>
+            <div className="qty-counter">
+              <button type="button" aria-label="قلّل الكمية" disabled={busy || quantity <= 1}
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}>−</button>
+              <b>{quantity}</b>
+              <button type="button" aria-label="زوّد الكمية"
+                disabled={busy || quantity >= availableOf(sheetItem)}
+                onClick={() => setQuantity((q) => Math.min(availableOf(sheetItem), q + 1))}>+</button>
+            </div>
+            <label className="agree-row">
+              <input type="checkbox" checked={hideName} disabled={busy}
+                onChange={(e) => setHideName(e.target.checked)} />
+              <span>
+                <b>إخفاء اسمي</b>
+                <small style={{ display: "block", color: "#5B6B70" }}>
+                  {hideName ? "هيظهر «تعهد جديد» بدل اسمك." : "اسمك هيظهر للناس."}
+                </small>
+              </span>
+            </label>
+            {error && <div className="notice err">{error}</div>}
+            <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
+              <button type="button" className="btn btn-ghost" style={{ flex: 1 }}
+                disabled={busy} onClick={() => setSheetItem(null)}>
+                إلغاء
+              </button>
+              <button type="button" className="btn btn-primary" style={{ flex: 1 }}
+                disabled={busy} onClick={submitPledge}>
+                {busy ? "بيتسجل…" : `تأكيد تعهد (${quantity})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -244,7 +244,7 @@ export default function DonateFlow({ waselCase, methods, methodsError }: {
         )}
         <div className="code-big">{result.code}</div>
         {result.surplus && (
-          <SurplusChoice code={result.code} donationId={result.donationId} amount={result.amount} intendedCaseId={waselCase?.id} />
+          <SurplusChoice code={result.code} donationId={result.donationId} amount={result.amount} intendedCaseId={waselCase?.id} intendedCaseType={waselCase?.caseType} />
         )}
         <p style={{ marginTop: 16 }}><a className="btn btn-ghost" href={`/track?code=${result.code}`}>تابع تبرعك بالكود</a></p>
       </div>
