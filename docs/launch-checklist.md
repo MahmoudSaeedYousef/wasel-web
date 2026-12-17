@@ -24,9 +24,13 @@
   السابقة للرجوع السريع.
 - `deploy/nginx-wasel-locations.conf`: مقتطف locations جاهز — `/api/` و`/c/`
   و`/hubs/` (SignalR بترقية WebSocket) و`/download/` و`/health` و`/ping`
-  و`/.well-known/` للباك إند، و`/app/` لملفات Flutter Web الثابتة
-  (بديل مؤقت لسب دومين `app`؛ ومعاه alias لـ`/firebase-messaging-sw.js`
-  على الجذر عشان FCM)، وكل الباقي للويب Next.js.
+  و`/.well-known/` للباك إند، وكل الباقي للويب Next.js. Flutter Web
+  على سب دومينه `https://app.orderly365.top/` وبيتخدم من هناك (وملف
+  FCM service worker على جذر `app` مش `wasel`)؛ `/app` و`/app/...`
+  على `wasel` مجرد تحويل دائم 301 لسب دومين `app` مع الحفاظ على باقي
+  المسار والـquery string (فـ`/app/c/{id}` بيروح
+  `https://app.orderly365.top/c/{id}`)، ومفيش ملفات Flutter بتتخدم
+  من دومين `wasel`.
 - `scripts/mock-api.mjs` + `scripts/smoke-local.mjs` (`npm run test:smoke`):
   محاكاة باك إند بأشكال ردود `pre-test`، بناء عليها، فحص كل الصفحات،
   وعقود تدفقات التبرع والطابور وإنشاء الحالة. شغال في CI.
@@ -58,7 +62,9 @@
    (خد نسخة احتياطية من ملف الإعدادات قبل التعديل.)
 5. تحقق بعد الربط: `/` و`/cases` من الويب، `/c/{id}` صفحة المشاركة زي ما
    هي، `/download/wasel.apk` بينزّل، `/api/cases` بيرد، ورابط حالة من
-   واتساب/فيسبوك بيفتح التطبيق لو مثبّت.
+   واتساب/فيسبوك بيفتح التطبيق لو مثبّت. و`/app/` و`/app/c/{id}` على
+   `wasel` بيحوّلوا 301 لـ`https://app.orderly365.top/` و
+   `https://app.orderly365.top/c/{id}` بالترتيب.
 
 ## الرجوع لو حاجة باظت
 
