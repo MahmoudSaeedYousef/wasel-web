@@ -69,8 +69,19 @@ try {
   for (const s of ["displayImages", "evidenceDocuments"])
     assert.ok(create.includes(s), `create-case-flow missing ${s}`);
   const client = readFileSync("lib/client.ts", "utf8");
-  for (const s of ["X-Device-Id", "/api/auth/refresh", "wasel-device-id"])
+  for (const s of ["X-Device-Id", "/api/auth/refresh", "wasel-device-id",
+                   "wasel-auth-changed", "wasel-auth-user"])
     assert.ok(client.includes(s), `client missing ${s}`);
+  const auth = readFileSync("lib/auth.tsx", "utf8");
+  for (const s of ["AuthProvider", "useAuth", "pageshow", "storage", "focus"])
+    assert.ok(auth.includes(s), `auth missing ${s}`);
+  const layout = readFileSync("app/layout.tsx", "utf8");
+  assert.ok(layout.includes("AuthProvider") && layout.includes("HeaderAuth"),
+    "layout missing unified auth");
+  for (const path of ["components/donate-flow.tsx", "components/create-case-flow.tsx",
+                      "components/my-flow.tsx", "components/auth-flow.tsx"]) {
+    assert.ok(readFileSync(path, "utf8").includes("useAuth"), `${path} missing useAuth`);
+  }
 
   console.log("SMOKE OK");
 } finally {

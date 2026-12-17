@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiFetch, getToken, logout } from "@/lib/client";
+import { apiFetch, logout } from "@/lib/client";
+import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
 import { DONATION_STATUS_LABEL, PURPOSE_LABEL } from "@/lib/types";
 
@@ -25,6 +26,7 @@ type Pledge = {
 };
 
 export default function MyFlow() {
+  const { status: authStatus } = useAuth();
   const [state, setState] = useState<"loading" | "guest" | "ready" | "error">("loading");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -32,17 +34,22 @@ export default function MyFlow() {
   const [guestTotal, setGuestTotal] = useState<number | null>(null);
 
   useEffect(() => {
+    if (authStatus === "loading") { setState("loading"); return; }
+    let cancelled = false;
+    setState("loading");
     (async () => {
       try {
-        if (!getToken()) {
+        if (authStatus === "guest") {
           const res = await apiFetch("/api/donations/guest-mine");
           const body = await res.json().catch(() => ({}));
           const data = body?.data;
           if (res.ok && data && Array.isArray(data.donations) && data.donations.length) {
+            if (cancelled) return;
+            setSummary(null); setPledges([]);
             setGuestTotal(typeof data.totalAmount === "number" ? data.totalAmount : null);
             setHistory(data.donations);
             setState("ready");
-          } else setState("guest");
+          } else if (!cancelled) { setSummary(null); setHistory([]); setPledges([]); setGuestTotal(null); setState("guest"); }
           return;
         }
         const [s, h, p] = await Promise.all([
@@ -50,17 +57,21 @@ export default function MyFlow() {
           apiFetch("/api/donations/my-history"),
           apiFetch("/api/donations/my-pledges"),
         ]);
+        if (cancelled) return;
         if (s.status === 401) { setState("guest"); return; }
         const sb = await s.json().catch(() => ({}));
         const hb = await h.json().catch(() => ({}));
         const pb = await p.json().catch(() => ({}));
+        if (cancelled) return;
+        setGuestTotal(null);
         setSummary(sb?.data ?? null);
         setHistory(Array.isArray(hb?.data) ? hb.data : []);
         setPledges(Array.isArray(pb?.data) ? pb.data : []);
         setState("ready");
-      } catch { setState("error"); }
+      } catch { if (!cancelled) setState("error"); }
     })();
-  }, []);
+    return () => { cancelled = true; };
+  }, [authStatus]);
 
   if (state === "loading") return <div className="panel">بنحمّل أثرك…</div>;
   if (state === "guest") return (
@@ -109,9 +120,9 @@ export default function MyFlow() {
           ))}
         </>
       )}
-      {getToken() && (
+      {authStatus === "authenticated" && (
         <p style={{ marginTop: 18 }}>
-          <button className="btn btn-ghost" onClick={async () => { await logout(); window.location.href = "/"; }}>تسجيل الخروج</button>
+          <button className="btn btn-ghost" onClick={async () => { await logout(); }}>تسجيل الخروج</button>
         </p>
       )}
     </div>

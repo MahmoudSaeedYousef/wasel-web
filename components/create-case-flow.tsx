@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch, getToken } from "@/lib/client";
+import { useAuth } from "@/lib/auth";
 
 // عقد إنشاء الحالة multipart/form-data (CreateCaseCommand):
 // title, description, targetAmount, caseType (Monetary/PhysicalItem/DebtType/
@@ -23,11 +24,10 @@ export default function CreateCaseFlow() {
   const [evidence, setEvidence] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: string; text: string } | null>(null);
-  const [loggedIn, setLoggedIn] = useState(false);
+  const { status: authStatus } = useAuth();
   const idempotencyKey = useRef<string | null>(null);
 
   useEffect(() => {
-    setLoggedIn(!!getToken());
     const saved = localStorage.getItem("wasel-case-draft");
     if (saved) {
       try {
@@ -49,7 +49,7 @@ export default function CreateCaseFlow() {
   const isDebt = form.caseType === "DebtType";
 
   async function submit() {
-    if (!loggedIn) { setMsg({ kind: "warn", text: "بياناتك محفوظة هنا. سجّل دخولك بحساب موثّق عشان تبعت الطلب، وبعدها ارجع هنا وهتلاقي اللي كتبته زي ما هو." }); return; }
+    if (!getToken()) { setMsg({ kind: "warn", text: "بياناتك محفوظة هنا. سجّل دخولك بحساب موثّق عشان تبعت الطلب، وبعدها ارجع هنا وهتلاقي اللي كتبته زي ما هو." }); return; }
     if (!form.consent) { setMsg({ kind: "err", text: "لازم تأكد موافقة صاحب الحالة على نشرها قبل الإرسال." }); return; }
     if ((isMedical || isDebt) && evidence.length === 0) {
       setMsg({ kind: "err", text: isMedical ? "مستند الفاتورة أو الروشتة مطلوب للحالة الطبية." : "مستند إثبات السداد مطلوب لحالة الغارمات." });
@@ -112,7 +112,7 @@ export default function CreateCaseFlow() {
 
   return (
     <div className="panel wide">
-      <div className="notice info">تقدر تملا الطلب من غير حساب، والإرسال بيحتاج تسجيل دخول بحساب موثّق. الصور والمستندات الحساسة مش بتتنشر أبدًا، والحالة مش بتظهر للناس إلا بعد التحقق واعتماد الحكيم.</div>
+      <div className="notice info">{authStatus === "authenticated" ? "انت مسجل دخولك، وتقدر تبعت الطلب بعد ما تكمل البيانات." : "تقدر تملا الطلب من غير حساب، والإرسال بيحتاج تسجيل دخول بحساب موثّق."} الصور والمستندات الحساسة مش بتتنشر أبدًا، والحالة مش بتظهر للناس إلا بعد التحقق واعتماد الحكيم.</div>
       <div className="field"><label htmlFor="title">عنوان الحالة</label><input id="title" value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="مثال: عملية جراحية لمريض من القرية" /></div>
       <div className="field"><label htmlFor="desc">احكي الحالة</label><textarea id="desc" rows={5} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="إيه الاحتياج بالظبط، وليه دلوقتي؟" /></div>
       <div className="field"><label htmlFor="type">نوع المساعدة</label>

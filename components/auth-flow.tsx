@@ -1,18 +1,25 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiFetch, deviceId, setTokens } from "@/lib/client";
+import { useAuth } from "@/lib/auth";
 
 // LoginCommand {phoneNumber,password,deviceId?}
 // RegisterCommand {fullName,phoneNumber,password,deviceId?}
 // الرد Result<AuthResponseDto>: data.{token,refreshToken,fullName,phoneNumber,role}
 // والفشل بيرجع 200 بـisSuccess=false، فالفحص على التوكن مش على الحالة بس.
 export default function AuthFlow({ mode }: { mode: "login" | "register" }) {
+  const { status } = useAuth();
+  const router = useRouter();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (status === "authenticated") router.replace("/my");
+  }, [status, router]);
   async function submit() {
     setBusy(true); setError(null);
     try {
@@ -29,11 +36,12 @@ export default function AuthFlow({ mode }: { mode: "login" | "register" }) {
         setError(body?.message || (mode === "login" ? "رقم الموبايل أو كلمة السر مش صح." : "ما قدرناش نعمل الحساب، راجع البيانات وجرّب تاني."));
         return;
       }
-      setTokens(data.token, data.refreshToken);
-      window.location.href = "/my";
+      setTokens(data.token, data.refreshToken, data);
+      router.replace("/my");
     } catch { setError("الاتصال قطع، جرّب تاني."); }
     finally { setBusy(false); }
   }
+  if (status === "loading" || status === "authenticated") return <div className="panel">بنحمّل حسابك…</div>;
   return (
     <div className="panel">
       {mode === "register" && <div className="field"><label htmlFor="name">الاسم بالكامل</label><input id="name" value={name} onChange={(e) => setName(e.target.value)} /></div>}
