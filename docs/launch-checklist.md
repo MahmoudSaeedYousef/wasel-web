@@ -24,7 +24,9 @@
   السابقة للرجوع السريع.
 - `deploy/nginx-wasel-locations.conf`: مقتطف locations جاهز — `/api/` و`/c/`
   و`/hubs/` (SignalR بترقية WebSocket) و`/download/` و`/health` و`/ping`
-  و`/.well-known/` للباك إند، وكل الباقي للويب.
+  و`/.well-known/` للباك إند، و`/app/` لملفات Flutter Web الثابتة
+  (بديل مؤقت لسب دومين `app`؛ ومعاه alias لـ`/firebase-messaging-sw.js`
+  على الجذر عشان FCM)، وكل الباقي للويب Next.js.
 - `scripts/mock-api.mjs` + `scripts/smoke-local.mjs` (`npm run test:smoke`):
   محاكاة باك إند بأشكال ردود `pre-test`، بناء عليها، فحص كل الصفحات،
   وعقود تدفقات التبرع والطابور وإنشاء الحالة. شغال في CI.
