@@ -1,8 +1,12 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { apiFetch, setTokens } from "@/lib/client";
+import { apiFetch, deviceId, setTokens } from "@/lib/client";
 
+// LoginCommand {phoneNumber,password,deviceId?}
+// RegisterCommand {fullName,phoneNumber,password,deviceId?}
+// الرد Result<AuthResponseDto>: data.{token,refreshToken,fullName,phoneNumber,role}
+// والفشل بيرجع 200 بـisSuccess=false، فالفحص على التوكن مش على الحالة بس.
 export default function AuthFlow({ mode }: { mode: "login" | "register" }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -15,13 +19,17 @@ export default function AuthFlow({ mode }: { mode: "login" | "register" }) {
       const res = await apiFetch(mode === "login" ? "/api/auth/login" : "/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mode === "login" ? { phoneNumber: phone, password } : { fullName: name, phoneNumber: phone, password }),
+        body: JSON.stringify(mode === "login"
+          ? { phoneNumber: phone.trim(), password, deviceId: deviceId() }
+          : { fullName: name.trim(), phoneNumber: phone.trim(), password, deviceId: deviceId() }),
       });
       const body = await res.json().catch(() => ({}));
-      const data = body?.data ?? body;
-      const access = data?.accessToken ?? data?.token;
-      if (!res.ok || !access) { setError(body?.message || (mode === "login" ? "رقم الموبايل أو كلمة السر مش صح." : "ما قدرناش نعمل الحساب، راجع البيانات وجرّب تاني.")); return; }
-      setTokens(access, data?.refreshToken);
+      const data = body?.data;
+      if (!res.ok || body?.isSuccess === false || !data?.token) {
+        setError(body?.message || (mode === "login" ? "رقم الموبايل أو كلمة السر مش صح." : "ما قدرناش نعمل الحساب، راجع البيانات وجرّب تاني."));
+        return;
+      }
+      setTokens(data.token, data.refreshToken);
       window.location.href = "/my";
     } catch { setError("الاتصال قطع، جرّب تاني."); }
     finally { setBusy(false); }

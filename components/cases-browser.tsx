@@ -21,7 +21,7 @@ export default function CasesBrowser({ cases }: { cases: WaselCase[] }) {
         {([["open", "مفتوحة للتبرع"], ["urgent", "عاجلة"], ["all", "الكل"]] as const).map(([v, label]) => (
           <button key={v} className={`chip ${state === v ? "sel" : ""}`} onClick={() => setState(v)}>{label}</button>
         ))}
-        {([["all", "كل الأنواع"], ["Monetary", "مساعدة مالية"], ["InKind", "تبرع عيني"]] as const).map(([v, label]) => (
+        {([["all", "كل الأنواع"], ["Monetary", "مساعدة مالية"], ["PhysicalItem", "تبرع عيني"], ["HospitalityType", "حالة طبية"], ["DebtType", "غارمات"]] as const).map(([v, label]) => (
           <button key={v} className={`chip ${type === v ? "sel" : ""}`} onClick={() => setType(v)}>{label}</button>
         ))}
       </div>

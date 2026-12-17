@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { WaselCase } from "@/lib/types";
 import { imageUrl } from "@/lib/api";
 import { egp, pct } from "@/lib/format";
+import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "./brand";
 
 export default function CaseCard({ c }: { c: WaselCase }) {
@@ -19,7 +20,7 @@ export default function CaseCard({ c }: { c: WaselCase }) {
       <div className="card-body">
         <div className="badges">
           {c.isUrgent && <span className="badge urgent">عاجلة</span>}
-          <span className="badge">{c.caseType === "InKind" ? "تبرع عيني" : "مساعدة مالية"}</span>
+          <span className="badge">{CASE_TYPE_LABEL[c.caseType] ?? "مساعدة مالية"}</span>
           {covered && <span className="badge done">اكتملت التعهدات</span>}
         </div>
         <h3><Link href={`/cases/${c.id}`}>{c.title}</Link></h3>

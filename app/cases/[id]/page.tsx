@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchCase, fetchTransferMethods, imageUrl, SITE_URL } from "@/lib/api";
 import { egp, pct } from "@/lib/format";
+import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "@/components/brand";
 import DonateFlow from "@/components/donate-flow";
 
@@ -33,7 +34,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <p><Link href="/cases">← كل الحالات</Link></p>
         <div className="badges" style={{ margin: "10px 0" }}>
           {c.isUrgent && <span className="badge urgent">عاجلة</span>}
-          <span className="badge">{c.caseType === "InKind" ? "تبرع عيني" : "مساعدة مالية"}</span>
+          <span className="badge">{CASE_TYPE_LABEL[c.caseType] ?? "مساعدة مالية"}</span>
           {covered && <span className="badge done">اكتملت التعهدات</span>}
         </div>
         <h2 style={{ fontSize: 32 }}>{c.title}</h2>
