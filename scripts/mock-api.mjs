@@ -50,6 +50,27 @@ const profile = () => ({
   totalDonationsCount: 3, badges: [], identityReviewedAt: null,
   canViewLogs: false, governorate: null, village: "زاوية البقلي",
 });
+const ownerCaseId = "88888888-8888-8888-8888-888888888888";
+const ownerCase = {
+  ...waselCase, id: ownerCaseId, title: "طلب صاحب حالة للاختبار",
+  status: "Pending", collectedAmount: 0, pledgedAmount: 0,
+  remainingToPledge: 10000, donorsCount: 0, isPublished: false,
+  isAwaitingIdentity: false, rejectionReason: null,
+  createdBy: "77777777-7777-7777-7777-777777777777",
+  beneficiaryContact: "01099999999", beneficiaryAddress: "عنوان خاص للاختبار",
+};
+const myCases = [
+  ownerCase,
+  { ...ownerCase, id: "99999999-9999-9999-9999-999999999999",
+    title: "طلب بانتظار الهوية للاختبار", caseType: "PhysicalItem",
+    targetAmount: 0, remainingToPledge: 0, isAwaitingIdentity: true,
+    items: [{ name: "بطانية", targetAmount: 20 }] },
+  { ...waselCase, id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    title: "طلب منشور للاختبار", createdBy: ownerCase.createdBy },
+  { ...ownerCase, id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+    title: "طلب مرفوض للاختبار", caseType: "DebtType", status: "Rejected",
+    rejectionReason: "المستندات غير كافية لإثبات الدين" },
+];
 const authData = { token: "test-token", refreshToken: "test-refresh",
   fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
 
@@ -78,6 +99,16 @@ export function startMockApi(port = 4010) {
       return send(res, 200, { data: list, totalCount, totalPages, pageNumber, pageSize,
         hasPreviousPage: pageNumber > 1, hasNextPage: pageNumber < totalPages });
     }
+    if (p === "/api/cases/mine" && req.method === "GET") {
+      const pageNumber = Number(url.searchParams.get("pageNumber") || 1);
+      const pageSize = Number(url.searchParams.get("pageSize") || 10);
+      const totalPages = Math.max(1, Math.ceil(myCases.length / pageSize));
+      return send(res, 200, { data: myCases.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+        totalCount: myCases.length, totalPages, pageNumber, pageSize,
+        hasPreviousPage: pageNumber > 1, hasNextPage: pageNumber < totalPages });
+    }
+    if (p === `/api/cases/${ownerCaseId}` && req.method === "GET")
+      return send(res, 200, { data: ownerCase });
     if (p === `/api/cases/${caseId}` && req.method === "GET") return send(res, 200, { data: waselCase });
     if (p === `/api/cases/${coveredId}` && req.method === "GET") return send(res, 200, { data: coveredCase });
     if (p === "/api/settings/public") return send(res, 200, { data: {
@@ -98,8 +129,17 @@ export function startMockApi(port = 4010) {
     if (p === "/api/donations/track")
       return send(res, 200, { data: { paymentCode: url.searchParams.get("code"),
         status: "Pending", amount: 100 } });
-    if (p === "/api/cases" && req.method === "POST")
-      return send(res, 200, { data: { id: caseId } });
+    if (p === "/api/cases" && req.method === "POST") {
+      if (identityStatus === "Rejected")
+        return send(res, 403, { isSuccess: false, errors: ["IDENTITY_REJECTED"],
+          message: "صورة هويتك مرفوضة، ارفع صورة جديدة الأول." });
+      for (const field of ["title", "description", "caseType", "beneficiaryContact",
+                           "beneficiaryAddress", "consentAcknowledged"])
+        if (!raw.includes(`name="${field}"`))
+          return send(res, 400, { isSuccess: false, message: `ناقص ${field}` });
+      return send(res, 200, { isSuccess: true, data: { id: caseId,
+        isAwaitingIdentity: identityStatus !== "Verified" } });
+    }
     if (p === "/api/auth/login" || p === "/api/auth/register" || p === "/api/auth/refresh")
       return send(res, 200, { isSuccess: true, data: authData });
     if (p === "/api/auth/change-password" && req.method === "POST") {

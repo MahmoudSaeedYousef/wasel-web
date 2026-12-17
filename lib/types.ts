@@ -17,6 +17,15 @@ export interface WaselCase {
   isAwaitingConfirmation: boolean;
   village?: string | null;
   governorate?: string | null;
+  // حقول صاحب الحالة: التواصل والعنوان بيوصلوا للمالك والمختصين بس،
+  // وnull لأي حد تاني. سبب الرفض وبانتظار الهوية لصاحبها.
+  rejectionReason?: string | null;
+  isAwaitingIdentity?: boolean;
+  isPublished?: boolean;
+  beneficiaryContact?: string | null;
+  beneficiaryAddress?: string | null;
+  createdBy?: string;
+  extraDetails?: Record<string, string>;
   items?: {
     name: string; description?: string; type?: string;
     targetAmount?: number; pledgedAmount?: number; fulfilledAmount?: number; status?: string;
@@ -80,4 +89,21 @@ export const DONATION_STATUS_LABEL: Record<string, string> = {
   Delivered: "وصل واتوثق",
   Rejected: "اترفض، كلمنا واتساب بالكود",
   Cancelled: "اتلغى",
+};
+
+// قيم CaseStatus في الباك إند، بصياغة صاحب الطلب
+export const CASE_STATUS_LABEL: Record<string, string> = {
+  Pending: "قيد المراجعة",
+  NeedsResearch: "قيد البحث الميداني",
+  Researched: "اتبحثت وبانتظار الاعتماد",
+  UnableToResearch: "تعذّر البحث الميداني",
+  Published: "منشورة",
+  Fulfilled: "مكتملة",
+  Rejected: "مرفوضة",
+};
+export const CASE_TYPE_SHORT_LABEL: Record<string, string> = {
+  Monetary: "مالية",
+  PhysicalItem: "عينية",
+  DebtType: "غارمين",
+  HospitalityType: "طبية",
 };

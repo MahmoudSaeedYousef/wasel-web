@@ -47,6 +47,7 @@ export default function AccountFlow() {
       <div className="account-list">
         <Row href="/account/profile" icon="👤" title="الملف الشخصي" sub="بياناتك وحالة توثيق الهوية" />
         <Row href="/my" icon="🌱" title="أثري" sub="تبرعاتك وأكواد التتبع" />
+        <Row href="/my?tab=requests" icon="🤲" title="طلباتي" sub="حالات المساعدة اللي قدمتها وحالة كل طلب" />
         <Row href="/account/change-password" icon="🔑" title="تغيير كلمة السر" sub="حدّث كلمة سر حسابك" />
         <Row href="/account/delete" icon="🗑" title="طلب حذف الحساب"
           sub="إيقاف فوري وحذف نهائي بعد 30 يومًا" danger />

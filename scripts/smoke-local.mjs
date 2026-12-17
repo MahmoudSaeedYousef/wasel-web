@@ -76,12 +76,40 @@ try {
   const q = await res.json();
   assert.equal(q.state, "active"); assert.ok(q.queueEntryId);
 
+  // الدفعة 2: إنشاء حالة بالحقول الكاملة، والهوية غير الموثقة تحفظها
+  // مخفية بانتظار التأكيد، وطلباتي بحالاتها وسبب الرفض
   const cc = new FormData();
   cc.set("title", "طلب اختبار");
+  cc.set("description", "وصف طلب الاختبار");
+  cc.set("caseType", "PhysicalItem");
+  cc.set("targetAmount", "0");
+  cc.set("beneficiaryContact", "01000000000");
+  cc.set("beneficiaryAddress", "زاوية البقلي، بجوار المسجد");
+  cc.set("consentAcknowledged", "true");
+  cc.set("extraDetailsJson", JSON.stringify({
+    relationToCase: "أنا صاحب الحالة", familyMembers: "4" }));
+  cc.set("caseItemsJson", JSON.stringify([
+    { name: "بطانية", targetAmount: 20, estimatedCost: 300 },
+    { name: "كرتونة مواد غذائية", targetAmount: 15, estimatedCost: 0 }]));
   cc.append("displayImages", new Blob(["x"], { type: "image/png" }), "a.png");
   cc.append("evidenceDocuments", new Blob(["y"], { type: "image/png" }), "b.png");
-  res = await fetch(`${API}/api/cases`, { method: "POST", body: cc });
+  res = await fetch(`${API}/api/cases`, { method: "POST", body: cc,
+    headers: { "Idempotency-Key": "smoke-case-1" } });
   assert.equal(res.status, 200);
+  assert.equal((await res.json()).data.isAwaitingIdentity, true,
+    "unverified identity must hold case awaiting identity");
+
+  res = await fetch(`${API}/api/cases/mine?pageNumber=1&pageSize=20`);
+  assert.equal(res.status, 200);
+  const mine = (await res.json()).data;
+  assert.equal(mine.length, 4, "my cases list");
+  assert.ok(mine.some((c) => c.isAwaitingIdentity), "mine shows awaiting identity");
+  assert.ok(mine.some((c) => c.status === "Rejected" && c.rejectionReason),
+    "mine shows rejection reason to owner");
+  const ownerId = "88888888-8888-8888-8888-888888888888";
+  const ownerPage = await (await fetch(`${WEB}/cases/${ownerId}`)).text();
+  assert.ok(!ownerPage.includes("01099999999") && !ownerPage.includes("عنوان خاص للاختبار"),
+    "owner private data must never render in public SSR page");
 
   // الدفعة 1: عقود حسابي والهوية والحذف وتغيير كلمة السر على المحاكاة
   res = await fetch(`${API}/api/auth/register`, {
@@ -152,8 +180,31 @@ try {
   const myFlow = readFileSync("components/my-flow.tsx", "utf8");
   assert.ok(myFlow.includes("جزء من بياناتك ما اتحمّلش"), "my-flow must warn on partial failure");
   const create = readFileSync("components/create-case-flow.tsx", "utf8");
-  for (const s of ["displayImages", "evidenceDocuments"])
+  for (const s of ["displayImages", "evidenceDocuments", "caseItemsJson",
+                   "relationToCase", "familyMembers", "يلزم إنشاء حساب لإرسال هذا الطلب",
+                   "رفضت صورة هويتك", "تم إرسال الحالة بنجاح للمراجعة",
+                   "CASE_DRAFT_KEY", "DRAFT_TTL_MS", "savedAt",
+                   "idempotencyKey.current = null", "isEgyptianMobile",
+                   "الحد الأقصى لعدد بنود الحالة ٥٠ بندا",
+                   "لا تظهر للعامة أبدًا", "returnTo=%2Fcreate-case"])
     assert.ok(create.includes(s), `create-case-flow missing ${s}`);
+  const myCasesSrc = readFileSync("components/my-cases.tsx", "utf8");
+  for (const s of ["/api/cases/mine", "بانتظار تأكيد الهوية", "سبب الرفض",
+                   "تقديم طلب جديد", "٣ حالات مفتوحة"])
+    assert.ok(myCasesSrc.includes(s), `my-cases missing ${s}`);
+  assert.ok(myFlow.includes("طلباتي") && myFlow.includes("تبرعاتي"),
+    "my-flow must have donations/requests tabs");
+  const ownerGate = readFileSync("components/owner-case-gate.tsx", "utf8");
+  for (const s of ["طلبك", "بياناتك الخاصة — لا تظهر للعامة", "createdBy",
+                   "/api/users/profile", "OwnerCaseFallback", "مشاركة الحالة"])
+    assert.ok(ownerGate.includes(s), `owner-case-gate missing ${s}`);
+  const casePageSrc = readFileSync("app/cases/[id]/page.tsx", "utf8");
+  assert.ok(casePageSrc.includes("OwnerCaseGate") && casePageSrc.includes("OwnerCaseFallback"),
+    "case page must use owner gate and fallback");
+  const clientSrc = readFileSync("lib/client.ts", "utf8");
+  assert.ok(clientSrc.includes("CASE_DRAFT_KEY")
+    && clientSrc.includes("removeItem(CASE_DRAFT_KEY)"),
+    "logout must clear case draft");
   const client = readFileSync("lib/client.ts", "utf8");
   for (const s of ["X-Device-Id", "/api/auth/refresh", "wasel-device-id",
                    "wasel-auth-changed", "wasel-auth-user"])

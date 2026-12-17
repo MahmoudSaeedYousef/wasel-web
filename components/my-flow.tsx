@@ -5,6 +5,7 @@ import { apiFetch, logout } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
 import { DONATION_STATUS_LABEL, PURPOSE_LABEL } from "@/lib/types";
+import MyCases from "./my-cases";
 
 // MyDonationSummaryDto {purposes[],grandTotal(مؤكد بس),pendingCount}
 // DonationHistoryDto[] {id,type,amount,status,date,caseTitle,itemName,purpose}
@@ -31,6 +32,27 @@ const rowStyle = {
 
 export default function MyFlow() {
   const { status: authStatus } = useAuth();
+  const [tab, setTab] = useState<"donations" | "requests">("donations");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "requests")
+      setTab("requests");
+  }, []);
+  const chooseTab = (t: "donations" | "requests") => {
+    setTab(t);
+    window.history.replaceState(null, "", t === "requests" ? "/my?tab=requests" : "/my");
+  };
+  const tabs = (
+    <div className="my-tabs" role="tablist" aria-label="أثري">
+      <button type="button" role="tab" aria-selected={tab === "donations"}
+        className={tab === "donations" ? "sel" : ""} onClick={() => chooseTab("donations")}>
+        تبرعاتي
+      </button>
+      <button type="button" role="tab" aria-selected={tab === "requests"}
+        className={tab === "requests" ? "sel" : ""} onClick={() => chooseTab("requests")}>
+        طلباتي
+      </button>
+    </div>
+  );
   const [state, setState] = useState<"loading" | "guest" | "ready" | "error">("loading");
   const [partial, setPartial] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -90,15 +112,18 @@ export default function MyFlow() {
     return () => { cancelled = true; };
   }, [authStatus, load, reloadTick]);
 
-  if (state === "loading") return <div className="panel">بنحمّل أثرك…</div>;
+  if (tab === "requests") return <div className="panel wide">{tabs}<MyCases /></div>;
+  if (state === "loading") return <div className="panel wide">{tabs}بنحمّل أثرك…</div>;
   if (state === "guest") return (
-    <div className="panel" style={{ textAlign: "center" }}>
+    <div className="panel wide">{tabs}
+      <div style={{ textAlign: "center" }}>
       <p>سجّل دخولك عشان تشوف تبرعاتك وأثرك هنا.</p>
       <p style={{ marginTop: 14 }}><Link className="btn btn-primary" href="/login?returnTo=%2Fmy">سجّل دخول</Link></p>
+      </div>
     </div>
   );
   if (state === "error") return (
-    <div className="panel">
+    <div className="panel wide">{tabs}
       <div className="notice err">
         <b>ما قدرناش نحمّل أثرك دلوقتي.</b> ده مش معناه إن مساهماتك ضاعت، جرّب تاني.
       </div>
@@ -116,6 +141,7 @@ export default function MyFlow() {
 
   return (
     <div className="panel wide">
+      {tabs}
       {partial && (
         <div className="notice warn">
           <b>جزء من بياناتك ما اتحمّلش.</b> اللي شايفه تحت ممكن يكون ناقص،

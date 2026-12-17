@@ -11,6 +11,8 @@ export const AUTH_CHANGED_EVENT = "wasel-auth-changed";
 const ACCESS_TOKEN_KEY = "wasel-access-token";
 const REFRESH_TOKEN_KEY = "wasel-refresh-token";
 const AUTH_USER_KEY = "wasel-auth-user";
+// مسودة إنشاء الحالة: 7 أيام على الجهاز وتتمسح عند الخروج
+export const CASE_DRAFT_KEY = "wasel-case-draft";
 export const AUTH_STORAGE_KEYS = [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, AUTH_USER_KEY] as const;
 
 function notifyAuthChanged() {
@@ -48,6 +50,7 @@ export function clearTokens() {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
+  localStorage.removeItem(CASE_DRAFT_KEY);
   notifyAuthChanged();
 }
 
