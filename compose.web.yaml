@@ -1,0 +1,16 @@
+# Wasel web (Next.js) — يعيش على السيرفر في /root/wasel-web/
+# الصورة بتيجي من GitHub Actions، والمنفذ مقفول على السيرفر نفسه؛
+# nginx على wasel.orderly365.top هو اللي بيستقبل الناس ويوزّع.
+services:
+  wasel-web:
+    image: wasel-web:latest
+    container_name: wasel-web
+    ports:
+      - "127.0.0.1:3100:3100"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
