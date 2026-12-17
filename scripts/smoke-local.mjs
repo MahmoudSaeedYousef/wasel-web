@@ -33,6 +33,11 @@ try {
     assert.ok(html.includes("واصل"), `${path} missing brand`);
     console.log("ok", path);
   }
+  const casePage = await (await fetch(`${WEB}/cases/${caseId}`)).text();
+  assert.ok(casePage.includes("/download/wasel.apk"),
+    "case page missing app download link");
+  assert.ok(casePage.includes("نزّل تطبيق واصل"),
+    "case page missing app download button");
   const home = await (await fetch(WEB)).text();
   assert.ok(home.includes("حالة اختبار محلية"), "home renders mock case");
   assert.ok(home.includes("مفيش نسبة"), "home shows no-percentage promise");
@@ -119,3 +124,4 @@ try {
   web?.kill("SIGTERM");
   mock.kill("SIGTERM");
 }
+
