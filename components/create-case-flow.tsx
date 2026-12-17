@@ -163,7 +163,7 @@ export default function CreateCaseFlow() {
         <input type="checkbox" checked={form.consent} onChange={(e) => set("consent", e.target.checked)} style={{ marginTop: 6 }} />
         <span>أقر إن صاحب الحالة موافق على نشر حالته في واصل بعد التحقق والاعتماد.</span>
       </label>
-      {msg && <div className={`notice ${msg.kind}`}>{msg.text} {msg.kind === "warn" && <Link href="/login">سجّل دخول</Link>}</div>}
+      {msg && <div className={`notice ${msg.kind}`}>{msg.text} {msg.kind === "warn" && <Link href="/login?returnTo=%2Fcreate-case">سجّل دخول</Link>}</div>}
       <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy} onClick={submit}>{busy ? "بيتبعت…" : "ابعت الطلب للجنة"}</button>
     </div>
   );

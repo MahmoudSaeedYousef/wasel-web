@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/lib/auth";
 
 // شريط تنقل سفلي للموبايل والتابلت الصغير (تحت 860px) بنفس روح بار
-// التطبيق: كبسولة عائمة وزر «إضافة» بارز في النص. «حسابي» بيودي لمدخل
-// الحساب الحالي: الدخول للزائر، و«أثري» للمسجل لحد ما صفحة حسابي تيجي.
+// التطبيق: كبسولة عائمة وزر «إضافة» بارز في النص، و«حسابي» خامسًا
+// بيودي لصفحة حسابي الحقيقية (الزائر يشوف دعوة دخول جواها).
 const iconProps = {
   viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
   strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round",
@@ -13,8 +12,6 @@ const iconProps = {
 
 export default function BottomNav() {
   const pathname = usePathname() ?? "/";
-  const { status } = useAuth();
-  const accountHref = status === "authenticated" ? "/my" : "/login";
   const tabs = [
     {
       href: "/", label: "الرئيسية", active: pathname === "/",
@@ -29,8 +26,8 @@ export default function BottomNav() {
       icon: <svg {...iconProps}><path d="M12 21c-4 0-7-2.6-7-6.2C5 10 9 6.5 12 3c3 3.5 7 7 7 11.8C19 18.4 16 21 12 21Z" /><path d="M12 21v-8" /></svg>,
     },
     {
-      href: accountHref, label: "حسابي",
-      active: pathname === "/login" || pathname === "/register",
+      href: "/account", label: "حسابي",
+      active: pathname.startsWith("/account") || pathname === "/login" || pathname === "/register",
       icon: <svg {...iconProps}><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5" /></svg>,
     },
   ];

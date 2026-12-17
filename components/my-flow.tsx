@@ -94,7 +94,7 @@ export default function MyFlow() {
   if (state === "guest") return (
     <div className="panel" style={{ textAlign: "center" }}>
       <p>سجّل دخولك عشان تشوف تبرعاتك وأثرك هنا.</p>
-      <p style={{ marginTop: 14 }}><Link className="btn btn-primary" href="/login">سجّل دخول</Link></p>
+      <p style={{ marginTop: 14 }}><Link className="btn btn-primary" href="/login?returnTo=%2Fmy">سجّل دخول</Link></p>
     </div>
   );
   if (state === "error") return (
@@ -162,7 +162,7 @@ export default function MyFlow() {
           <p style={{ marginTop: 12 }}><Link className="btn btn-primary" href="/cases">شوف الحالات</Link></p>
           {authStatus === "guest" && (
             <p style={{ marginTop: 12, color: "#5B6B70" }}>
-              اتبرعت قبل كده من جهاز تاني أو بحساب؟ <Link href="/login">سجّل دخول</Link> أو تابع بالكود من <Link href="/track">تابع تبرعك</Link>.
+              اتبرعت قبل كده من جهاز تاني أو بحساب؟ <Link href="/login?returnTo=%2Fmy">سجّل دخول</Link> أو تابع بالكود من <Link href="/track">تابع تبرعك</Link>.
             </p>
           )}
         </div>

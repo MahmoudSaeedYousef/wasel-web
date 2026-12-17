@@ -26,7 +26,9 @@ try {
   console.log("== pages ==");
   const caseId = "11111111-1111-1111-1111-111111111111";
   for (const path of ["/", "/cases", `/cases/${caseId}`, "/donate", "/track",
-                      "/login", "/register", "/my", "/create-case", "/privacy", "/terms"]) {
+                      "/login", "/register", "/my", "/create-case", "/privacy", "/terms",
+                      "/account", "/account/profile", "/account/identity",
+                      "/account/delete", "/account/change-password"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
     const html = await res.text();
@@ -81,6 +83,60 @@ try {
   res = await fetch(`${API}/api/cases`, { method: "POST", body: cc });
   assert.equal(res.status, 200);
 
+  // الدفعة 1: عقود حسابي والهوية والحذف وتغيير كلمة السر على المحاكاة
+  res = await fetch(`${API}/api/auth/register`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fullName: "مستخدم اختبار", phoneNumber: "01000000000",
+      password: "old-password-1", village: "زاوية البقلي" }) });
+  assert.equal(res.status, 200);
+  assert.ok((await res.json()).data.token, "register returns token without OTP");
+
+  res = await fetch(`${API}/api/users/profile`);
+  const prof = (await res.json()).data;
+  assert.equal(prof.identityStatus, "NotSubmitted");
+  assert.equal(prof.village, "زاوية البقلي");
+  assert.ok(!("identityImageUrl" in prof), "profile must never expose identity image");
+
+  const idForm = new FormData();
+  idForm.set("identityImage", new Blob(["fake"], { type: "image/png" }), "card.png");
+  res = await fetch(`${API}/api/users/identity`, { method: "POST", body: idForm });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).data.identityStatus, "Pending");
+  const idForm2 = new FormData();
+  idForm2.set("identityImage", new Blob(["fake"], { type: "image/png" }), "card.png");
+  res = await fetch(`${API}/api/users/identity`, { method: "POST", body: idForm2 });
+  assert.equal(res.status, 409, "second identity upload while pending is 409");
+
+  res = await fetch(`${API}/api/account/deletion-request`);
+  assert.equal(res.status, 404, "no deletion request yet");
+  res = await fetch(`${API}/api/account/deletion-request`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: "wrong" }) });
+  assert.equal(res.status, 401, "deletion with wrong password is 401");
+  res = await fetch(`${API}/api/account/deletion-request`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: "old-password-1" }) });
+  assert.equal(res.status, 200);
+  const del = (await res.json()).data;
+  assert.equal(del.status, "scheduled");
+  assert.ok(new Date(del.scheduledDeletionAt) > new Date(), "deletion scheduled ahead");
+  res = await fetch(`${API}/api/account/deletion-request`, { method: "DELETE" });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).data.status, "cancelled");
+
+  res = await fetch(`${API}/api/auth/change-password`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword: "wrong", newPassword: "new-password-1",
+      refreshToken: "test-refresh" }) });
+  assert.equal(res.status, 400, "change password with wrong current is 400");
+  res = await fetch(`${API}/api/auth/change-password`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword: "old-password-1",
+      newPassword: "new-password-1", refreshToken: "test-refresh" }) });
+  assert.equal(res.status, 200);
+  const rotated = (await res.json()).data;
+  assert.equal(rotated.token, "test-token-2", "change password rotates session");
+
   console.log("== source contract assertions ==");
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
   for (const s of ["/api/donations/guest", "/api/donations/fund", "donation-queue",
@@ -112,6 +168,43 @@ try {
                       "components/my-flow.tsx", "components/auth-flow.tsx"]) {
     assert.ok(readFileSync(path, "utf8").includes("useAuth"), `${path} missing useAuth`);
   }
+
+  // الدفعة 1: عقود المصدر — حسابي والهوية والحذف وreturnTo
+  const account = readFileSync("components/account-flow.tsx", "utf8");
+  for (const str of ["/account/profile", "/account/change-password", "/account/delete",
+                     "الملف الشخصي", "طلب حذف الحساب"])
+    assert.ok(account.includes(str), `account-flow missing ${str}`);
+  const profileFlow = readFileSync("components/profile-flow.tsx", "utf8");
+  assert.ok(profileFlow.includes("readonly-field"), "profile must be read-only");
+  assert.ok(!profileFlow.includes("حفظ التعديلات"), "profile must not offer editing");
+  const identity = readFileSync("components/identity-flow.tsx", "utf8");
+  for (const str of ["/api/users/identity", "identityImage", "بتتمسح فور اعتمادها",
+                     "بانتظار مراجعة الحكيم", "سبب الرفض", "409"])
+    assert.ok(identity.includes(str), `identity-flow missing ${str}`);
+  assert.ok(!identity.includes("createObjectURL"),
+    "identity image must never be previewed");
+  const deletion = readFileSync("components/delete-account-flow.tsx", "utf8");
+  for (const str of ["/api/account/deletion-request", "إيقاف فوري",
+                     "حذف نهائي بعد 30 يومًا", "مجهول الهوية", "إلغاء طلب الحذف",
+                     "لا، الاحتفاظ بحسابي"])
+    assert.ok(deletion.includes(str), `delete-account-flow missing ${str}`);
+  const guard = readFileSync("components/deletion-guard.tsx", "utf8");
+  assert.ok(guard.includes("/account/delete"), "deletion guard must lock shell");
+  const changePw = readFileSync("components/change-password-flow.tsx", "utf8");
+  for (const str of ["/api/auth/change-password", "أي جهاز تاني", "setTokens"])
+    assert.ok(changePw.includes(str), `change-password-flow missing ${str}`);
+  const authFlow = readFileSync("components/auth-flow.tsx", "utf8");
+  for (const str of ["safeReturnTo", "village", "أوافق على",
+                     "هل نسيت كلمة المرور؟", "إعادة تعيين كلمة المرور",
+                     "isEgyptianMobile"])
+    assert.ok(authFlow.includes(str), `auth-flow missing ${str}`);
+  assert.ok(!authFlow.includes("firebaseIdToken"), "register must not send OTP token");
+  const accountLib = readFileSync("lib/account.ts", "utf8");
+  assert.ok(accountLib.includes('startsWith("//")'),
+    "safeReturnTo must reject protocol-relative URLs");
+  const bottomNav = readFileSync("components/bottom-nav.tsx", "utf8");
+  assert.ok(bottomNav.includes('href: "/account"'),
+    "bottom nav account tab must go to real account page");
 
   // عقد nginx: Flutter Web على app.orderly365.top، و/app/ على wasel
   // مجرد تحويل دائم 301 ليه مع الحفاظ على باقي المسار والـquery string

@@ -39,6 +39,20 @@ function send(res, status, body, headers = {}) {
   res.end(JSON.stringify(body));
 }
 
+// حالة حسابي في المحاكاة: هوية وحذف بيتبدلوا مع الطلبات زي الباك إند
+let identityStatus = "NotSubmitted";
+let deletion = null;
+const profile = () => ({
+  id: "77777777-7777-7777-7777-777777777777", fullName: "مستخدم اختبار",
+  phoneNumber: "01000000000", createdAt: "2026-12-01T00:00:00Z", points: 120,
+  title: "حارس القرية", role: "GeneralUser", identityStatus,
+  identityRejectedReason: identityStatus === "Rejected" ? "الصورة مش واضحة" : null,
+  totalDonationsCount: 3, badges: [], identityReviewedAt: null,
+  canViewLogs: false, governorate: null, village: "زاوية البقلي",
+});
+const authData = { token: "test-token", refreshToken: "test-refresh",
+  fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
+
 export function startMockApi(port = 4010) {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
@@ -87,7 +101,44 @@ export function startMockApi(port = 4010) {
     if (p === "/api/cases" && req.method === "POST")
       return send(res, 200, { data: { id: caseId } });
     if (p === "/api/auth/login" || p === "/api/auth/register" || p === "/api/auth/refresh")
-      return send(res, 200, { data: { token: "test-token", refreshToken: "test-refresh" } });
+      return send(res, 200, { isSuccess: true, data: authData });
+    if (p === "/api/auth/change-password" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if (body.currentPassword !== "old-password-1")
+        return send(res, 400, { isSuccess: false, message: "كلمة السر الحالية مش صح." });
+      return send(res, 200, { isSuccess: true,
+        data: { ...authData, token: "test-token-2", refreshToken: "test-refresh-2" } });
+    }
+    if (p === "/api/users/profile" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: profile() });
+    if (p === "/api/users/identity" && req.method === "POST") {
+      if (identityStatus === "Pending" || identityStatus === "Verified")
+        return send(res, 409, { isSuccess: false,
+          message: "صورة هويتك بانتظار المراجعة." });
+      if (!raw.includes("identityImage"))
+        return send(res, 400, { isSuccess: false, message: "مفيش صورة بطاقة في الطلب." });
+      identityStatus = "Pending";
+      return send(res, 200, { isSuccess: true,
+        data: { userId: profile().id, identityStatus } });
+    }
+    if (p === "/api/account/deletion-request" && req.method === "GET") {
+      if (!deletion) return send(res, 404, { isSuccess: false, message: "لا يوجد طلب حذف." });
+      return send(res, 200, { isSuccess: true, data: deletion });
+    }
+    if (p === "/api/account/deletion-request" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if (body.password !== "old-password-1")
+        return send(res, 401, { isSuccess: false, message: "كلمة السر مش صح." });
+      const now = new Date();
+      deletion = { status: "scheduled", requestedAt: now.toISOString(),
+        scheduledDeletionAt: new Date(now.getTime() + 30 * 86400000).toISOString() };
+      return send(res, 200, { isSuccess: true, data: deletion });
+    }
+    if (p === "/api/account/deletion-request" && req.method === "DELETE") {
+      if (!deletion) return send(res, 404, { isSuccess: false, message: "لا يوجد طلب حذف." });
+      deletion = null;
+      return send(res, 200, { isSuccess: true, data: { status: "cancelled" } });
+    }
     if (p === "/api/auth/logout") return send(res, 200, { data: true });
     if (p === "/api/donations/guest-mine")
       return send(res, 200, { data: { donations: [], totalAmount: 0 } });
