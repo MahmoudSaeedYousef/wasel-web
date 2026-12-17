@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WaselCase } from "@/lib/types";
 import { egp } from "@/lib/format";
+import { buildCasesPath, parseCasesPage } from "@/lib/api";
 import { apiFetch } from "@/lib/client";
 
 // حسم الفائض بعقد الباك إند:
@@ -17,35 +18,57 @@ export default function SurplusChoice({
   intendedCaseId?: string | null;
 }) {
   const [cases, setCases] = useState<WaselCase[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [targetId, setTargetId] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
+  // مفتاح منع تكرار لكل اختيار بعينه: إعادة المحاولة بنفس الاختيار بنفس
+  // المفتاح، وتغيير الاختيار مفتاح جديد، وبعد النجاح المفتاح بيتدوّر.
+  const choiceKey = useRef<{ signature: string; key: string } | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await apiFetch("/api/cases?pageNumber=1&pageSize=60");
-        const body = await res.json().catch(() => ({}));
-        const list: WaselCase[] = Array.isArray(body?.data) ? body.data : [];
-        // الحالة الهدف لازم تكون مفتوحة والمتبقي عليها يكفي المبلغ كله
-        setCases(list.filter((c) =>
-          c.id !== intendedCaseId &&
-          c.remainingToPledge > 0 &&
-          (amount == null || c.remainingToPledge >= amount)));
-      } catch { setCases([]); }
-    })();
+  // الحالات الهدف من كل صفحات الخادم، مش أول 60: بنكمل لحد ما نجمع
+  // اختيارات كفاية أو الحالات المفتوحة تخلص.
+  const loadCases = useCallback(async () => {
+    setCases(null); setLoadError(false);
+    const eligible: WaselCase[] = [];
+    try {
+      for (let page = 1; page <= 20 && eligible.length < 30; page++) {
+        const res = await apiFetch(buildCasesPath({ statuses: "Published", page, pageSize: 30 }));
+        if (!res.ok) throw new Error("load failed");
+        const parsed = parseCasesPage(await res.json().catch(() => null), page);
+        for (const c of parsed.cases) {
+          // الحالة الهدف لازم تكون مفتوحة والمتبقي عليها يكفي المبلغ كله
+          if (c.id !== intendedCaseId && c.remainingToPledge > 0
+            && (amount == null || c.remainingToPledge >= amount)) eligible.push(c);
+        }
+        if (page >= parsed.totalPages || parsed.cases.length === 0) break;
+      }
+      setCases(eligible.slice(0, 30));
+    } catch {
+      setCases([]);
+      setLoadError(true);
+    }
   }, [amount, intendedCaseId]);
 
+  useEffect(() => { loadCases(); }, [loadCases]);
+
   async function choose(kind: "redirect" | "refund") {
+    if (submitting.current) return;
     if (kind === "redirect" && !targetId) { setError("اختار الحالة اللي يتحول لها المبلغ الأول."); return; }
+    submitting.current = true;
     setBusy(true); setError(null);
+    const signature = `${kind}:${kind === "redirect" ? targetId : ""}`;
+    if (choiceKey.current?.signature !== signature) {
+      choiceKey.current = { signature, key: crypto.randomUUID() };
+    }
     try {
       const res = await apiFetch(
         kind === "redirect" ? "/api/donations/surplus/redirect" : "/api/donations/surplus/refund-request",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "Idempotency-Key": choiceKey.current.key },
           body: JSON.stringify({
             donationId: donationId ?? null,
             paymentCode: code,
@@ -54,6 +77,7 @@ export default function SurplusChoice({
         });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body?.isSuccess !== false) {
+        choiceKey.current = null;
         const title = body?.data?.caseTitle;
         setDone(kind === "redirect"
           ? `تمام، اختيارك اتسجل: المبلغ اتحول${title ? ` لحالة «${title}»` : " للحالة اللي اخترتها"} بنفس كود المتابعة، والدفع مؤقت لحد ما الحكيم يأكده.`
@@ -62,7 +86,7 @@ export default function SurplusChoice({
         setError(body?.message || "ما قدرناش نسجل اختيارك دلوقتي. كود المتابعة محفوظ، جرّب تاني أو كلمنا واتساب بالكود.");
       }
     } catch { setError("الاتصال قطع. كود المتابعة محفوظ، جرّب تاني."); }
-    finally { setBusy(false); }
+    finally { submitting.current = false; setBusy(false); }
   }
 
   if (done) return <div className="notice ok">{done}</div>;
@@ -77,10 +101,20 @@ export default function SurplusChoice({
           ))}
         </select>
       </div>
+      {loadError && (
+        <div className="notice err">
+          <b>ما قدرناش نجيب الحالات المفتوحة دلوقتي.</b> كودك محفوظ واختيارك لسه متاح.{" "}
+          <button className="btn btn-ghost" style={{ padding: "4px 14px" }} onClick={loadCases}>حاول تاني</button>
+        </div>
+      )}
       {error && <div className="notice err">{error}</div>}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <button className="btn btn-primary" disabled={busy || !targetId} onClick={() => choose("redirect")}>حوّله للحالة دي</button>
-        <button className="btn btn-ghost" disabled={busy} onClick={() => choose("refund")}>اطلب استرداده</button>
+        <button className="btn btn-primary" disabled={busy || !targetId} onClick={() => choose("redirect")}>
+          {busy ? "بيتسجل…" : "حوّله للحالة دي"}
+        </button>
+        <button className="btn btn-ghost" disabled={busy} onClick={() => choose("refund")}>
+          {busy ? "بيتسجل…" : "اطلب استرداده"}
+        </button>
       </div>
     </div>
   );

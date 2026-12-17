@@ -1,13 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch, logout } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
 import { DONATION_STATUS_LABEL, PURPOSE_LABEL } from "@/lib/types";
 
-// MyDonationSummaryDto {purposes[],zakatTotal,sadaqaTotal,platformOperationsTotal,
-// grandTotal,donationsCount,pendingCount}
+// MyDonationSummaryDto {purposes[],grandTotal(مؤكد بس),pendingCount}
 // DonationHistoryDto[] {id,type,amount,status,date,caseTitle,itemName,purpose}
 // MyPledgeDto[] {id,caseId,caseTitle,itemName,quantity,amount,status,createdAt}
 // الضيف: GuestDonationHistoryDto من /guest-mine بهيدر X-Device-Id
@@ -25,53 +24,71 @@ type Pledge = {
   amount?: number | null; status: string; createdAt: string;
 };
 
+const rowStyle = {
+  display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap",
+  padding: "12px 0", borderBottom: "1px solid #E6EFEF",
+} as const;
+
 export default function MyFlow() {
   const { status: authStatus } = useAuth();
   const [state, setState] = useState<"loading" | "guest" | "ready" | "error">("loading");
+  const [partial, setPartial] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [pledges, setPledges] = useState<Pledge[]>([]);
   const [guestTotal, setGuestTotal] = useState<number | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const load = useCallback(async (isCancelled: () => boolean) => {
+    setState("loading"); setPartial(false);
+    try {
+      if (authStatus === "guest") {
+        const res = await apiFetch("/api/donations/guest-mine");
+        const body = await res.json().catch(() => ({}));
+        if (isCancelled()) return;
+        const data = body?.data;
+        // فشل التحميل مش فراغ: ما نقولش «لسه ما ساهمتش» ولا نطلب دخول
+        if (!res.ok || body?.isSuccess === false || !data || !Array.isArray(data.donations)) {
+          setState("error");
+          return;
+        }
+        setSummary(null); setPledges([]);
+        setGuestTotal(typeof data.totalAmount === "number" ? data.totalAmount : null);
+        setHistory(data.donations);
+        setState("ready");
+        return;
+      }
+      const [s, h, p] = await Promise.all([
+        apiFetch("/api/donations/my-summary-by-purpose"),
+        apiFetch("/api/donations/my-history"),
+        apiFetch("/api/donations/my-pledges"),
+      ]);
+      if (isCancelled()) return;
+      if (s.status === 401 && h.status === 401) { setState("guest"); return; }
+      const [sb, hb, pb] = await Promise.all([
+        s.json().catch(() => ({})), h.json().catch(() => ({})), p.json().catch(() => ({})),
+      ]);
+      if (isCancelled()) return;
+      const summaryOk = s.ok && sb?.isSuccess !== false && sb?.data && typeof sb.data === "object";
+      const historyOk = h.ok && hb?.isSuccess !== false && Array.isArray(hb?.data);
+      const pledgesOk = p.ok && pb?.isSuccess !== false && Array.isArray(pb?.data);
+      if (!summaryOk && !historyOk && !pledgesOk) { setState("error"); return; }
+      // فشل جزئي بيبان كتحذير، واللي اتحمّل بيظهر زي ما هو
+      setPartial(!(summaryOk && historyOk && pledgesOk));
+      setGuestTotal(null);
+      setSummary(summaryOk ? sb.data : null);
+      setHistory(historyOk ? hb.data : []);
+      setPledges(pledgesOk ? pb.data : []);
+      setState("ready");
+    } catch { if (!isCancelled()) setState("error"); }
+  }, [authStatus]);
 
   useEffect(() => {
     if (authStatus === "loading") { setState("loading"); return; }
     let cancelled = false;
-    setState("loading");
-    (async () => {
-      try {
-        if (authStatus === "guest") {
-          const res = await apiFetch("/api/donations/guest-mine");
-          const body = await res.json().catch(() => ({}));
-          const data = body?.data;
-          if (res.ok && data && Array.isArray(data.donations) && data.donations.length) {
-            if (cancelled) return;
-            setSummary(null); setPledges([]);
-            setGuestTotal(typeof data.totalAmount === "number" ? data.totalAmount : null);
-            setHistory(data.donations);
-            setState("ready");
-          } else if (!cancelled) { setSummary(null); setHistory([]); setPledges([]); setGuestTotal(null); setState("guest"); }
-          return;
-        }
-        const [s, h, p] = await Promise.all([
-          apiFetch("/api/donations/my-summary-by-purpose"),
-          apiFetch("/api/donations/my-history"),
-          apiFetch("/api/donations/my-pledges"),
-        ]);
-        if (cancelled) return;
-        if (s.status === 401) { setState("guest"); return; }
-        const sb = await s.json().catch(() => ({}));
-        const hb = await h.json().catch(() => ({}));
-        const pb = await p.json().catch(() => ({}));
-        if (cancelled) return;
-        setGuestTotal(null);
-        setSummary(sb?.data ?? null);
-        setHistory(Array.isArray(hb?.data) ? hb.data : []);
-        setPledges(Array.isArray(pb?.data) ? pb.data : []);
-        setState("ready");
-      } catch { if (!cancelled) setState("error"); }
-    })();
+    load(() => cancelled);
     return () => { cancelled = true; };
-  }, [authStatus]);
+  }, [authStatus, load, reloadTick]);
 
   if (state === "loading") return <div className="panel">بنحمّل أثرك…</div>;
   if (state === "guest") return (
@@ -80,19 +97,50 @@ export default function MyFlow() {
       <p style={{ marginTop: 14 }}><Link className="btn btn-primary" href="/login">سجّل دخول</Link></p>
     </div>
   );
-  if (state === "error") return <div className="panel"><div className="notice err">الاتصال قطع، جرّب تحدّث الصفحة.</div></div>;
+  if (state === "error") return (
+    <div className="panel">
+      <div className="notice err">
+        <b>ما قدرناش نحمّل أثرك دلوقتي.</b> ده مش معناه إن مساهماتك ضاعت، جرّب تاني.
+      </div>
+      <button className="btn btn-primary" onClick={() => setReloadTick((t) => t + 1)}>حاول تاني</button>
+    </div>
+  );
 
-  const total = summary?.grandTotal ?? guestTotal;
+  const pendingTotal = (summary?.purposes ?? []).reduce((sum, r) => sum + (r.pendingTotal || 0), 0);
+  const guestPending = history
+    .filter((d) => d.status === "Pending")
+    .reduce((sum, d) => sum + (typeof d.amount === "number" ? d.amount : 0), 0);
   const purposeRows = (summary?.purposes ?? []).filter((r) => r.total > 0 || r.pendingTotal > 0);
+  const trulyEmpty = !partial && history.length === 0 && pledges.length === 0
+    && (summary?.grandTotal ?? guestTotal ?? 0) === 0 && pendingTotal === 0;
+
   return (
     <div className="panel wide">
-      {total !== null && total !== undefined && (
-        <div className="stat" style={{ marginBottom: 18 }}><b>{egp(total)}</b>إجمالي مساهماتك المؤكدة</div>
+      {partial && (
+        <div className="notice warn">
+          <b>جزء من بياناتك ما اتحمّلش.</b> اللي شايفه تحت ممكن يكون ناقص،
+          وده مش معناه إن مساهماتك ضاعت.{" "}
+          <button className="btn btn-ghost" style={{ padding: "4px 14px" }}
+            onClick={() => setReloadTick((t) => t + 1)}>حدّث</button>
+        </div>
+      )}
+      {summary?.grandTotal !== undefined && (
+        <div className="stat" style={{ marginBottom: 18 }}>
+          <b>{egp(summary.grandTotal + pendingTotal)}</b>
+          إجمالي مساهماتك{pendingTotal > 0 ? <>، منها {egp(pendingTotal)} مستنية تأكيد الحكيم</> : " المؤكدة"}
+        </div>
+      )}
+      {guestTotal !== null && (
+        <div className="stat" style={{ marginBottom: 18 }}>
+          <b>{egp(guestTotal)}</b>
+          إجمالي مساهماتك من الجهاز ده
+          {guestPending > 0 && <><br />منها {egp(guestPending)} مستنية تأكيد الحكيم</>}
+        </div>
       )}
       {purposeRows.length > 0 && (
         <div style={{ marginBottom: 18 }}>
           {purposeRows.map((r) => (
-            <div key={r.purpose} style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "8px 0", borderBottom: "1px solid #E6EFEF" }}>
+            <div key={r.purpose} style={{ ...rowStyle, padding: "8px 0" }}>
               <span>{PURPOSE_LABEL[r.purpose] ?? r.purpose}</span>
               <b>{egp(r.total)}</b>
               {r.pendingTotal > 0 && <span style={{ color: "#5B6B70" }}>ومستني تأكيد {egp(r.pendingTotal)}</span>}
@@ -101,18 +149,29 @@ export default function MyFlow() {
         </div>
       )}
       {history.length ? history.map((d) => (
-        <div key={d.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "12px 0", borderBottom: "1px solid #E6EFEF" }}>
+        <div key={d.id} style={rowStyle}>
           <span>{d.caseTitle ?? d.itemName ?? (d.purpose ? PURPOSE_LABEL[d.purpose] ?? d.purpose : "تبرع")}</span>
           <b>{typeof d.amount === "number" ? egp(d.amount) : ""}</b>
           <span style={{ color: "#5B6B70" }}>{DONATION_STATUS_LABEL[d.status] ?? d.status}</span>
           {d.referenceCode && <Link href={`/track?code=${d.referenceCode}`}>{d.referenceCode}</Link>}
         </div>
-      )) : <p>لسه ما ساهمتش، ابدأ بحالة واحدة من <Link href="/cases">الحالات</Link>.</p>}
+      )) : trulyEmpty ? (
+        <div>
+          <h3>لو لسه ما ساهمتش فعلًا</h3>
+          <p>لسه ما ساهمتش، ابدأ بحالة واحدة من الحالات، ومساهمتك هتظهر هنا على طول.</p>
+          <p style={{ marginTop: 12 }}><Link className="btn btn-primary" href="/cases">شوف الحالات</Link></p>
+          {authStatus === "guest" && (
+            <p style={{ marginTop: 12, color: "#5B6B70" }}>
+              اتبرعت قبل كده من جهاز تاني أو بحساب؟ <Link href="/login">سجّل دخول</Link> أو تابع بالكود من <Link href="/track">تابع تبرعك</Link>.
+            </p>
+          )}
+        </div>
+      ) : null}
       {pledges.length > 0 && (
         <>
           <h3 style={{ marginTop: 22 }}>تعهداتك</h3>
           {pledges.map((p) => (
-            <div key={p.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "12px 0", borderBottom: "1px solid #E6EFEF" }}>
+            <div key={p.id} style={rowStyle}>
               <span>{p.caseTitle}{p.itemName ? <> — {p.itemName}</> : null}{p.quantity ? <> × {p.quantity}</> : null}</span>
               <b>{typeof p.amount === "number" ? egp(p.amount) : ""}</b>
               <span style={{ color: "#5B6B70" }}>{DONATION_STATUS_LABEL[p.status] ?? p.status}</span>

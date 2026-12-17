@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { fetchCase, fetchTransferMethods, imageUrl, SITE_URL } from "@/lib/api";
-import { egp, pct } from "@/lib/format";
+import { fetchCase, fetchCaseResult, fetchTransferMethods, imageUrl, SITE_URL } from "@/lib/api";
+import { egp } from "@/lib/format";
 import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "@/components/brand";
+import { CaseAmounts } from "@/components/case-card";
 import DonateFlow from "@/components/donate-flow";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -23,8 +24,21 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function CasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [c, methods] = await Promise.all([fetchCase(id), fetchTransferMethods()]);
-  if (!c) notFound();
+  const [result, transfer] = await Promise.all([fetchCaseResult(id), fetchTransferMethods()]);
+  if (result.kind === "not-found") notFound();
+  if (result.kind === "error") {
+    return (
+      <div className="wrap">
+        <section>
+          <div className="notice err">
+            <b>في مشكلة مؤقتة في تحميل الحالة دي.</b> ده مش معناه إنها مش موجودة،
+            حدّث الصفحة بعد شوية أو شوف <Link href="/cases">حالات تانية محتاجة</Link>.
+          </div>
+        </section>
+      </div>
+    );
+  }
+  const c = result.waselCase;
   const img = imageUrl(c.defaultImageUrl);
   const gallery = c.attachmentUrls.map(imageUrl).filter(Boolean) as string[];
   const covered = c.remainingToPledge <= 0;
@@ -57,19 +71,23 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           <p>الحالة اتحققت ميدانيًا من باحث اللجنة واعتمدها الحكيم قبل النشر، والتسليم بيتم بإثبات من غير ما تظهر هوية الأسرة.</p>
         </div>
         <div className="panel wide" style={{ margin: "20px 0" }}>
-          <div className="progress"><i style={{ width: `${pct(c)}%` }} /></div>
-          <div className="amounts" style={{ marginTop: 10, fontSize: 16 }}>
-            <span>اتجمع <b>{egp(c.collectedAmount)}</b></span>
-            <span>تعهدات قيد التأكيد <b>{egp(c.pledgedAmount)}</b></span>
-            <span>المتبقي <b>{egp(Math.max(0, c.remainingToPledge))}</b></span>
-            <span>الهدف <b>{egp(c.targetAmount)}</b></span>
-            <span>{c.donorsCount} متبرع</span>
-          </div>
+          <CaseAmounts c={c} />
+          <p style={{ marginTop: 10, color: "#3E5A60", fontSize: 15 }}>
+            الهدف <b>{egp(c.targetAmount)}</b> · {c.donorsCount} متبرع
+          </p>
         </div>
-        {covered ? (
-          <div className="notice ok">الحالة دي اكتملت تعهداتها ومقفولة للتبرع دلوقتي. لو الحكيم أكد التعهدات هتتقفل نهائيًا، ولو رفض تعهد هتفتح تاني. شوف <Link href="/cases">حالات تانية محتاجة</Link> أو اعمل <Link href="/donate">تبرع عام</Link>.</div>
-        ) : (
-          <DonateFlow waselCase={c} methods={methods} />
+        {covered && (
+          <div className="notice ok">
+            الحالة دي اكتملت تعهداتها ومستنية تأكيد الحكيم، فمش مفتوحة لتبرع جديد دلوقتي.
+            لو تعهد اترفض هتفتح تاني. ولو كنت حوّلت فعلًا قبل ما تكتمل، سجّل دفعتك من تحت
+            بالإيصال وهتاخد كود متابعة.
+          </div>
+        )}
+        <DonateFlow waselCase={c} methods={transfer.methods} methodsError={transfer.error} />
+        {covered && (
+          <p style={{ marginTop: 14, color: "#3E5A60" }}>
+            لسه ما حوّلتش؟ شوف <Link href="/cases">حالات تانية محتاجة</Link> أو اعمل <Link href="/donate">تبرع عام</Link>.
+          </p>
         )}
         <div className="panel wide" style={{ margin: "20px 0", textAlign: "center" }}>
           <p style={{ margin: "0 0 12px" }}>تقدر تتبرع من هنا على طول، أو تنزّل تطبيق واصل وتتابع تبرعك منه.</p>
@@ -79,4 +97,3 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     </div>
   );
 }
-

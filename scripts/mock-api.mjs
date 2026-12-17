@@ -12,6 +12,17 @@ const waselCase = {
   donorsCount: 12, isUrgent: false, isAwaitingConfirmation: false,
   village: "زاوية البقلي", governorate: null, items: [],
 };
+const coveredId = "55555555-5555-5555-5555-555555555555";
+const coveredCase = {
+  ...waselCase, id: coveredId, title: "حالة مكتملة التعهدات للاختبار",
+  collectedAmount: 6000, pledgedAmount: 4000, remainingToPledge: 0,
+  isAwaitingConfirmation: true,
+};
+const urgentCase = {
+  ...waselCase, id: "66666666-6666-6666-6666-666666666666",
+  title: "حالة عاجلة للاختبار", caseType: "HospitalityType", isUrgent: true,
+};
+const allCases = [coveredCase, waselCase, urgentCase];
 const queue = {
   caseId, queueRequired: true, controlsLocked: false, state: "active",
   queueEntryId: "22222222-2222-2222-2222-222222222222", position: 1,
@@ -38,8 +49,23 @@ export function startMockApi(port = 4010) {
     requests.push({ method: req.method, path: url.pathname, headers: req.headers, raw });
     const p = url.pathname;
 
-    if (p === "/api/cases" && req.method === "GET") return send(res, 200, { data: [waselCase] });
+    if (p === "/api/cases" && req.method === "GET") {
+      const sp = url.searchParams;
+      const typeNum = { Monetary: 1, PhysicalItem: 2, DebtType: 3, HospitalityType: 4 };
+      let list = allCases.filter((c) =>
+        (!sp.get("searchTerm") || (c.title + c.description).includes(sp.get("searchTerm"))) &&
+        (!sp.get("categoryFilter") || typeNum[c.caseType] === Number(sp.get("categoryFilter"))) &&
+        (sp.get("isUrgent") !== "true" || c.isUrgent));
+      const pageNumber = Number(sp.get("pageNumber") || 1);
+      const pageSize = Number(sp.get("pageSize") || 10);
+      const totalCount = list.length;
+      const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+      list = list.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
+      return send(res, 200, { data: list, totalCount, totalPages, pageNumber, pageSize,
+        hasPreviousPage: pageNumber > 1, hasNextPage: pageNumber < totalPages });
+    }
     if (p === `/api/cases/${caseId}` && req.method === "GET") return send(res, 200, { data: waselCase });
+    if (p === `/api/cases/${coveredId}` && req.method === "GET") return send(res, 200, { data: coveredCase });
     if (p === "/api/settings/public") return send(res, 200, { data: {
       supportWhatsAppNumber: "201000000000", supportWhatsAppDisplay: "0100 000 0000",
       villageName: "زاوية البقلي", committeeName: "لجنة زكاة زاوية البقلي" } });
@@ -63,7 +89,11 @@ export function startMockApi(port = 4010) {
     if (p === "/api/auth/login" || p === "/api/auth/register" || p === "/api/auth/refresh")
       return send(res, 200, { data: { token: "test-token", refreshToken: "test-refresh" } });
     if (p === "/api/auth/logout") return send(res, 200, { data: true });
-    if (p.startsWith("/api/donations/my-") || p === "/api/donations/guest-mine")
+    if (p === "/api/donations/guest-mine")
+      return send(res, 200, { data: { donations: [], totalAmount: 0 } });
+    if (p === "/api/donations/my-summary-by-purpose")
+      return send(res, 200, { data: { purposes: [], grandTotal: 0, donationsCount: 0, pendingCount: 0 } });
+    if (p.startsWith("/api/donations/my-"))
       return send(res, 200, { data: [] });
     return send(res, 404, { error: "not mocked", path: p });
   });
