@@ -126,3 +126,44 @@ footer.site a{color:#fff;text-decoration:none}
   .bottomnav .tab.create .plus svg{width:20px;height:20px}
   .bottomnav .tab.create span:last-child{font-weight:700}
 }
+
+/* حسابي والهوية (الدفعة 1): نفس ألوان وروح الموقع، عربي فاتح */
+.account-wrap{max-width:640px;margin:0 auto}
+.account-card{background:#fff;border-radius:20px;padding:20px;box-shadow:0 6px 20px rgba(18,59,66,.07);display:flex;align-items:center;gap:14px}
+.account-card .avatar{flex:0 0 auto;width:56px;height:56px;border-radius:50%;background:linear-gradient(180deg,#12879A,#0E6F7E);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800}
+.account-name{font-size:19px;display:block;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-since{font-size:13.5px;color:#5B6B70}
+.account-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.account-points{flex:0 0 auto;text-align:center;background:#F4FAFA;border-radius:14px;padding:8px 14px;color:#3E5A60;font-size:12.5px;line-height:1.4}
+.account-points b{display:block;font-size:20px;color:#0E6F7E}
+.account-group{margin:22px 4px 10px;font-size:17px}
+.account-list{background:#fff;border-radius:20px;box-shadow:0 6px 20px rgba(18,59,66,.07);overflow:hidden}
+.account-row{display:flex;align-items:center;gap:12px;padding:15px 18px;text-decoration:none;color:#123B42;border-bottom:1px solid #E6EFEF}
+.account-row:last-child{border-bottom:0}
+.account-row b{display:block;font-size:16px;line-height:1.45}
+.account-row small{display:block;color:#5B6B70;font-size:13.5px;line-height:1.5}
+.account-row.danger b{color:#B3261E}
+.account-row-icon{flex:0 0 auto;width:40px;height:40px;border-radius:12px;background:#E2F0F1;display:flex;align-items:center;justify-content:center;font-size:19px}
+.account-row-arrow{flex:0 0 auto;color:#5B7A80;font-size:22px;line-height:1}
+.readonly-field{width:100%;font-size:16px;padding:12px 14px;border:1.5px solid #E6EFEF;border-radius:14px;background:#F4FAFA;color:#123B42;min-height:52px}
+.field-hint{font-size:13.5px;color:#5B6B70;margin-top:6px}
+.identity-state{text-align:center;padding:8px 0 4px}
+.identity-state h3{font-size:20px;margin-bottom:6px}
+.identity-state p{color:#3E5A60;margin-bottom:14px}
+.identity-icon{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px}
+.identity-icon.ok{background:#E4F2EC;color:#1E7A46}
+.identity-icon.wait{background:#FFF3D6;color:#7A5A12}
+.identity-icon.bad{background:#FDE8E8;color:#B3261E}
+.upload-box{width:100%;font-family:inherit;font-size:16px;font-weight:700;color:#0E6F7E;background:#F4FAFA;border:2px dashed #C9DDDE;border-radius:16px;padding:20px 14px;cursor:pointer;display:block;text-align:center;overflow-wrap:anywhere}
+.upload-box small{display:block;font-weight:400;color:#5B6B70;font-size:13.5px;margin-top:4px}
+.upload-box:disabled{opacity:.55;cursor:not-allowed}
+.btn-danger{background:#B3261E;color:#fff}
+.delete-head{font-size:17px;margin:18px 0 4px}
+.delete-text{color:#3E5A60}
+.delete-list{color:#3E5A60;padding-inline-start:22px}
+.agree-row{display:flex;align-items:flex-start;gap:10px;margin:4px 0 16px;cursor:pointer;font-size:15px}
+.agree-row input{width:20px;height:20px;flex:0 0 auto;margin-top:4px;accent-color:#0E6F7E}
+.link-button{background:none;border:0;font-family:inherit;font-size:15px;font-weight:600;color:#0E6F7E;cursor:pointer;padding:0}
+.sheet-backdrop{position:fixed;inset:0;background:rgba(11,46,52,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.sheet{background:#fff;border-radius:22px;padding:24px;width:100%;max-width:480px;box-shadow:0 14px 40px rgba(18,59,66,.25)}
+@media (min-width:861px){.sheet-backdrop{align-items:center}}

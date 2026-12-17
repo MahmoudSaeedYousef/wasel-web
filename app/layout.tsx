@@ -6,6 +6,7 @@ import { fetchSettings, SITE_URL } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import HeaderAuth from "@/components/header-auth";
 import BottomNav from "@/components/bottom-nav";
+import DeletionGuard from "@/components/deletion-guard";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -55,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </footer>
         <BottomNav />
+        <DeletionGuard />
         </AuthProvider>
       </body>
     </html>
