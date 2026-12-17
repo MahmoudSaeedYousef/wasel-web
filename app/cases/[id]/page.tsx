@@ -71,7 +71,12 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         ) : (
           <DonateFlow waselCase={c} methods={methods} />
         )}
+        <div className="panel wide" style={{ margin: "20px 0", textAlign: "center" }}>
+          <p style={{ margin: "0 0 12px" }}>تقدر تتبرع من هنا على طول، أو تنزّل تطبيق واصل وتتابع تبرعك منه.</p>
+          <a className="btn btn-ghost" href="/download/wasel.apk">نزّل تطبيق واصل</a>
+        </div>
       </section>
     </div>
   );
 }
+
