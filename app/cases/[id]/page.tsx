@@ -7,6 +7,7 @@ import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "@/components/brand";
 import { CaseAmounts } from "@/components/case-card";
 import DonateFlow from "@/components/donate-flow";
+import OwnerCaseGate, { OwnerCaseFallback } from "@/components/owner-case-gate";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -27,13 +28,12 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const [result, transfer] = await Promise.all([fetchCaseResult(id), fetchTransferMethods()]);
   if (result.kind === "not-found") notFound();
   if (result.kind === "error") {
+    // الحالة غير المنشورة ما بتظهرش في الجلب العام؛ صاحبها يشوفها
+    // بمنظوره من OwnerCaseFallback، وغيره يشوف رسالة المشكلة المؤقتة.
     return (
       <div className="wrap">
         <section>
-          <div className="notice err">
-            <b>في مشكلة مؤقتة في تحميل الحالة دي.</b> ده مش معناه إنها مش موجودة،
-            حدّث الصفحة بعد شوية أو شوف <Link href="/cases">حالات تانية محتاجة</Link>.
-          </div>
+          <OwnerCaseFallback caseId={id} />
         </section>
       </div>
     );
@@ -76,6 +76,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
             الهدف <b>{egp(c.targetAmount)}</b> · {c.donorsCount} متبرع
           </p>
         </div>
+        <OwnerCaseGate caseId={c.id}>
         {covered && (
           <div className="notice ok">
             الحالة دي اكتملت تعهداتها ومستنية تأكيد الحكيم، فمش مفتوحة لتبرع جديد دلوقتي.
@@ -89,6 +90,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
             لسه ما حوّلتش؟ شوف <Link href="/cases">حالات تانية محتاجة</Link> أو اعمل <Link href="/donate">تبرع عام</Link>.
           </p>
         )}
+        </OwnerCaseGate>
         <div className="panel wide" style={{ margin: "20px 0", textAlign: "center" }}>
           <p style={{ margin: "0 0 12px" }}>تقدر تتبرع من هنا على طول، أو تنزّل تطبيق واصل وتتابع تبرعك منه.</p>
           <a className="btn btn-ghost" href="/download/wasel.apk">نزّل تطبيق واصل</a>

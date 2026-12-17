@@ -54,9 +54,18 @@ export function buildCasesPath(q: CasesQuery): string {
   return `/api/cases?${p.toString()}`;
 }
 
+// تنقية دفاعية: بيانات صاحب الحالة الخاصة وسبب الرفض ما يدخلوش أبدًا
+// نسخة الخادم العامة ولا حمولة الصفحة، حتى لو الباك إند رجّعهم.
+// صاحب الحالة بيجيبهم بجلب موثّق من المتصفح بس.
+export function sanitizePublicCase(c: WaselCase): WaselCase {
+  return { ...c, beneficiaryContact: null, beneficiaryAddress: null,
+    rejectionReason: null };
+}
+
 export function parseCasesPage(body: unknown, page: number): CasesPage {
   const b = body as { data?: unknown; totalCount?: number; totalPages?: number; pageNumber?: number } | null;
-  const cases = Array.isArray(b?.data) ? (b.data as WaselCase[]) : [];
+  const cases = Array.isArray(b?.data)
+    ? (b.data as WaselCase[]).map(sanitizePublicCase) : [];
   return {
     cases,
     totalCount: typeof b?.totalCount === "number" ? b.totalCount : cases.length,
@@ -85,7 +94,9 @@ export type CaseResult =
 export async function fetchCaseResult(id: string): Promise<CaseResult> {
   const r = await getJson<{ data: WaselCase }>(`/api/cases/${id}`);
   if (!r.ok) return r.status === 404 ? { kind: "not-found" } : { kind: "error" };
-  return r.data?.data ? { kind: "ok", waselCase: r.data.data } : { kind: "not-found" };
+  return r.data?.data
+    ? { kind: "ok", waselCase: sanitizePublicCase(r.data.data) }
+    : { kind: "not-found" };
 }
 
 export async function fetchCase(id: string): Promise<WaselCase | null> {
