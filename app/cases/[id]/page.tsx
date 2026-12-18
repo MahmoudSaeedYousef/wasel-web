@@ -7,6 +7,7 @@ import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "@/components/brand";
 import { CaseAmounts } from "@/components/case-card";
 import DonateFlow from "@/components/donate-flow";
+import CaseItems from "@/components/case-items";
 import OwnerCaseGate, { OwnerCaseFallback } from "@/components/owner-case-gate";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -41,7 +42,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const c = result.waselCase;
   const img = imageUrl(c.defaultImageUrl);
   const gallery = c.attachmentUrls.map(imageUrl).filter(Boolean) as string[];
-  const covered = c.remainingToPledge <= 0;
+  const isInKind = c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0;
+  const covered = !isInKind && c.remainingToPledge <= 0;
   return (
     <div className="wrap">
       <section>
@@ -70,13 +72,19 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           <p>{c.description}</p>
           <p>الحالة اتحققت ميدانيًا من باحث اللجنة واعتمدها الحكيم قبل النشر، والتسليم بيتم بإثبات من غير ما تظهر هوية الأسرة.</p>
         </div>
-        <div className="panel wide" style={{ margin: "20px 0" }}>
-          <CaseAmounts c={c} />
-          <p style={{ marginTop: 10, color: "#3E5A60", fontSize: 15 }}>
-            الهدف <b>{egp(c.targetAmount)}</b> · {c.donorsCount} متبرع
-          </p>
-        </div>
+        {!isInKind && (
+          <div className="panel wide" style={{ margin: "20px 0" }}>
+            <CaseAmounts c={c} />
+            <p style={{ marginTop: 10, color: "#3E5A60", fontSize: 15 }}>
+              الهدف <b>{egp(c.targetAmount)}</b> · {c.donorsCount} متبرع
+            </p>
+          </div>
+        )}
         <OwnerCaseGate caseId={c.id}>
+        {isInKind ? (
+          <CaseItems waselCase={c} />
+        ) : (
+        <>
         {covered && (
           <div className="notice ok">
             الحالة دي اكتملت تعهداتها ومستنية تأكيد الحكيم، فمش مفتوحة لتبرع جديد دلوقتي.
@@ -89,6 +97,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           <p style={{ marginTop: 14, color: "#3E5A60" }}>
             لسه ما حوّلتش؟ شوف <Link href="/cases">حالات تانية محتاجة</Link> أو اعمل <Link href="/donate">تبرع عام</Link>.
           </p>
+        )}
+        </>
         )}
         </OwnerCaseGate>
         <div className="panel wide" style={{ margin: "20px 0", textAlign: "center" }}>

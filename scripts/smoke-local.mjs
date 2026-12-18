@@ -60,6 +60,16 @@ try {
   assert.ok(casesPage.includes("مفتوحة للتبرع") && casesPage.includes("رتّب حسب"),
     "cases page missing server filters/sort");
 
+  // الدفعة 3: صفحة الحالة العينية ببنودها من غير نموذج مال
+  const inKindId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+  const inKindPage = await (await fetch(`${WEB}/cases/${inKindId}`)).text();
+  assert.ok(inKindPage.includes("البنود المطلوبة") && inKindPage.includes("بطانية شتوية"),
+    "in-kind case page must show items");
+  assert.ok(inKindPage.includes("بنود تمت تغطيتها"),
+    "in-kind case page must show covered summary");
+  assert.ok(!inKindPage.includes("تبرع للحالة دي"),
+    "in-kind case page must not show money donate form");
+
   console.log("== flow contracts against mock ==");
   const form = new FormData();
   form.set("amount", "100"); form.set("purpose", "Sadaqa");
@@ -165,6 +175,109 @@ try {
   const rotated = (await res.json()).data;
   assert.equal(rotated.token, "test-token-2", "change password rotates session");
 
+  // الدفعة 3: عقود العيني والتتبع والفائض على المحاكاة
+  const item1 = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+  const item3 = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+  res = await fetch(`${API}/api/cases/${inKindId}`);
+  const publicItems = (await res.json()).data.items;
+  assert.ok(publicItems.length === 3 && !("id" in publicItems[0]),
+    "guest case items must have no ids");
+  res = await fetch(`${API}/api/cases/${inKindId}`,
+    { headers: { Authorization: "Bearer test-token" } });
+  const authItems = (await res.json()).data.items;
+  assert.equal(authItems[0].id, item1, "authenticated case items carry ids");
+
+  res = await fetch(`${API}/api/donations/my-pledges`);
+  const pledges = (await res.json()).data;
+  assert.ok(pledges.some((x) => x.status === "Pending" && x.hoursLeftToConfirm === 46),
+    "my pledges pending with 48h window");
+  assert.ok(pledges.some((x) => x.status === "Verified" && x.requiresProof),
+    "my pledges accepted needs proof");
+  assert.ok(pledges.some((x) => x.status === "Rejected" && x.rejectionReason),
+    "my pledges rejected with reason");
+
+  // تعهد أكبر من المتاح (المتبقي ناقص المعلّق) بيترفض، والمتاح بيعدي
+  res = await fetch(`${API}/api/donations/pledge`, {
+    method: "POST", headers: { "Content-Type": "application/json",
+      "Idempotency-Key": "smoke-pledge-big" },
+    body: JSON.stringify({ caseId: inKindId, caseItemId: item3,
+      condition: "New", evidencePhotoUrl: null, quantity: 1, isAnonymous: false }) });
+  assert.equal((await res.json()).isSuccess, false,
+    "pledge beyond remaining minus pending must fail");
+  res = await fetch(`${API}/api/donations/pledge`, {
+    method: "POST", headers: { "Content-Type": "application/json",
+      "Idempotency-Key": "smoke-pledge-1" },
+    body: JSON.stringify({ caseId: inKindId, caseItemId: item1,
+      condition: "New", evidencePhotoUrl: null, quantity: 2, isAnonymous: true }) });
+  assert.equal((await res.json()).isSuccess, true, "pledge within available succeeds");
+
+  // إلغاء المعلّق بس، ورفع إثبات المقبول مرة واحدة
+  const pendingPledge = pledges.find((x) => x.status === "Pending");
+  res = await fetch(`${API}/api/donations/cancel-pledge`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pledgeId: pendingPledge.id, caseId: inKindId,
+      caseItemId: pendingPledge.caseItemId, quantity: pendingPledge.quantity }) });
+  assert.equal((await res.json()).isSuccess, true, "cancel pending pledge");
+  const acceptedPledge = pledges.find((x) => x.status === "Verified");
+  const proofForm = new FormData();
+  proofForm.set("proofImage", new Blob(["x"], { type: "image/png" }), "proof.png");
+  res = await fetch(`${API}/api/donations/pledges/${acceptedPledge.id}/proof`,
+    { method: "POST", body: proofForm });
+  assert.equal((await res.json()).isSuccess, true, "upload pledge proof after accept");
+  const proofForm2 = new FormData();
+  proofForm2.set("proofImage", new Blob(["x"], { type: "image/png" }), "proof.png");
+  res = await fetch(`${API}/api/donations/pledges/${acceptedPledge.id}/proof`,
+    { method: "POST", body: proofForm2 });
+  assert.equal(res.status, 400, "second proof upload must fail");
+
+  // تتبع: معلّق بمهلة ورفع إيصال مرة واحدة، فائض، عيني، مرفوض، مسلّم
+  res = await fetch(`${API}/api/donations/track?code=PENDAB`);
+  let track = (await res.json()).data;
+  assert.equal(track.hoursLeftToConfirm, 50, "track pending 72h window");
+  assert.equal(track.canUploadReceipt, true, "track pending can upload receipt");
+  const rcForm = new FormData();
+  rcForm.set("receipt", new Blob(["x"], { type: "image/png" }), "r.png");
+  res = await fetch(`${API}/api/donations/track/PENDAB/receipt`,
+    { method: "POST", body: rcForm });
+  assert.equal(res.status, 200, "upload receipt by code");
+  const rcForm2 = new FormData();
+  rcForm2.set("receipt", new Blob(["x"], { type: "image/png" }), "r.png");
+  res = await fetch(`${API}/api/donations/track/PENDAB/receipt`,
+    { method: "POST", body: rcForm2 });
+  assert.equal(res.status, 409, "second receipt by code is 409");
+  res = await fetch(`${API}/api/donations/track?code=KYNDAB`);
+  track = (await res.json()).data;
+  assert.equal(track.type, "InKind", "track in-kind by code");
+  assert.equal(track.amount, 0, "in-kind track has no money amount");
+  res = await fetch(`${API}/api/donations/track?code=REJABX`);
+  track = (await res.json()).data;
+  assert.ok(track.rejectionReason && track.canUploadReceipt === false,
+    "rejected track shows reason and no re-upload");
+
+  // فائض: طلب استرداد ثم تغيير رأي وتحويل لحالة مشابهة
+  res = await fetch(`${API}/api/donations/track?code=SURPAB`);
+  track = (await res.json()).data;
+  assert.equal(track.needsDonorChoice, true, "surplus awaits donor choice");
+  res = await fetch(`${API}/api/donations/surplus/refund-request`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ paymentCode: "SURPAB" }) });
+  assert.equal((await res.json()).data.surplusResolution, "RefundRequested");
+  res = await fetch(`${API}/api/donations/track?code=SURPAB`);
+  track = (await res.json()).data;
+  assert.equal(track.surplusResolution, "RefundRequested",
+    "track shows refund requested after choice");
+  res = await fetch(`${API}/api/donations/surplus/redirect`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ paymentCode: "SURPAB",
+      targetCaseId: "12121212-1212-1212-1212-121212121212" }) });
+  const redirected = (await res.json()).data;
+  assert.equal(redirected.surplusResolution, "Redirected",
+    "change of mind redirect after refund request");
+  res = await fetch(`${API}/api/donations/track?code=SURPAB`);
+  track = (await res.json()).data;
+  assert.equal(track.surplusResolution, "Redirected",
+    "track refreshes after surplus resolution");
+
   console.log("== source contract assertions ==");
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
   for (const s of ["/api/donations/guest", "/api/donations/fund", "donation-queue",
@@ -175,6 +288,43 @@ try {
   const surplus = readFileSync("components/surplus-choice.tsx", "utf8");
   assert.ok(surplus.includes("Idempotency-Key"), "surplus choice missing idempotency key");
   assert.ok(!surplus.includes("pageSize=60"), "surplus choice must not cap at 60 cases");
+  // الدفعة 3: عقود المصدر — عيني وتتبع وفائض
+  for (const str of ["اختر حالة مشابهة مفتوحة", "أوافق على تحويل",
+                     "لن يتم توجيه مبلغك دون اختيارك", "تم تسجيل طلب الاسترداد",
+                     "تغيّر رأيك", "slice(0, 8)", "PhysicalItem",
+                     "isAwaitingConfirmation", "surplus/redirect",
+                     "surplus/refund-request"])
+    assert.ok(surplus.includes(str), `surplus-choice missing ${str}`);
+  const caseItems = readFileSync("components/case-items.tsx", "utf8");
+  for (const str of ["/api/donations/pledge", "/api/donations/my-pledges",
+                     "البنود المطلوبة", "بنود تمت تغطيتها", "تأكيد التعهد",
+                     "إخفاء اسمي", "بانتظار موافقة الحكيم", "٤٨ ساعة",
+                     "لديك تعهد على هذا البند بانتظار مراجعة الحكيم",
+                     "Idempotency-Key", "isAnonymous"])
+    assert.ok(caseItems.includes(str), `case-items missing ${str}`);
+  const myPledges = readFileSync("components/my-pledges.tsx", "utf8");
+  for (const str of ["تعهداتي العينية", "PLEDGE_STATUS_LABEL", "ارفع صورة الإثبات الخاصة بتعهدك",
+                     "سبب الرفض", "صاحب التعهد بس"])
+    assert.ok(myPledges.includes(str), `my-pledges missing ${str}`);
+  const pledgeActions = readFileSync("components/pledge-actions.tsx", "utf8");
+  for (const str of ["/api/donations/cancel-pledge", "/proof",
+                     "إلغاء تعهدك؟", "تأكيد الإلغاء", "تراجع"])
+    assert.ok(pledgeActions.includes(str), `pledge-actions missing ${str}`);
+  const trackFlow = readFileSync("components/track-flow.tsx", "utf8");
+  for (const str of ["/api/donations/track?code=", "نسخ", "التبرع وصل فين",
+                     "ساعة للتأكيد", "الإيصال لسه ما اترفعش",
+                     "التبرع ما اتقبلش", "تواصل مع الإدارة واتساب",
+                     "مبلغ فائض", "طلب استرداد مسجل", "تم الاسترداد وإغلاق الطلب",
+                     "تم التحويل بنجاح", "صاحب التبرع المسجل بس",
+                     "افتح صفحة الحالة تشوف صور التسليم", "onResolved"])
+    assert.ok(trackFlow.includes(str), `track-flow missing ${str}`);
+  assert.ok(!surplus.includes("ساعة لحسم") && !surplus.includes("مهلة الحسم"),
+    "surplus must not invent a decision deadline");
+  const receiptUpload = readFileSync("components/receipt-upload.tsx", "utf8");
+  assert.ok(receiptUpload.includes("/receipt"), "receipt-upload missing endpoint");
+  const myFlowSrc3 = readFileSync("components/my-flow.tsx", "utf8");
+  assert.ok(myFlowSrc3.includes("MyPledges") && myFlowSrc3.includes("ReceiptUpload"),
+    "my-flow must show pledges and receipt upload");
   const browser = readFileSync("components/cases-browser.tsx", "utf8");
   assert.ok(browser.includes("scanOpenCases"), "cases browser must scan server pages");
   const myFlow = readFileSync("components/my-flow.tsx", "utf8");

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { apiFetch, logout } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
-import { DONATION_STATUS_LABEL, PURPOSE_LABEL } from "@/lib/types";
+import { DONATION_STATUS_LABEL, PURPOSE_LABEL, type MyPledge } from "@/lib/types";
+import MyPledges from "./my-pledges";
+import ReceiptUpload from "./receipt-upload";
 import MyCases from "./my-cases";
 
 // MyDonationSummaryDto {purposes[],grandTotal(مؤكد بس),pendingCount}
@@ -19,10 +21,8 @@ type HistoryItem = {
   id: string; type?: string; amount?: number | null; status: string;
   date?: string; createdAt?: string; caseTitle?: string | null;
   itemName?: string | null; purpose?: string | null; referenceCode?: string | null;
-};
-type Pledge = {
-  id: string; caseTitle: string; itemName?: string; quantity?: number;
-  amount?: number | null; status: string; createdAt: string;
+  caseId?: string | null; receiptUrl?: string | null;
+  deliveryPhotoUrl?: string | null;
 };
 
 const rowStyle = {
@@ -57,7 +57,7 @@ export default function MyFlow() {
   const [partial, setPartial] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [pledges, setPledges] = useState<Pledge[]>([]);
+  const [pledges, setPledges] = useState<MyPledge[]>([]);
   const [guestTotal, setGuestTotal] = useState<number | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -180,6 +180,19 @@ export default function MyFlow() {
           <b>{typeof d.amount === "number" ? egp(d.amount) : ""}</b>
           <span style={{ color: "#5B6B70" }}>{DONATION_STATUS_LABEL[d.status] ?? d.status}</span>
           {d.referenceCode && <Link href={`/track?code=${d.referenceCode}`}>{d.referenceCode}</Link>}
+          {authStatus === "authenticated" && d.status === "Pending"
+            && d.type !== "InKind" && (
+            <div style={{ flexBasis: "100%", marginTop: 8 }}>
+              <p style={{ color: "#3E5A60", fontSize: 14.5, marginBottom: 8 }}>
+                {d.receiptUrl
+                  ? "الإيصال مرفوع، وتقدر تستبدله قبل ما الحكيم يراجعه."
+                  : "الإيصال لسه ما اترفعش. ارفعه عشان الحكيم يقدر يطابق التحويل."}
+              </p>
+              <ReceiptUpload donationId={d.id}
+                label={d.receiptUrl ? "استبدل صورة التحويل" : "ارفع صورة التحويل"}
+                onUploaded={() => setReloadTick((t) => t + 1)} />
+            </div>
+          )}
         </div>
       )) : trulyEmpty ? (
         <div>
@@ -193,18 +206,7 @@ export default function MyFlow() {
           )}
         </div>
       ) : null}
-      {pledges.length > 0 && (
-        <>
-          <h3 style={{ marginTop: 22 }}>تعهداتك</h3>
-          {pledges.map((p) => (
-            <div key={p.id} style={rowStyle}>
-              <span>{p.caseTitle}{p.itemName ? <> — {p.itemName}</> : null}{p.quantity ? <> × {p.quantity}</> : null}</span>
-              <b>{typeof p.amount === "number" ? egp(p.amount) : ""}</b>
-              <span style={{ color: "#5B6B70" }}>{DONATION_STATUS_LABEL[p.status] ?? p.status}</span>
-            </div>
-          ))}
-        </>
-      )}
+      <MyPledges pledges={pledges} onChanged={() => setReloadTick((t) => t + 1)} />
       {authStatus === "authenticated" && (
         <p style={{ marginTop: 18 }}>
           <button className="btn btn-ghost" onClick={async () => { await logout(); }}>تسجيل الخروج</button>
