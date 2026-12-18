@@ -1,0 +1,411 @@
+// منطق الدفعة 4 النقي: أحداث SignalR، التنبيه الفوري، قرار بانر
+// الرئيسية، وبناء «تحديثاتك». منقول من منطق الموبايل
+// (home_banner_decision.dart وpersonal_updates.dart) عشان السطحين
+// يتكلموا عن نفس الحدث بنفس المفتاح، وقابل للفحص في السموك.
+
+export interface CaseEvent {
+  eventType: string;
+  caseId: string | null;
+  occurredAt: string;
+  version: number;
+  data: Record<string, unknown>;
+}
+
+export function parseCaseEvent(raw: unknown): CaseEvent | null {
+  const e = raw as Partial<CaseEvent> | null;
+  if (!e || typeof e.eventType !== "string" || !e.eventType) return null;
+  return {
+    eventType: e.eventType,
+    caseId: typeof e.caseId === "string" ? e.caseId : null,
+    occurredAt: typeof e.occurredAt === "string" ? e.occurredAt : "",
+    version: typeof e.version === "number" ? e.version : 1,
+    data: e.data && typeof e.data === "object"
+      ? (e.data as Record<string, unknown>) : {},
+  };
+}
+
+const str = (v: unknown): string | null =>
+  typeof v === "string" && v ? v : null;
+const num = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
+
+// أحداث التبرع والتعهد بتوصل بنسختين لمن ينتمي للمجموعتين:
+// خاصة الأول (فيها الاسم/المعرّف) ثم منقّاة. أول نسخة تكسب
+// والتانية بتتلغي، فلا تنبيه مكرر ولا تحديث مزدوج.
+export function eventDedupeKey(e: CaseEvent): string {
+  const d = e.data;
+  const id = str(d.donationId) ?? str(d.pledgeId) ?? str(d.notificationId)
+    ?? str(d.itemId) ?? "";
+  return `${e.eventType}:${e.caseId ?? ""}:${id}`;
+}
+
+export const CASE_REFRESH_EVENTS = new Set([
+  "DonationPendingCreated", "DonationVerified", "DonationRejected",
+  "PledgeCreated", "PledgeAccepted", "PledgeRejected", "PledgeCancelled",
+  "DeliveryConfirmed", "CaseFulfilled", "CaseAwaitingConfirmation",
+  "CasePublished", "CaseUpdated", "CaseStatusChanged",
+  "CaseDefaultImageChanged", "CaseAttachmentAdded",
+  "CaseAttachmentRemoved", "CaseAttachmentsReordered",
+  "DonationQueueChanged",
+]);
+
+export const TRACKING_EVENTS = new Set([
+  "DonationPendingCreated", "DonationVerified", "DonationRejected",
+  "FundDonationCreated", "PledgeAccepted", "PledgeRejected",
+  "PledgeCancelled", "DeliveryConfirmed",
+]);
+
+export interface LiveToast {
+  id: string;
+  icon: string;
+  title: string;
+  body: string;
+  href: string | null;
+  // مفتاح سطح البانر لنفس الحدث لو له مرشح، لقمع التكرار
+  surfaceKey: string | null;
+  hakimQueue?: boolean;
+}
+
+export interface ToastContext {
+  isHakim: boolean;
+  // عنوان الحالة المعروف محليًا لو الحدث ما جابش عنوان
+  knownCaseTitle?: string | null;
+}
+
+// التنبيه الفوري داخل الموقع. اسم المتبرع المجهول ما يظهرش أبدًا:
+// الباك إند بيبعت الاسم البديل في النسخة العامة، وإحنا ما بنعرضش
+// donorName أصلًا في التنبيهات العامة.
+export function toastForEvent(
+  e: CaseEvent, ctx: ToastContext, egp: (n: number) => string,
+): LiveToast | null {
+  const d = e.data;
+  const title = str(d.title) ?? ctx.knownCaseTitle ?? null;
+  const caseHref = e.caseId ? `/cases/${e.caseId}` : null;
+  const id = eventDedupeKey(e);
+  const mine = !!str(d.donorId); // النسخة الخاصة: أنا المتبرع أو الحكيم
+
+  switch (e.eventType) {
+    case "CasePublished":
+      return { id, icon: "📣", title: "حالة جديدة بانتظار مساهمتك",
+        body: title ?? "اتنشرت حالة جديدة في القرية",
+        href: caseHref, surfaceKey: null };
+    case "CaseFulfilled":
+      return { id, icon: "🎉",
+        title: title ? `حالة «${title}» اكتملت` : "حالة اكتملت",
+        body: "شكرا لكل من شارك", href: caseHref, surfaceKey: null };
+    case "DonationVerified": {
+      if (ctx.isHakim && mine) return null; // الحكيم هو اللي أكّد
+      if (!mine) return null; // نسخة عامة: الأرقام تتحدث من غير تنبيه
+      const amount = num(d.amount);
+      return { id, icon: "💚", title: "تبرعك وصل، شكرا",
+        body: [amount ? egp(amount) : null,
+          title ? `لحالة ${title}` : null].filter(Boolean).join(" "),
+        href: caseHref,
+        surfaceKey: str(d.donationId) ? `result:${d.donationId}` : null };
+    }
+    case "DonationRejected": {
+      if (!mine || ctx.isHakim) return null;
+      return { id, icon: "🔔", title: "تبرعك ما اتقبلش",
+        body: str(d.reason) ?? "كلمنا واتساب بالكود وهنساعدك",
+        href: "/track", surfaceKey: null };
+    }
+    case "DonationPendingCreated": {
+      if (!ctx.isHakim) return null;
+      const amount = num(d.amount);
+      return { id, icon: "🎁",
+        title: "تبرع جديد بانتظار مراجعتك",
+        body: [amount ? egp(amount) : null,
+          title ? `لحالة ${title}` : null].filter(Boolean).join(" ")
+          || "تبرع مالي جديد مستني تأكيدك",
+        href: "/notifications", surfaceKey: null, hakimQueue: true };
+    }
+    case "PledgeCreated": {
+      if (!ctx.isHakim) return null;
+      const item = str(d.itemName);
+      const qty = num(d.quantity);
+      return { id, icon: "🎁", title: "تعهد عيني جديد بانتظار مراجعتك",
+        body: [item, qty ? `× ${qty}` : null].filter(Boolean).join(" ")
+          || "تعهد جديد مستني موافقتك",
+        href: "/notifications", surfaceKey: null, hakimQueue: true };
+    }
+    case "PledgeAccepted": {
+      if (!mine || ctx.isHakim) return null;
+      return { id, icon: "✅", title: "قُبل تعهدك",
+        body: "سلّم خلال 48 ساعة حتى يحتسب تعهدك",
+        href: "/my", surfaceKey: str(d.pledgeId) ? `proof:${d.pledgeId}` : null };
+    }
+    case "PledgeRejected": {
+      if (!mine || ctx.isHakim) return null;
+      return { id, icon: "🔔", title: "تعهدك رجع",
+        body: str(d.reason) ?? "شوف السبب في أثري",
+        href: "/my",
+        surfaceKey: str(d.pledgeId) ? `returned:${d.pledgeId}` : null };
+    }
+    case "PledgeCancelled": {
+      if (!ctx.isHakim) return null;
+      return { id, icon: "🔔", title: "تعهد اتلغى",
+        body: str(d.itemName) ?? "اتلغى تعهد عيني قبل مراجعتك",
+        href: "/notifications", surfaceKey: null, hakimQueue: true };
+    }
+    case "DeliveryConfirmed": {
+      if (!mine || ctx.isHakim) return null;
+      return { id, icon: "💚", title: "تم التسليم",
+        body: title ? `وصلت مساهمتك في حالة «${title}»` : "وصلت مساهمتك وتم تأكيد التسليم",
+        href: "/my", surfaceKey: null };
+    }
+    case "DonationQueueTurnStarted":
+      return { id, icon: "⏰", title: "دورك دلوقتي",
+        body: str(d.message) ?? "عندك ٣ دقائق تكمل الدفع فيهم.",
+        href: caseHref, surfaceKey: null };
+    default:
+      return null;
+  }
+}
+
+// ── بانر الرئيسية الذكي ──────────────────────────────────────────
+// ترتيب النوع هو ترتيب الأولوية نفسه، زي الموبايل بالظبط.
+export type BannerKind =
+  | "urgentConfirm" | "urgentProof" | "urgentReturned"
+  | "newResult" | "inReview" | "intro" | "noHistory";
+
+export const BANNER_PRIORITY: Record<BannerKind, number> = {
+  urgentConfirm: 0, urgentProof: 1, urgentReturned: 2,
+  newResult: 3, inReview: 4, intro: 5, noHistory: 6,
+};
+
+export function bannerSnoozeMs(kind: BannerKind): number {
+  const hour = 3600_000;
+  if (kind === "urgentConfirm" || kind === "urgentProof") return 2 * hour;
+  if (kind === "urgentReturned" || kind === "newResult") return 12 * hour;
+  return 24 * hour;
+}
+
+export interface BannerCandidate {
+  kind: BannerKind;
+  eventKey: string;
+  seenKey: string | null;
+  sortValue: number;
+  text: string;
+  actionLabel: string | null;
+  actionHref: string | null;
+}
+
+export interface BannerState {
+  seen: Set<string>;
+  dismissed: Set<string>;
+  snoozedUntil: Map<string, number>;
+}
+
+export function resolveBanner(
+  candidates: BannerCandidate[],
+  state: BannerState,
+  suppressedKeys: Set<string>,
+  sessionKeepKeys: Set<string>,
+  now: number,
+): BannerCandidate | null {
+  const eligible = candidates.filter((c) => {
+    if (state.dismissed.has(c.eventKey)) return false;
+    if (suppressedKeys.has(c.eventKey)) return false;
+    const snoozed = state.snoozedUntil.get(c.eventKey);
+    if (snoozed !== undefined && snoozed > now) return false;
+    if (c.seenKey && state.seen.has(c.seenKey)
+        && !sessionKeepKeys.has(c.eventKey)) return false;
+    return true;
+  }).sort((a, b) =>
+    BANNER_PRIORITY[a.kind] - BANNER_PRIORITY[b.kind]
+    || a.sortValue - b.sortValue
+    || a.eventKey.localeCompare(b.eventKey));
+  const keys = new Set<string>();
+  for (const c of eligible) {
+    if (keys.has(c.eventKey)) continue;
+    keys.add(c.eventKey);
+    return c;
+  }
+  return null;
+}
+
+// ── تحديثاتك ─────────────────────────────────────────────────────
+export interface PersonalUpdate {
+  id: string;
+  kind: "pledgeConfirm" | "pledgeProof" | "pledgeReturned"
+    | "newResult" | "inReview" | "archived";
+  date: string;
+  unread: boolean;
+  text: string;
+  detail: string | null;
+  actionLabel: string | null;
+  actionHref: string | null;
+}
+
+export interface PledgeLike {
+  id: string; caseId: string; caseTitle: string;
+  itemName?: string; quantity?: number; amount?: number | null;
+  status: string; createdAt: string;
+  confirmDeadline?: string | null; hoursLeftToConfirm?: number | null;
+  rejectionReason?: string | null; requiresProof?: boolean;
+  proofDeadline?: string | null;
+}
+export interface HistoryLike {
+  id: string; status: string; date?: string; createdAt?: string;
+  caseTitle?: string | null; caseId?: string | null;
+  amount?: number | null; itemName?: string | null;
+}
+export interface MyCaseLike {
+  id: string; title: string; status: string; createdAt: string;
+  lastUpdatedAt?: string | null; closedAt?: string | null;
+}
+
+const IN_REVIEW = new Set(["pending", "needsresearch", "researched"]);
+export const inReviewKey = (caseId: string, status: string) =>
+  `request:${caseId}:${status.trim().toLowerCase()}`;
+
+function hoursText(hours: number): string {
+  if (hours <= 1) return "ساعة واحدة";
+  if (hours === 2) return "ساعتين";
+  return `${hours} ساعة`;
+}
+
+export function buildPersonalUpdates(
+  pledges: PledgeLike[], history: HistoryLike[], myCases: MyCaseLike[],
+  seen: Set<string>, egp: (n: number) => string,
+): PersonalUpdate[] {
+  const items: PersonalUpdate[] = [];
+  for (const p of pledges) {
+    const itemDetail = [p.itemName, p.quantity ? `× ${p.quantity}` : null]
+      .filter(Boolean).join(" ") || null;
+    if (p.status === "Pending" && p.confirmDeadline) {
+      const id = `pledge:${p.id}`;
+      const hours = p.hoursLeftToConfirm ?? 0;
+      items.push({ id, kind: "pledgeConfirm", date: p.confirmDeadline,
+        unread: !seen.has(id),
+        text: `تعهدك في حالة «${p.caseTitle}» يحتاج التأكيد خلال ${hoursText(hours)}`,
+        detail: itemDetail, actionLabel: "أكمل الآن", actionHref: "/my" });
+    }
+    if (p.status === "Verified" && p.requiresProof) {
+      const id = `proof:${p.id}`;
+      items.push({ id, kind: "pledgeProof",
+        date: p.proofDeadline ?? p.createdAt, unread: !seen.has(id),
+        text: `ارفع صورة الإثبات الخاصة بتعهدك في حالة «${p.caseTitle}»`,
+        detail: itemDetail, actionLabel: "ارفع الإثبات", actionHref: "/my" });
+    }
+    const reason = (p.rejectionReason ?? "").trim();
+    if (p.status === "Rejected" && reason) {
+      const id = `returned:${p.id}`;
+      items.push({ id, kind: "pledgeReturned", date: p.createdAt,
+        unread: !seen.has(id),
+        text: `تعهدك في حالة «${p.caseTitle}» رجع: ${reason}`,
+        detail: itemDetail, actionLabel: "عرض الأثر", actionHref: "/my" });
+    }
+  }
+  for (const d of history) {
+    const status = d.status.trim().toLowerCase();
+    const date = d.date ?? d.createdAt ?? "";
+    if (status === "delivered" || status === "verified") {
+      const id = `result:${d.id}`;
+      items.push({ id, kind: "newResult", date, unread: !seen.has(id),
+        text: status === "delivered"
+          ? `وصلت مساهمتك في حالة «${d.caseTitle ?? ""}»: تم التسليم`
+          : `تم تأكيد تبرعك لحالة «${d.caseTitle ?? ""}»`,
+        detail: d.amount ? egp(d.amount) : d.itemName ?? null,
+        actionLabel: "عرض الأثر", actionHref: "/my" });
+    } else if (status === "rejected" || status === "cancelled") {
+      items.push({ id: `archive:${d.id}`, kind: "archived", date,
+        unread: false,
+        text: status === "rejected"
+          ? `تبرعك لحالة «${d.caseTitle ?? ""}» ما اتقبلش`
+          : `تبرعك لحالة «${d.caseTitle ?? ""}» اتلغى`,
+        detail: d.amount ? egp(d.amount) : null,
+        actionLabel: null, actionHref: null });
+    }
+  }
+  for (const c of myCases) {
+    const status = c.status.trim().toLowerCase();
+    const date = c.lastUpdatedAt ?? c.createdAt;
+    if (IN_REVIEW.has(status)) {
+      const id = inReviewKey(c.id, status);
+      const stage = status === "needsresearch"
+        ? "تحتاج إلى بحث ميداني"
+        : status === "researched" ? "اتبحثت وبانتظار الاعتماد" : "قيد المراجعة";
+      items.push({ id, kind: "inReview", date, unread: !seen.has(id),
+        text: `طلبك «${c.title}» في مرحلة ${stage} لدى فريق واصل`,
+        detail: null, actionLabel: null, actionHref: null });
+    } else if (status === "closed" || status === "rejected") {
+      items.push({ id: `archive:${c.id}`, kind: "archived",
+        date: c.closedAt ?? date, unread: false,
+        text: status === "rejected"
+          ? `طلبك «${c.title}» اترفض` : `طلبك «${c.title}» اتقفل`,
+        detail: null, actionLabel: null, actionHref: null });
+    }
+  }
+  return items.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export function bannerCandidatesFromUpdates(
+  updates: PersonalUpdate[],
+): BannerCandidate[] {
+  const out: BannerCandidate[] = [];
+  for (const u of updates) {
+    if (u.kind === "pledgeConfirm") {
+      const pledgeId = u.id.slice("pledge:".length);
+      out.push({ kind: "urgentConfirm", eventKey: `confirm:${pledgeId}`,
+        seenKey: null, sortValue: Date.parse(u.date) || 0,
+        text: u.text, actionLabel: u.actionLabel, actionHref: u.actionHref });
+    } else if (u.kind === "pledgeProof") {
+      out.push({ kind: "urgentProof", eventKey: u.id, seenKey: null,
+        sortValue: Date.parse(u.date) || 0, text: u.text,
+        actionLabel: u.actionLabel, actionHref: u.actionHref });
+    } else if (u.kind === "pledgeReturned") {
+      out.push({ kind: "urgentReturned", eventKey: u.id, seenKey: u.id,
+        sortValue: -(Date.parse(u.date) || 0), text: u.text,
+        actionLabel: u.actionLabel, actionHref: u.actionHref });
+    } else if (u.kind === "newResult") {
+      out.push({ kind: "newResult", eventKey: u.id, seenKey: u.id,
+        sortValue: -(Date.parse(u.date) || 0), text: u.text,
+        actionLabel: u.actionLabel, actionHref: u.actionHref });
+    } else if (u.kind === "inReview") {
+      out.push({ kind: "inReview", eventKey: u.id, seenKey: u.id,
+        sortValue: -(Date.parse(u.date) || 0), text: u.text,
+        actionLabel: null, actionHref: null });
+    }
+  }
+  return out;
+}
+
+// ── إشعارات ──────────────────────────────────────────────────────
+export interface AppNotification {
+  id: string; title: string; message: string; isRead: boolean;
+  createdAt: string; caseId: string | null; type: string | null;
+  eventKey: string | null; surfaceKey: string | null;
+}
+
+export function relativeArabicTime(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const mins = Math.max(0, Math.floor((now - t) / 60000));
+  if (mins < 1) return "الآن";
+  if (mins < 60) return `منذ ${mins} دقيقة`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `منذ ${hours} ساعة`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "منذ 1 يوم";
+  if (days < 30) return `منذ ${days} يوم`;
+  return new Intl.DateTimeFormat("ar-EG",
+    { day: "numeric", month: "long", year: "numeric" }).format(new Date(t));
+}
+
+export function notificationGroup(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "قبل ذلك";
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff <= 0) return "اليوم";
+  if (diff === 1) return "أمس";
+  return "قبل ذلك";
+}
+
+export function arabicDateSafe(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("ar-EG",
+    { day: "numeric", month: "long", year: "numeric" }).format(d);
+}

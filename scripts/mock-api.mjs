@@ -169,6 +169,28 @@ const trackByCode = (code) => {
     outcome: "PendingHakimConfirmation" };
   return base;
 };
+// حالة الدفعة 4: إشعارات وتفضيلات وبانر بيتبدلوا زي الباك إند
+let notifications = [
+  { id: "b1111111-1111-1111-1111-111111111111", title: "تم تأكيد تبرعك",
+    message: "وصل تبرعك لحالة الاختبار وتم تأكيده.", isRead: false,
+    createdAt: new Date(Date.now() - 2 * 3600000).toISOString(),
+    caseId, type: "donation_verified", eventKey: "donation_verified:x",
+    surfaceKey: "result:44444444-4444-4444-4444-444444444444" },
+  { id: "b2222222-2222-2222-2222-222222222222", title: "قُبل تعهدك",
+    message: "سلّم خلال 48 ساعة حتى يحتسب تعهدك.", isRead: false,
+    createdAt: new Date(Date.now() - 5 * 3600000).toISOString(),
+    caseId: inKindId, type: "pledge_accepted", eventKey: null,
+    surfaceKey: "proof:a2222222-2222-2222-2222-222222222222" },
+  { id: "b3333333-3333-3333-3333-333333333333", title: "تم توثيق هويتك",
+    message: "هويتك اتأكدت، وتقدر تقدم طلب مساعدة.", isRead: true,
+    createdAt: "2026-12-10T00:00:00Z", caseId: null, type: null,
+    eventKey: null, surfaceKey: null },
+];
+let notifPrefs = { enabled: true, criticalEnabled: true,
+  personalEnabled: true, remindersEnabled: true, reviewQueueEnabled: true,
+  generalEnabled: false, quietStartHour: 0, quietEndHour: 8,
+  deliveryMode: "instant" };
+let bannerEntries = [];
 const authData = { token: "test-token", refreshToken: "test-refresh",
   fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
 
@@ -386,6 +408,43 @@ export function startMockApi(port = 4010) {
       ] });
     if (p.startsWith("/api/donations/my-"))
       return send(res, 200, { data: [] });
+    // الدفعة 4: إشعارات وتفضيلات وحالة بانر
+    if (p === "/api/notifications" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: notifications });
+    if (p === "/api/notifications/read-all" && req.method === "PATCH") {
+      const n = notifications.filter((x) => !x.isRead).length;
+      notifications = notifications.map((x) => ({ ...x, isRead: true }));
+      return send(res, 200, { isSuccess: true, data: n });
+    }
+    const readMatch = p.match(/^\/api\/notifications\/([0-9a-f-]+)\/read$/);
+    if (readMatch && req.method === "PATCH") {
+      const found = notifications.some((x) => x.id === readMatch[1]);
+      if (!found) return send(res, 400, { isSuccess: false, message: "مش موجود" });
+      notifications = notifications.map((x) =>
+        x.id === readMatch[1] ? { ...x, isRead: true } : x);
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (p === "/api/notifications/preferences" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: notifPrefs });
+    if (p === "/api/notifications/preferences" && req.method === "PATCH") {
+      const body = JSON.parse(raw || "{}");
+      notifPrefs = { ...notifPrefs, ...body, criticalEnabled: true };
+      return send(res, 200, { isSuccess: true, data: notifPrefs });
+    }
+    if (p === "/api/notifications/home-banner-state" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: { entries: bannerEntries } });
+    if (p === "/api/notifications/home-banner-state" && req.method === "PUT") {
+      const body = JSON.parse(raw || "{}");
+      for (const e of body.entries ?? []) {
+        bannerEntries = [...bannerEntries.filter((x) => x.eventKey !== e.eventKey), e];
+      }
+      return send(res, 200, { isSuccess: true, data: { entries: bannerEntries } });
+    }
+    // محاكاة تفاوض SignalR: العميل الحقيقي في المتصفح بس،
+    // والسموك بيحاكي الأحداث على منطق الدفعة مباشرة
+    if (p === "/hubs/cases/negotiate" && req.method === "POST")
+      return send(res, 200, { connectionId: "mock-conn", connectionToken: "mock-token",
+        negotiateVersion: 1, availableTransports: [] });
     return send(res, 404, { error: "not mocked", path: p });
   });
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));

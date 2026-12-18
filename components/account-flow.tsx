@@ -48,6 +48,9 @@ export default function AccountFlow() {
         <Row href="/account/profile" icon="👤" title="الملف الشخصي" sub="بياناتك وحالة توثيق الهوية" />
         <Row href="/my" icon="🌱" title="أثري" sub="تبرعاتك وأكواد التتبع" />
         <Row href="/my?tab=requests" icon="🤲" title="طلباتي" sub="حالات المساعدة اللي قدمتها وحالة كل طلب" />
+        <Row href="/notifications" icon="🔔" title="الإشعارات" sub="تنبيهات حسابك وتحديثاتك" />
+        <Row href="/updates" icon="🌱" title="تحديثاتك" sub="كل ما تغيّر على مساهماتك وطلباتك" />
+        <Row href="/notifications/preferences" icon="⏰" title="تفضيلات الإشعارات" sub="اختر ما يصلك ومتى، على حسابك" />
         <Row href="/account/change-password" icon="🔑" title="تغيير كلمة السر" sub="حدّث كلمة سر حسابك" />
         <Row href="/account/delete" icon="🗑" title="طلب حذف الحساب"
           sub="إيقاف فوري وحذف نهائي بعد 30 يومًا" danger />
