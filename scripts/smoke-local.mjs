@@ -843,6 +843,13 @@ try {
   const casePageSrc = readFileSync("app/cases/[id]/page.tsx", "utf8");
   assert.ok(casePageSrc.includes("OwnerCaseGate") && casePageSrc.includes("OwnerCaseFallback"),
     "case page must use owner gate and fallback");
+  // شريط الحكيم في الصفحة العامة: يظهر للحكيم بس ويودي لصفحة الحكيم
+  const hakimBar = readFileSync("components/hakim-case-bar.tsx", "utf8");
+  for (const s of ["إنت داخل كحكيم", "افتح أدوات الحكيم", "/hakim/cases/${caseId}",
+                   'toLowerCase() === "hakim"', "return null"])
+    assert.ok(hakimBar.includes(s), `hakim-case-bar missing ${s}`);
+  assert.ok((casePageSrc.match(/<HakimCaseBar/g) || []).length === 2,
+    "case page must render hakim bar in published and fallback views");
   const clientSrc = readFileSync("lib/client.ts", "utf8");
   assert.ok(clientSrc.includes("CASE_DRAFT_KEY")
     && clientSrc.includes("removeItem(CASE_DRAFT_KEY)"),

@@ -308,6 +308,9 @@ footer.site a{color:#fff;text-decoration:none}
 .staff-lock b{display:block;font-size:16.5px;color:#7A5A12}
 .staff-lock p{color:#3E5A60;margin-top:4px}
 .staff-lock-icon{flex:0 0 auto;font-size:22px}
+.hakim-bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#E2F0F1;border:1.5px solid #0E6F7E;border-radius:16px;padding:14px 18px;margin:14px 0}
+.hakim-bar b{display:block;font-size:16.5px;color:#0B4F5A}
+.hakim-bar p{color:#3E5A60;margin-top:2px}
 
 /* الحكيم (الدفعة 6): مراجعة وصور وملاحظات وسجل أحداث */
 .stage-count{background:#FFF3D6;color:#7A5A12;border-radius:999px;padding:0 9px;margin-inline-start:7px;font-size:13px;font-weight:800}
