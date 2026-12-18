@@ -72,6 +72,11 @@ try {
   const casesPage = await (await fetch(`${WEB}/cases`)).text();
   assert.ok(casesPage.includes("مفتوحة للتبرع") && casesPage.includes("رتّب حسب"),
     "cases page missing server filters/sort");
+  assert.ok(casesPage.includes("cases-chip-grid") && casesPage.includes("view-toggle")
+    && casesPage.includes("cases-search") && casesPage.includes("زاوية البقلي"),
+    "cases page missing compact filters/view toggle/brand subtitle");
+  for (const label of ["عاجلة", "الكل", "كل الأنواع", "مساعدة مالية", "تبرع عيني", "حالة طبية", "غارمات", "قائمة", "شبكة", "الأحدث", "الأقرب لميعادها"])
+    assert.ok(casesPage.includes(label), `cases page missing filter label ${label}`);
 
   // الدفعة 3: صفحة الحالة العينية ببنودها من غير نموذج مال
   const inKindId = "cccccccc-cccc-cccc-cccc-cccccccccccc";

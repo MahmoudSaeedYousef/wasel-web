@@ -17,6 +17,23 @@ const TYPES = [
   [4, "حالة طبية"], [3, "غارمات"],
 ] as const;
 
+
+const iconProps = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+const ICONS = {
+  search: <svg {...iconProps}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
+  open: <svg {...iconProps}><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.8c0 5.7-8 10.7-8 10.7Z" /></svg>,
+  urgent: <svg {...iconProps}><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z" /></svg>,
+  all: <svg {...iconProps}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>,
+  tag: <svg {...iconProps}><path d="M3.5 12.5v-9h9L21 12l-8.5 8.5L3.5 12.5Z" /><circle cx="8" cy="8" r="1.6" /></svg>,
+  wallet: <svg {...iconProps}><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H19v3" /><path d="M4 7.5V18a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5Z" /><circle cx="16.5" cy="14.5" r="1.2" /></svg>,
+  gift: <svg {...iconProps}><rect x="3.5" y="8" width="17" height="4" /><path d="M5.5 12v9h13v-9M12 8v13" /><path d="M12 8a3 3 0 1 1 3-3c0 2-3 3-3 3Zm0 0a3 3 0 1 0-3-3c0 2 3 3 3 3Z" /></svg>,
+  medical: <svg {...iconProps}><path d="M5 3v5a5 5 0 0 0 10 0V3" /><path d="M10 13v3a5 5 0 0 0 10 0v-1" /><circle cx="20" cy="12" r="2.2" /><path d="M3 3h4M13 3h4" /></svg>,
+  scale: <svg {...iconProps}><path d="M12 3v18M7 21h10M12 6H5m7 0h7" /><path d="m5 6-2.5 6a3.5 3.5 0 0 0 5 0L5 6Zm14 0-2.5 6a3.5 3.5 0 0 0 5 0L19 6Z" /></svg>,
+  list: <svg {...iconProps}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></svg>,
+  grid: <svg {...iconProps}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>,
+};
+const TYPE_ICONS = [ICONS.tag, ICONS.wallet, ICONS.gift, ICONS.medical, ICONS.scale];
+
 export interface CasesInitial {
   items: WaselCase[];
   nextCursor: ScanCursor;
@@ -125,32 +142,35 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
 
   return (
     <>
-      <div className="filters">
-        <input type="search" placeholder="دوّر في الحالات…" value={q}
-          onChange={(e) => setQ(e.target.value)} aria-label="بحث" />
-        <div className="chips">
+      <div className="filters cases-filters">
+        <label className="cases-search">
+          {ICONS.search}
+          <input type="search" placeholder="دوّر في الحالات…" value={q}
+            onChange={(e) => setQ(e.target.value)} aria-label="بحث" />
+        </label>
+        <div className="cases-chip-grid scope">
           {([["open", "مفتوحة للتبرع"], ["urgent", "عاجلة"], ["all", "الكل"]] as const).map(([v, label]) => (
-            <button key={v} className={`chip ${scope === v ? "sel" : ""}`} onClick={() => setScope(v)}>{label}</button>
+            <button key={v} className={`chip ${scope === v ? "sel" : ""}`} aria-pressed={scope === v} onClick={() => setScope(v)}>{ICONS[v]}{label}</button>
           ))}
         </div>
-        <div className="chips">
-          {TYPES.map(([v, label]) => (
-            <button key={v} className={`chip ${type === v ? "sel" : ""}`} onClick={() => setType(v)}>{label}</button>
+        <div className="cases-chip-grid types">
+          {TYPES.map(([v, label], i) => (
+            <button key={v} className={`chip ${type === v ? "sel" : ""}`} aria-pressed={type === v} onClick={() => setType(v)}>{TYPE_ICONS[i]}{label}</button>
           ))}
         </div>
-        <div className="sortrow">
+        <div className="sortrow cases-sortrow">
           <span>العرض</span>
-          <div className="chips" role="group" aria-label="عرض قائمة أو شبكة">
+          <div className="view-toggle" role="group" aria-label="عرض قائمة أو شبكة">
             {([["list", "قائمة"], ["grid", "شبكة"]] as const).map(([v, label]) => (
-              <button key={v} className={`chip ${view === v ? "sel" : ""}`}
+              <button key={v} className={view === v ? "sel" : ""}
                 aria-pressed={view === v}
                 onClick={() => {
                   setView(v);
                   try { localStorage.setItem("wasel-cases-view", v); } catch {}
-                }}>{label}</button>
+                }}>{ICONS[v]}{label}</button>
             ))}
           </div>
-          <span>رتّب حسب</span>
+          <span className="sort-label">رتّب حسب</span>
           <select aria-label="الترتيب" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
             <option value="newest">الأحدث</option>
             <option value="deadline">الأقرب لميعادها</option>
