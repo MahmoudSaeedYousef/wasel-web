@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth";
 import { apiErrorMessage } from "@/lib/donation-ui";
 import type { CaseItem, MyPledge, WaselCase } from "@/lib/types";
 import { CancelPledgeButton } from "./pledge-actions";
+import { StaffDonateNotice } from "./staff-gate";
+import { isStaffRole } from "@/lib/researcher";
 
 // بنود الحالة العينية في التفاصيل: الزائر يشوف البنود من غير زر تعهد،
 // والتعهد للمسجلين بس زي التطبيق. معرّفات البنود في الرد الموثّق بس،
@@ -13,7 +15,8 @@ import { CancelPledgeButton } from "./pledge-actions";
 // قبل موافقة الحكيم، والمتاح للتعهد = المطلوب ناقص المحجوز المقبول
 // ناقص تعهدي المعلّق، والباك إند بيحرس الباقي.
 export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user } = useAuth();
+  const staff = authStatus === "authenticated" && isStaffRole(user?.role);
   const [items, setItems] = useState<CaseItem[]>(waselCase.items ?? []);
   const [myPledges, setMyPledges] = useState<MyPledge[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -131,6 +134,7 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
         يغطّى كل بند بصورة مستقلة، ويمكنك التعهد بأي كمية متبقية منه.
       </p>
       {success && <div className="notice ok">{success}</div>}
+      {staff && <StaffDonateNotice />}
       {loadError && authStatus === "authenticated" && (
         <div className="notice err">
           <b>ما قدرناش نحدّث البنود دلوقتي.</b> اللي شايفه ممكن يكون قديم.{" "}
@@ -170,7 +174,7 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
                   <CancelPledgeButton pledge={pending} onCancelled={loadMine} />
                 </div>
               </div>
-            ) : remaining > 0 && authStatus === "authenticated" && item.id ? (
+            ) : remaining > 0 && authStatus === "authenticated" && !staff && item.id ? (
               <button type="button" className="btn btn-primary" style={{ marginTop: 10 }}
                 onClick={() => openSheet(item)}>
                 التعهد

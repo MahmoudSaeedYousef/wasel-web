@@ -151,7 +151,10 @@ export default function NotificationsFlow() {
                     className={`notif-row ${n.isRead ? "read" : "unread"}`}
                     onClick={async () => {
                       await markNotificationRead(n.id);
-                      if (n.caseId) router.push(`/cases/${n.caseId}`);
+                      if ((n.type ?? "").includes("research")
+                          || n.title.includes("طلبات بحث"))
+                        router.push("/researcher");
+                      else if (n.caseId) router.push(`/cases/${n.caseId}`);
                     }}>
                     <span className="account-row-icon" aria-hidden="true">🔔</span>
                     <span style={{ flex: 1, minWidth: 0 }}>

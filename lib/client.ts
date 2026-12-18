@@ -13,6 +13,8 @@ const REFRESH_TOKEN_KEY = "wasel-refresh-token";
 const AUTH_USER_KEY = "wasel-auth-user";
 // مسودة إنشاء الحالة: 7 أيام على الجهاز وتتمسح عند الخروج
 export const CASE_DRAFT_KEY = "wasel-case-draft";
+// مسودات تقارير البحث على الجهاز: تتمسح عند الخروج وعند نجاح الإرسال
+export const RESEARCH_DRAFT_PREFIX = "wasel-research-draft-";
 export const AUTH_STORAGE_KEYS = [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, AUTH_USER_KEY] as const;
 
 function notifyAuthChanged() {
@@ -38,12 +40,28 @@ export function setTokens(access: string, refresh?: string, user?: AuthUser | nu
   localStorage.setItem(ACCESS_TOKEN_KEY, access);
   if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
   if (user) {
+    // رد تجديد التوكن ممكن ييجي من غير الاسم والدور؛ الدمج مع المحفوظ
+    // بيمنع مسح الدور (الباحث/الحكيم) عند كل تجديد.
+    const prev = getAuthUser();
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify({
-      fullName: user.fullName ?? null,
-      phoneNumber: user.phoneNumber ?? null,
-      role: user.role ?? null,
+      fullName: user.fullName ?? prev?.fullName ?? null,
+      phoneNumber: user.phoneNumber ?? prev?.phoneNumber ?? null,
+      role: user.role ?? prev?.role ?? null,
     }));
   }
+  notifyAuthChanged();
+}
+// مزامنة الاسم والدور من البروفايل من غير لمس التوكنات.
+export function updateAuthUser(user: AuthUser) {
+  if (!getToken()) return;
+  const prev = getAuthUser();
+  const next = {
+    fullName: user.fullName ?? prev?.fullName ?? null,
+    phoneNumber: user.phoneNumber ?? prev?.phoneNumber ?? null,
+    role: user.role ?? prev?.role ?? null,
+  };
+  if (JSON.stringify(next) === JSON.stringify(prev)) return;
+  localStorage.setItem(AUTH_USER_KEY, JSON.stringify(next));
   notifyAuthChanged();
 }
 export function clearTokens() {
@@ -51,6 +69,8 @@ export function clearTokens() {
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
   localStorage.removeItem(CASE_DRAFT_KEY);
+  for (const key of Object.keys(localStorage))
+    if (key.startsWith(RESEARCH_DRAFT_PREFIX)) localStorage.removeItem(key);
   notifyAuthChanged();
 }
 

@@ -300,3 +300,11 @@ footer.site a{color:#fff;text-decoration:none}
 @keyframes live-flash{0%{color:#C79A45}100%{color:#0E6F7E}}
 .live-note{display:block;color:#1E7A46;font-size:13px;font-weight:700}
 .live-card-flash{box-shadow:0 0 0 2px #E3B95C,0 6px 20px rgba(18,59,66,.08)}
+
+/* الباحث (الدفعة 5): شارة مهامي وبطاقة منع تبرع الطاقم */
+.bottomnav .tab-icon{position:relative;display:flex}
+.bottomnav .tab-badge{position:absolute;top:-6px;inset-inline-end:-12px;background:#E07B24;color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;min-width:18px;height:18px;padding:0 4px;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.staff-lock{display:flex;gap:12px;align-items:flex-start;background:#FFF9EC;border:1.5px solid #EAD9AC;border-radius:16px;padding:16px 18px;margin:18px 0}
+.staff-lock b{display:block;font-size:16.5px;color:#7A5A12}
+.staff-lock p{color:#3E5A60;margin-top:4px}
+.staff-lock-icon{flex:0 0 auto;font-size:22px}
