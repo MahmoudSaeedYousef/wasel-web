@@ -125,6 +125,17 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   return (await tryRefresh()) ? rawFetch(path, init) : res;
 }
 
+// روابط الملفات المحمية المحفوظة في الباك إند بصيغة /uploads/...،
+// لكن nginx بيوجّه /api/ بس للباك إند و/uploads/ بيقع على Next (404).
+// نفس المعالج المحمي موجود على /api/files/... بنفس التوكن والصلاحيات،
+// فبنحوّل المسار قبل الجلب. الإثبات يفضل محمي زي ما هو.
+export function protectedFilePath(url: string): string {
+  const path = url.startsWith("http") ? new URL(url).pathname : url;
+  return path.startsWith("/uploads/")
+    ? `/api/files/${path.slice("/uploads/".length)}`
+    : path;
+}
+
 export async function logout() {
   const refreshToken = getRefreshToken();
   try {

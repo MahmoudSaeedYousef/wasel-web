@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiFetch } from "@/lib/client";
+import { apiFetch, protectedFilePath } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
 import { apiErrorMessage } from "@/lib/donation-ui";
@@ -147,8 +147,7 @@ function ProtectedImage({ url, alt }: { url: string; alt: string }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let alive = true; let objectUrl: string | null = null;
-    const path = url.startsWith("http") ? new URL(url).pathname : url;
-    apiFetch(path)
+    apiFetch(protectedFilePath(url))
       .then(async (r) => (r.ok ? r.blob() : null))
       .then((blob) => {
         if (!alive || !blob) return;

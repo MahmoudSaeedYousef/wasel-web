@@ -1253,6 +1253,16 @@ try {
   assert.ok(donate9.includes("انسخ الرقم") && donate9.includes("انسخ كود التتبع"),
     "donate copy number and code");
 
+  const protectedClient = src9("lib/client.ts");
+  assert.ok(protectedClient.includes("protectedFilePath")
+    && protectedClient.includes("/api/files/"),
+    "protected files must use /api/files/");
+  for (const f of ["components/hakim-images.tsx",
+                   "components/researcher-flow.tsx",
+                   "components/hakim-donations.tsx"])
+    assert.ok(src9(f).includes("protectedFilePath("),
+      `${f} must fetch protected files through protectedFilePath`);
+
   console.log("SMOKE OK");
 } finally {
   web?.kill("SIGTERM");

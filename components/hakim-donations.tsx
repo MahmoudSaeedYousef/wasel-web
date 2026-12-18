@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
-import { apiFetch } from "@/lib/client";
+import { apiFetch, protectedFilePath } from "@/lib/client";
 import { useRealtime } from "@/lib/realtime";
 import { egp } from "@/lib/format";
 import { arabicDate } from "@/lib/account";
@@ -90,8 +90,7 @@ function ReceiptViewer({ url, contentType }: {
         onClick={async () => {
           setBusy(true); setError(null);
           try {
-            const path = url.startsWith("http") ? new URL(url).pathname : url;
-            const r = await apiFetch(path);
+            const r = await apiFetch(protectedFilePath(url));
             if (!r.ok) throw new Error("receipt");
             const objectUrl = URL.createObjectURL(await r.blob());
             window.open(objectUrl, "_blank", "noopener");
