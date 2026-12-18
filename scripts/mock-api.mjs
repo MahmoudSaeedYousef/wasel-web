@@ -8,7 +8,8 @@ const waselCase = {
   id: caseId, title: "حالة اختبار محلية", description: "وصف تجريبي",
   targetAmount: 10000, collectedAmount: 6000, pledgedAmount: 500,
   remainingToPledge: 3500, status: "Published", caseType: "Monetary",
-  createdAt: "2026-12-17T00:00:00Z", attachmentUrls: [], defaultImageUrl: null,
+  createdAt: "2026-12-17T00:00:00Z", attachmentUrls: ["http://127.0.0.1:4010/uploads/cases/mock.jpg"],
+  defaultImageUrl: "http://127.0.0.1:4010/uploads/cases/mock.jpg",
   donorsCount: 12, isUrgent: false, isAwaitingConfirmation: false,
   village: "زاوية البقلي", governorate: null, items: [],
 };

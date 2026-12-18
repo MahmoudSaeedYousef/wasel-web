@@ -5,7 +5,16 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://wasel.orde
 
 export function imageUrl(path: string | null | undefined): string | null {
   if (!path) return null;
-  return path.startsWith("http") ? path : `${API_BASE}${path.startsWith("/") ? "" : "/"}${path}`;
+  const url = path.startsWith("http") ? path
+    : `${API_BASE}${path.startsWith("/") ? "" : "/"}${path}`;
+  // og:image وصور العرض https دايمًا حتى لو البروكسي ما بعتش
+  // X-Forwarded-Proto وطلع الرابط http من الباك إند.
+  try {
+    const u = new URL(url);
+    if (u.protocol === "http:" && u.hostname === new URL(API_BASE).hostname)
+      u.protocol = "https:";
+    return u.toString();
+  } catch { return url; }
 }
 
 // نتيجة الجلب بتفرّق بين «الخادم رد» و«حصل عطل»: العطل ما يتحولش أبدًا

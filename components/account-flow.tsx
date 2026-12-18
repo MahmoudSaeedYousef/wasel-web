@@ -156,13 +156,15 @@ export default function AccountFlow() {
         <Row href="/notifications" icon="🔔" title="الإشعارات" sub="تنبيهات حسابك وتحديثاتك" />
         <Row href="/updates" icon="🌱" title="تحديثاتك" sub="كل ما تغيّر على مساهماتك وطلباتك" />
         <Row href="/notifications/preferences" icon="⏰" title="تفضيلات الإشعارات" sub="اختر ما يصلك ومتى، على حسابك" />
+        <Row href="/favorites" icon="♥" title="حالاتي المحفوظة" sub="المفضلة محفوظة على هذا الجهاز فقط" />
+        <Row href="/settings" icon="⚙️" title="الإعدادات" sub="إشعارات داخل الموقع ومعلومات وتثبيت" />
         <Row href="/account/change-password" icon="🔑" title="تغيير كلمة السر" sub="حدّث كلمة سر حسابك" />
         <Row href="/account/delete" icon="🗑" title="طلب حذف الحساب"
           sub="إيقاف فوري وحذف نهائي بعد 30 يومًا" danger />
       </div>
       <h3 className="account-group">عن التطبيق</h3>
       <div className="account-list">
-        <Row href="/privacy" icon="📄" title="الخصوصية والشروط" sub="كيفية استخدام بياناتك وشروط الاستخدام" />
+        <Row href="/legal" icon="📄" title="الخصوصية والشروط" sub="النص الكامل ببحث وتبويبات" />
         {wa && (
           <a className="account-row" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">
             <span className="account-row-icon" aria-hidden="true">💬</span>
@@ -173,7 +175,7 @@ export default function AccountFlow() {
             <span className="account-row-arrow" aria-hidden="true">‹</span>
           </a>
         )}
-        <Row href="/terms" icon="ℹ️" title="عن واصل" sub="كيفية عمل واصل وطريقة المساهمة" />
+        <Row href="/how-it-works" icon="ℹ️" title="كيف يعمل واصل؟" sub="المراحل وكيف يصل تبرعك والأسئلة" />
       </div>
       {confirmLocationOff && (
         <ConfirmSheet title="إيقاف التحقق من موقع التسليم؟"

@@ -366,3 +366,38 @@ footer.site a{color:#fff;text-decoration:none}
 .admin-switch-row small{display:block;color:#5B6B70;font-size:13.5px;line-height:1.65;margin-top:3px}
 .admin-method-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .admin-log-row{width:100%;border:0;background:#fff;font-family:inherit;cursor:pointer}
+
+/* الدفعة 9: مفضلة ومشاركة وأونبوردنج وقانوني وأنواع وعارض صور وهياكل */
+.card-media{position:relative}
+.fav-btn{position:absolute;top:10px;inset-inline-end:10px;z-index:2;width:40px;height:40px;border-radius:50%;border:1.5px solid #C9DDDE;background:rgba(255,255,255,.94);color:#0E6F7E;font-size:21px;line-height:1;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.fav-btn.on{color:#C0392B;border-color:#E5B4AE}
+.case-actions .fav-btn{position:static;width:auto;height:auto;border-radius:999px;padding:9px 18px;font-size:16px;font-weight:700}
+.share-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.share-note{color:#0E6F7E;font-weight:700;font-size:14px}
+.case-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.type-tile{background:#fff;border:1.5px solid #DCE9EA;border-radius:18px;padding:20px 14px;text-align:center;color:#0E6F7E;display:flex;flex-direction:column;gap:8px;font-size:17px}
+.type-tile span{font-size:30px}
+.cards.list{grid-template-columns:1fr}
+.skeleton-card{min-height:220px;background:linear-gradient(100deg,#EDF4F4 40%,#F7FBFB 50%,#EDF4F4 60%);background-size:200% 100%;animation:wasel-skeleton 1.4s infinite}
+@keyframes wasel-skeleton{to{background-position:-200% 0}}
+.onb-backdrop{z-index:60}
+.onb-sheet{max-height:92vh;overflow:auto}
+.onb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.onb-sample{border:1.5px solid #DCE9EA;border-radius:16px;padding:16px;margin:14px 0;background:#F7FBFB}
+.onb-steps{padding-inline-start:22px;line-height:1.9}
+.onb-dots{display:flex;gap:8px;justify-content:center;margin:16px 0}
+.onb-dots i{width:9px;height:9px;border-radius:50%;background:#C9DDDE}
+.onb-dots i.on{background:#0E6F7E}
+.legal-wrap{max-width:760px;margin:0 auto}
+.legal-section{border:1.5px solid #DCE9EA;border-radius:14px;padding:12px 16px;margin:10px 0;background:#fff}
+.legal-section summary{font-weight:700;color:#0E6F7E;cursor:pointer}
+.hero-img-btn,.gallery-btn{border:0;padding:0;background:none;cursor:pointer;width:100%;font-family:inherit}
+.gallery-btn{width:auto}
+.viewer-backdrop{z-index:70}
+.viewer{max-width:min(920px,94vw);margin:auto;background:#fff;border-radius:18px;padding:14px}
+.viewer-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700;color:#0E6F7E}
+.viewer-img{width:100%;max-height:72vh;object-fit:contain;border-radius:12px;cursor:zoom-in}
+.viewer-img.zoom{transform:scale(1.8);cursor:zoom-out}
+.viewer-nav{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.share-app{display:inline-flex;gap:8px;align-items:center}

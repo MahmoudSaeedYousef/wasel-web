@@ -25,7 +25,7 @@ export default async function Home() {
           <div className="trust"><span className="check">✓</span> مفيش نسبة بتتاخد من تبرعك</div>
           <div className="hero-cta">
             <Link className="btn btn-primary" href="/cases">شوف الحالات واتبرع</Link>
-            <Link className="btn btn-ghost" href="#how">إزاي بيشتغل؟</Link>
+            <Link className="btn btn-ghost" href="/how-it-works">كيف يعمل واصل؟</Link>
           </div>
         </div>
         <div className="hero-art"><VillageSun /></div>
@@ -50,9 +50,34 @@ export default async function Home() {
         <p style={{ marginTop: 22 }}><Link className="btn btn-ghost" href="/cases">كل الحالات</Link></p>
       </section>
 
+      <section>
+        <h2>تبرع</h2>
+        <p className="section-sub">اختار نوع التبرع اللي يناسبك، وكل نوع بيروح لبنده الصح.</p>
+        <div className="type-grid">
+          {[
+            ["ZakatMal", "🌙", "زكاة مال"],
+            ["ZakatFitr", "🌾", "زكاة فطر"],
+            ["Sadaqa", "💧", "صدقة جارية"],
+            ["Feeding", "🍞", "إطعام"],
+            ["KaffaratYameen", "🤲", "كفارة يمين"],
+            ["PlatformOperations", "⚙️", "تشغيل المنصة"],
+          ].map(([purpose, icon, label]) => (
+            <Link key={purpose} className="type-tile" href={`/donate?purpose=${purpose}`}>
+              <span aria-hidden="true">{icon}</span><b>{label}</b>
+            </Link>
+          ))}
+          <Link className="type-tile" href="/donate">
+            <span aria-hidden="true">🎁</span><b>كل أنواع التبرع</b>
+          </Link>
+          <Link className="type-tile" href="/favorites">
+            <span aria-hidden="true">♥</span><b>حالاتي المحفوظة</b>
+          </Link>
+        </div>
+      </section>
+
       <section id="how">
         <h2>إزاي بيشتغل؟</h2>
-        <p className="section-sub">نفس خطوات التطبيق بالظبط، من المتصفح.</p>
+        <p className="section-sub">نفس خطوات التطبيق بالظبط، من المتصفح. <Link href="/how-it-works">كيف يعمل واصل؟ بالكامل</Link></p>
         <div className="steps">
           <div className="step"><div className="num">1</div><h3>اختار الحالة والمبلغ</h3><p>تصفح من غير حساب، واختار تصنيف تبرعك: صدقة، زكاة مال، أو غيره.</p></div>
           <div className="step"><div className="num">2</div><h3>حوّل بره الموقع</h3><p>اختار وسيلة التحويل زي إنستاباي أو فودافون كاش، وحوّل من تطبيقك.</p></div>
