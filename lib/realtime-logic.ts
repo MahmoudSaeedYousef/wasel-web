@@ -117,7 +117,7 @@ export function toastForEvent(
         body: [amount ? egp(amount) : null,
           title ? `لحالة ${title}` : null].filter(Boolean).join(" ")
           || "تبرع مالي جديد مستني تأكيدك",
-        href: "/notifications", surfaceKey: null, hakimQueue: true };
+        href: "/hakim/donations?tab=pending", surfaceKey: null, hakimQueue: true };
     }
     case "PledgeCreated": {
       if (!ctx.isHakim) return null;
@@ -126,7 +126,7 @@ export function toastForEvent(
       return { id, icon: "🎁", title: "تعهد عيني جديد بانتظار مراجعتك",
         body: [item, qty ? `× ${qty}` : null].filter(Boolean).join(" ")
           || "تعهد جديد مستني موافقتك",
-        href: "/notifications", surfaceKey: null, hakimQueue: true };
+        href: "/hakim/donations?tab=pledges", surfaceKey: null, hakimQueue: true };
     }
     case "PledgeAccepted": {
       if (!mine || ctx.isHakim) return null;

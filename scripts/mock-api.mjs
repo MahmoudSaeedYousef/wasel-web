@@ -225,6 +225,89 @@ let researchCases = [
     extraDetails: { familyMembers: "6" } },
 ];
 
+
+// حالة الدفعة 7: تبرعات حكيم معلقة وتعهدات وفائض وصناديق
+const donPending1 = "d1111111-1111-1111-1111-111111111111";
+const donPending2 = "d2222222-2222-2222-2222-222222222222";
+const donSurplus1 = "d3333333-3333-3333-3333-333333333333";
+const donSurplus2 = "d4444444-4444-4444-4444-444444444444";
+const donVerified1 = "d5555555-5555-5555-5555-555555555555";
+let hakimDonations = [
+  { id: donPending1, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isGuestDonation: false,
+    referenceCode: "PENDAB", isAnonymous: false, amount: 500,
+    purpose: "Sadaqa", caseId, caseTitle: waselCase.title,
+    receiptUrl: "/uploads/receipts/mock-receipt.jpg",
+    receiptContentType: "image/jpeg",
+    createdAt: "2026-12-17T00:00:00Z",
+    confirmDeadline: new Date(Date.now() + 50 * 3600000).toISOString(),
+    hoursLeftToConfirm: 50, isExpired: false, extendedAt: null,
+    transferMethodKind: "VodafoneCash", transferMethodNumber: "01000000000",
+    transferMethodRecipientName: "لجنة زكاة زاوية البقلي",
+    isSurplus: false, surplusResolution: null, needsDonorChoice: false,
+    status: "Pending" },
+  { id: donPending2, donorId: null, donorName: "تبرع ضيف",
+    isGuestDonation: true, referenceCode: "GENEAB", isAnonymous: false,
+    amount: 1000, purpose: "PlatformOperations", caseId: null,
+    caseTitle: null, receiptUrl: null, receiptContentType: null,
+    createdAt: "2026-12-17T06:00:00Z",
+    confirmDeadline: new Date(Date.now() - 3600000).toISOString(),
+    hoursLeftToConfirm: 0, isExpired: true, extendedAt: null,
+    transferMethodKind: "InstaPay", transferMethodNumber: "wasel@instapay",
+    transferMethodRecipientName: "لجنة زكاة زاوية البقلي",
+    isSurplus: false, surplusResolution: null, needsDonorChoice: false,
+    status: "Pending" },
+  { id: donSurplus1, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isGuestDonation: false,
+    referenceCode: "SURPAB", isAnonymous: false, amount: 500,
+    purpose: "Sadaqa", caseId: null, caseTitle: null,
+    receiptUrl: "/uploads/receipts/mock-receipt.pdf",
+    receiptContentType: "application/pdf",
+    createdAt: "2026-12-17T12:00:00Z", confirmDeadline: null,
+    hoursLeftToConfirm: 0, isExpired: false, extendedAt: null,
+    transferMethodKind: "VodafoneCash", transferMethodNumber: "01000000000",
+    transferMethodRecipientName: "لجنة زكاة زاوية البقلي",
+    isSurplus: true, surplusIntendedCaseId: coveredId,
+    surplusIntendedCaseTitle: coveredCase.title,
+    surplusReason: "CaseCompleted", paymentCode: "SURPAB",
+    surplusResolution: "PendingDecision", needsDonorChoice: true,
+    status: "Pending" },
+  { id: donSurplus2, donorId: null, donorName: "تبرع ضيف",
+    isGuestDonation: true, referenceCode: "REFUAB", isAnonymous: false,
+    amount: 300, purpose: "Sadaqa", caseId: null, caseTitle: null,
+    receiptUrl: null, receiptContentType: null,
+    createdAt: "2026-12-17T18:00:00Z", confirmDeadline: null,
+    hoursLeftToConfirm: 0, isExpired: false, extendedAt: null,
+    transferMethodKind: "VodafoneCash", transferMethodNumber: "01000000000",
+    transferMethodRecipientName: "لجنة زكاة زاوية البقلي",
+    isSurplus: true, surplusIntendedCaseId: coveredId,
+    surplusIntendedCaseTitle: coveredCase.title,
+    surplusReason: "CaseCompleted", paymentCode: "REFUAB",
+    surplusResolution: "RefundRequested", needsDonorChoice: true,
+    status: "Pending" },
+  { id: donVerified1, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isGuestDonation: false,
+    referenceCode: "DONEAB", isAnonymous: false, amount: 1000,
+    purpose: "ZakatMal", caseId, caseTitle: waselCase.title,
+    receiptUrl: "/uploads/receipts/mock-receipt.jpg",
+    receiptContentType: "image/jpeg",
+    createdAt: "2026-12-16T00:00:00Z", confirmDeadline: null,
+    hoursLeftToConfirm: 0, isExpired: false, extendedAt: null,
+    transferMethodKind: "VodafoneCash", transferMethodNumber: "01000000000",
+    transferMethodRecipientName: "لجنة زكاة زاوية البقلي",
+    isSurplus: false, surplusResolution: null, needsDonorChoice: false,
+    status: "Verified" },
+];
+let hakimPledges = [
+  { id: "d6666666-6666-6666-6666-666666666666", caseId: inKindId,
+    caseItemId: item1, caseTitle: inKindCase.title,
+    itemName: "بطانية شتوية", quantity: 3, condition: "New",
+    evidencePhotoUrl: null, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isAnonymous: false,
+    itemTargetAmount: 10, itemPledgedAmount: 6, itemRemainingAmount: 4,
+    createdAt: "2026-12-17T00:00:00Z", hoursLeftBeforeAutoCancel: 10 },
+];
+
 // حالة الدفعة 6: مراجعة حكيم وقرارات وصور وملاحظات وهوية صاحب حالة
 const hakimPendingId = "17171717-1717-1717-1717-171717171717";
 const hakimPending2Id = "18181818-1818-1818-1818-181818181818";
@@ -781,6 +864,118 @@ export function startMockApi(port = 4010) {
         userId: found.userId,
         identityStatus: body.approve ? "Verified" : "Rejected",
         rejectedReason: body.approve ? null : (body.reason ?? null) } });
+    }
+
+    // الدفعة 7: تبرعات الحكيم
+    if (p === "/api/donations/pending" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: hakimDonations
+        .filter((d) => d.status === "Pending")
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)) });
+    if (p === "/api/donations/pending-pledges" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: hakimPledges });
+    if (p === "/api/donations/admin" && req.method === "GET") {
+      const sp = url.searchParams;
+      let list = [...hakimDonations]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      if (sp.get("status")) list = list.filter((d) => d.status === sp.get("status"));
+      if (sp.get("purpose")) list = list.filter((d) => d.purpose === sp.get("purpose"));
+      if (sp.get("generalOnly") === "true")
+        list = list.filter((d) => !d.caseId && !d.isSurplus);
+      if (sp.get("search")) {
+        const q = sp.get("search");
+        list = list.filter((d) => (d.referenceCode ?? "").includes(q)
+          || d.donorName.includes(q));
+      }
+      const page = Number(sp.get("page") || 1);
+      const pageSize = Number(sp.get("pageSize") || 20);
+      const purposes = ["Sadaqa", "ZakatMal", "ZakatFitr", "Feeding",
+        "KaffaratYameen", "PlatformOperations"];
+      const summary = {
+        pendingCount: hakimDonations.filter((d) => d.status === "Pending").length,
+        pendingTotal: hakimDonations.filter((d) => d.status === "Pending")
+          .reduce((s2, d) => s2 + d.amount, 0),
+        verifiedTotal: hakimDonations.filter((d) => d.status === "Verified")
+          .reduce((s2, d) => s2 + d.amount, 0),
+        byPurpose: purposes.map((purpose) => ({
+          purpose,
+          pendingCount: hakimDonations.filter(
+            (d) => d.purpose === purpose && d.status === "Pending").length,
+          pendingTotal: hakimDonations.filter(
+            (d) => d.purpose === purpose && d.status === "Pending")
+            .reduce((s2, d) => s2 + d.amount, 0),
+          verifiedCount: hakimDonations.filter(
+            (d) => d.purpose === purpose && d.status === "Verified").length,
+          verifiedTotal: hakimDonations.filter(
+            (d) => d.purpose === purpose && d.status === "Verified")
+            .reduce((s2, d) => s2 + d.amount, 0),
+        })),
+      };
+      return send(res, 200, {
+        items: list.slice((page - 1) * pageSize, page * pageSize)
+          .map((d) => ({ ...d, isGuest: d.isGuestDonation,
+            expiresAt: d.confirmDeadline })),
+        page, pageSize, totalCount: list.length, summary });
+    }
+    if (p === "/api/donations/funds-report" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: {
+        wallets: [
+          { category: "ZakatFund", balance: 8000, totalIn: 9000, totalOut: 1000 },
+          { category: "SadaqaFund", balance: 12000, totalIn: 13000, totalOut: 1000 },
+          { category: "CasesFund", balance: 4000, totalIn: 6000, totalOut: 2000 },
+          { category: "OperationsFund", balance: 1000, totalIn: 1000, totalOut: 0 },
+        ],
+        zakatBalance: 8000, sadaqaBalance: 12000, operationsBalance: 1000,
+        casesBalance: 4000, totalBalance: 25000,
+        donationsByPurpose: [
+          { purpose: "ZakatMal", count: 5, total: 8000, pendingCount: 1, pendingTotal: 500 },
+          { purpose: "Sadaqa", count: 9, total: 12000, pendingCount: 2, pendingTotal: 800 },
+        ] } });
+    const donAction = p.match(
+      /^\/api\/donations\/([0-9a-f-]{36})\/(verify|reject|extend)$/);
+    if (donAction && req.method === "PATCH") {
+      const d = hakimDonations.find((x) => x.id === donAction[1]);
+      if (!d || d.status !== "Pending")
+        return send(res, 200, { isSuccess: false,
+          message: "التبرع ده مش بانتظار التأكيد." });
+      if (donAction[2] === "verify") d.status = "Verified";
+      if (donAction[2] === "reject") {
+        d.status = "Rejected";
+        d.rejectReason = url.searchParams.get("reason");
+      }
+      if (donAction[2] === "extend") {
+        if (d.extendedAt)
+          return send(res, 400, ["المهلة اتمددت قبل كده مرة واحدة بس."]);
+        d.extendedAt = new Date().toISOString();
+        d.hoursLeftToConfirm += 72; d.isExpired = false;
+      }
+      return send(res, 200, { isSuccess: true, data: d });
+    }
+    const pledgeAction = p.match(
+      /^\/api\/donations\/pledges\/([0-9a-f-]{36})\/(accept|reject)$/);
+    if (pledgeAction && req.method === "PATCH") {
+      const idx = hakimPledges.findIndex((x) => x.id === pledgeAction[1]);
+      if (idx < 0)
+        return send(res, 400, ["التعهد ده مش بانتظار المراجعة."]);
+      const [pledge] = hakimPledges.splice(idx, 1);
+      return send(res, 200, { isSuccess: true, data: {
+        ...pledge, status: pledgeAction[2] === "accept" ? "Verified" : "Rejected",
+        rejectionReason: url.searchParams.get("reason") } });
+    }
+    const refunded = p.match(
+      /^\/api\/donations\/([0-9a-f-]{36})\/surplus\/refunded$/);
+    if (refunded && req.method === "PATCH") {
+      const d = hakimDonations.find((x) => x.id === refunded[1]);
+      if (!d || d.surplusResolution !== "RefundRequested")
+        return send(res, 200, { isSuccess: false,
+          message: "الفائض ده مش طالب استرداد." });
+      d.surplusResolution = "Refunded"; d.isSurplus = false;
+      d.needsDonorChoice = false; d.status = "Cancelled";
+      return send(res, 200, { isSuccess: true, data: d });
+    }
+    if (p.startsWith("/uploads/receipts/") && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": p.endsWith(".pdf")
+        ? "application/pdf" : "image/jpeg" });
+      return res.end("mock-receipt");
     }
     // محاكاة تفاوض SignalR: العميل الحقيقي في المتصفح بس،
     // والسموك بيحاكي الأحداث على منطق الدفعة مباشرة

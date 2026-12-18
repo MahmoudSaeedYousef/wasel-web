@@ -33,7 +33,8 @@ try {
                       "/researcher",
                       "/researcher/13131313-1313-1313-1313-131313131313",
                       "/hakim/cases",
-                      "/hakim/cases/17171717-1717-1717-1717-171717171717"]) {
+                      "/hakim/cases/17171717-1717-1717-1717-171717171717",
+                      "/hakim/donations"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
     const html = await res.text();
@@ -496,7 +497,109 @@ try {
   assert.equal(hakimCase.hideName, true, "hide name persists");
   assert.equal(hakimCase.isUrgent, true, "urgent persists");
 
+
+  // الدفعة 7: عقود تبرعات الحكيم على المحاكاة
+  console.log("== batch7 hakim donations contracts ==");
+  const don1 = "d1111111-1111-1111-1111-111111111111";
+  const don2 = "d2222222-2222-2222-2222-222222222222";
+  const surp1 = "d3333333-3333-3333-3333-333333333333";
+  const surp2 = "d4444444-4444-4444-4444-444444444444";
+  res = await fetch(`${API}/api/donations/pending`);
+  let pendingDons = (await res.json()).data;
+  assert.equal(pendingDons.length, 4, "pending donations incl surplus");
+  assert.equal(pendingDons[0].id, don1, "pending oldest first");
+  assert.equal(pendingDons.filter((d) => d.isSurplus).length, 2,
+    "surplus separable in pending");
+  assert.ok(pendingDons[0].receiptUrl && pendingDons[0].transferMethodNumber,
+    "receipt and channel snapshot reach hakim");
+  res = await fetch(`${API}/api/donations/pending-pledges`);
+  let pendingPledges = (await res.json()).data;
+  assert.equal(pendingPledges.length, 1, "pending pledges list");
+  assert.equal(pendingPledges[0].hoursLeftBeforeAutoCancel, 10,
+    "pledge auto-cancel hours");
+  res = await fetch(`${API}/api/donations/admin?page=1&pageSize=20`);
+  let adminDons = await res.json();
+  assert.equal(adminDons.totalCount, 5, "admin donations total");
+  assert.equal(adminDons.summary.byPurpose.length, 6, "summary six purposes");
+  assert.ok(adminDons.summary.pendingTotal > 0, "summary pending total");
+  res = await fetch(`${API}/api/donations/admin?search=PENDAB`);
+  adminDons = await res.json();
+  assert.equal(adminDons.totalCount, 1, "admin search by code");
+  res = await fetch(`${API}/api/donations/admin?generalOnly=true`);
+  adminDons = await res.json();
+  assert.ok(adminDons.items.every((d) => !d.caseId && !d.isSurplus),
+    "general only excludes cases and surplus");
+  res = await fetch(`${API}/api/donations/funds-report`);
+  const funds = (await res.json()).data;
+  assert.equal(funds.totalBalance, 25000, "funds total balance");
+  assert.equal(funds.wallets.length, 4, "funds wallets");
+  // تمديد مرة واحدة بس
+  res = await fetch(`${API}/api/donations/${don2}/extend`, { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "extend once ok");
+  res = await fetch(`${API}/api/donations/${don2}/extend`, { method: "PATCH" });
+  assert.equal(res.status, 400, "second extend rejected");
+  // تأكيد ورفض بسبب اختياري
+  res = await fetch(`${API}/api/donations/${don1}/verify`, { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "verify pending");
+  res = await fetch(`${API}/api/donations/${don1}/verify`, { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, false, "re-verify fails isSuccess");
+  res = await fetch(
+    `${API}/api/donations/${don2}/reject?reason=${encodeURIComponent("الإيصال مش واضح")}`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "reject with reason");
+  // تعهد: قبول يخرجه من المعلّق
+  res = await fetch(
+    `${API}/api/donations/pledges/d6666666-6666-6666-6666-666666666666/accept`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "accept pledge");
+  res = await fetch(`${API}/api/donations/pending-pledges`);
+  assert.equal((await res.json()).data.length, 0, "pledge left pending");
+  // فائض: إغلاق مسترد لطلب الاسترداد بس، مش للمستني اختيار صاحبه
+  res = await fetch(`${API}/api/donations/${surp1}/surplus/refunded`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, false,
+    "cannot close surplus awaiting donor choice");
+  res = await fetch(`${API}/api/donations/${surp2}/surplus/refunded`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "close refunded surplus");
+  res = await fetch(`${API}/api/donations/pending`);
+  pendingDons = (await res.json()).data;
+  assert.ok(!pendingDons.some((d) => d.id === surp2),
+    "refunded surplus left pending");
+
   console.log("== source contract assertions ==");
+
+  // الدفعة 7: عقود المصدر — تبرعات الحكيم
+  const hakimDon = readFileSync("components/hakim-donations.tsx", "utf8");
+  for (const str of ["تأكيدات قيد الانتظار", "تعهدات بانتظار المراجعة",
+                     "تقرير الصناديق", "مهلة التأكيد 72 ساعة",
+                     "هتتمد مهلة التأكيد ٧٢ ساعة مرة واحدة بس",
+                     "لن يتم توجيه مبلغه دون اختياره",
+                     "إغلاق الفائض كمسترد؟", "مفيش نسبة بتتاخد من تبرعك",
+                     "عرض إيصال التحويل", "لم يرفع إيصال تحويل بعد",
+                     "لا توجد تبرعات بانتظار المراجعة",
+                     "تعذّر تحميل التبرعات حاليا",
+                     "تأكيد استلام وتوصيل بند", "confirm-delivery",
+                     "surplus/refunded", "pledges/", "/verify", "/reject",
+                     "/extend"])
+    assert.ok(hakimDon.includes(str), `hakim-donations missing ${str}`);
+  assert.ok(!hakimDon.includes("surplus/redirect"),
+    "hakim must not redirect surplus instead of donor");
+  const hakimDonLib = readFileSync("lib/hakim-donations.ts", "utf8");
+  for (const str of ["/api/donations/pending", "/api/donations/pending-pledges",
+                     "/api/donations/admin", "/api/donations/funds-report",
+                     "fetchHakimBadgeCount"])
+    assert.ok(hakimDonLib.includes(str), `hakim-donations lib missing ${str}`);
+  const bottomNav7 = readFileSync("components/bottom-nav.tsx", "utf8");
+  assert.ok(bottomNav7.includes("fetchHakimBadgeCount"),
+    "bottom nav badge must combine cases donations pledges");
+  const realtimeLogic7 = readFileSync("lib/realtime-logic.ts", "utf8");
+  assert.ok(realtimeLogic7.includes("/hakim/donations?tab=pending"),
+    "hakim toast must open pending donations");
+  const hakimFlow7 = readFileSync("components/hakim-flow.tsx", "utf8");
+  assert.ok(hakimFlow7.includes("HakimCaseDonations")
+    && hakimFlow7.includes("/hakim/donations?tab=pledges"),
+    "review capsule and case donations wired");
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
   for (const s of ["/api/donations/guest", "/api/donations/fund", "donation-queue",
                    "alreadyPaid", "queueEntryId", "Idempotency-Key",
@@ -884,14 +987,14 @@ try {
                      "/identity/pending"])
     assert.ok(hakimLib.includes(str), `lib/hakim missing ${str}`);
   const bottomNav6 = readFileSync("components/bottom-nav.tsx", "utf8");
-  for (const str of ["المراجعة", "/hakim/cases", "fetchReviewNewCount"])
+  for (const str of ["المراجعة", "/hakim/cases", "fetchHakimBadgeCount"])
     assert.ok(bottomNav6.includes(str), `bottom-nav missing ${str}`);
   const accountFlow6 = readFileSync("components/account-flow.tsx", "utf8");
   assert.ok(accountFlow6.includes("/hakim/cases"),
     "hakim account review row");
   const notifFlow6 = readFileSync("components/notifications-flow.tsx", "utf8");
-  assert.ok(notifFlow6.includes('href="/hakim/cases"'),
-    "review queue row links to review");
+  assert.ok(notifFlow6.includes('href="/hakim/donations?tab=pending"'),
+    "review queue row links to pending donations");
 
   console.log("SMOKE OK");
 } finally {

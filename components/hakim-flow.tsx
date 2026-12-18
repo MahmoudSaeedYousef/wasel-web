@@ -15,6 +15,8 @@ import {
 } from "@/lib/hakim";
 import { GuestGate } from "./account-shared";
 import { HakimAttachments, ProtectedImage } from "./hakim-images";
+import { HakimCaseDonations } from "./hakim-donations";
+import { fetchHakimQueueCounts } from "@/lib/hakim-donations";
 
 // منظور الحكيم (الدفعة 6) بنصوص التطبيق وروح المعاينة المعتمدة وقرارات
 // محمود الستة: شريط خاص، طلب بحث بسلوك الباك إند، تأكيد قبل النشر،
@@ -57,7 +59,16 @@ export function HakimReviewFlow() {
   const [totalPages, setTotalPages] = useState(1);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   const [paging, setPaging] = useState(false);
+  const [donationCounts, setDonationCounts] = useState<{
+    pending: number | null; pledges: number | null;
+  }>({ pending: null, pledges: null });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadDonationCounts = useCallback(async () => {
+    const c = await fetchHakimQueueCounts();
+    setDonationCounts({
+      pending: c.pendingDonations, pledges: c.pendingPledges });
+  }, []);
 
   const loadCounts = useCallback(async () => {
     const results = await Promise.allSettled(
@@ -85,21 +96,30 @@ export function HakimReviewFlow() {
   useEffect(() => {
     if (!allowed) return;
     void loadCounts();
+    void loadDonationCounts();
     void load(stage, 1);
-  }, [allowed, stage, load, loadCounts]);
+  }, [allowed, stage, load, loadCounts, loadDonationCounts]);
 
-  // تحديث حي: حالة وصلت أو اتغيرت مرحلتها تعيد العد والقائمة بصمت.
+  // تحديث حي: حالة وصلت أو اتغيرت مرحلتها تعيد العد والقائمة بصمت،
+  // وتبرع أو تعهد وصل يحدّث كبسولة التبرعات.
   useEffect(() => {
     if (!allowed) return;
     return subscribe((e) => {
-      if (!LIVE_EVENTS.includes(e.eventType)) return;
+      const caseEvent = LIVE_EVENTS.includes(e.eventType);
+      const donationEvent = ["DonationPendingCreated", "DonationVerified",
+        "DonationRejected", "PledgeCreated", "PledgeAccepted",
+        "PledgeRejected", "PledgeCancelled"].includes(e.eventType);
+      if (!caseEvent && !donationEvent) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
-        void loadCounts();
-        void load(stage, page, true);
+        if (caseEvent) {
+          void loadCounts();
+          void load(stage, page, true);
+        }
+        if (donationEvent) void loadDonationCounts();
       }, 600);
     });
-  }, [allowed, subscribe, load, loadCounts, stage, page]);
+  }, [allowed, subscribe, load, loadCounts, loadDonationCounts, stage, page]);
 
   if (!allowed) return <GateNotice returnTo="/hakim/cases" />;
 
@@ -112,6 +132,20 @@ export function HakimReviewFlow() {
       <p className="section-sub">
         {totalAll > 0 ? `${totalAll} حالة بانتظار المراجعة` : "حالات بانتظار المراجعة"}
       </p>
+      <div className="chips" style={{ marginBottom: 14 }}>
+        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pending">
+          التبرعات{donationCounts.pending != null
+            ? ` · ${donationCounts.pending}` : ""}
+        </Link>
+        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pledges">
+          تعهدات بانتظار المراجعة{donationCounts.pledges != null
+            ? ` · ${donationCounts.pledges}` : ""}
+        </Link>
+        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pending">
+          تبرعات بانتظار المراجعة{donationCounts.pending != null
+            ? ` · ${donationCounts.pending}` : ""}
+        </Link>
+      </div>
       <div className="my-tabs" role="tablist" aria-label="مراحل المراجعة">
         {REVIEW_STAGES.map((s) => (
           <button key={s.status} type="button" role="tab"
@@ -374,6 +408,9 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
       <HakimAttachments caseId={c.id} attachments={c.attachments ?? []}
         onChanged={() => void load(true)}
         notify={(msg) => setDone(msg)} />
+
+      <HakimCaseDonations caseId={c.id} items={c.items}
+        onChanged={() => void load(true)} />
 
       {identityPending && inReview && (
         <div className="notice warn">
