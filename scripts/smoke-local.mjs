@@ -28,7 +28,8 @@ try {
   for (const path of ["/", "/cases", `/cases/${caseId}`, "/donate", "/track",
                       "/login", "/register", "/my", "/create-case", "/privacy", "/terms",
                       "/account", "/account/profile", "/account/identity",
-                      "/account/delete", "/account/change-password"]) {
+                      "/account/delete", "/account/change-password",
+                      "/notifications", "/notifications/preferences", "/updates"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
     const html = await res.text();
@@ -437,6 +438,146 @@ try {
                    "location = /ping {", "location /.well-known/ {",
                    "location / {"])
     assert.ok(nginx.includes(s), `nginx missing ${s}`);
+
+
+  // الدفعة 4: عقود إشعارات على المحاكاة + محاكاة أحداث SignalR
+  // على منطق الدفعة نفسه (dedupe وتنبيه وبانر وتحديثاتك)
+  console.log("== batch4 notifications + realtime events ==");
+  res = await fetch(`${API}/api/notifications`);
+  let notifBody = await res.json();
+  assert.equal(notifBody.data.length, 3, "mock notifications list");
+  assert.equal(notifBody.data.filter((n) => !n.isRead).length, 2,
+    "mock unread count");
+  assert.ok(notifBody.data[0].surfaceKey, "notification carries surfaceKey");
+  res = await fetch(
+    `${API}/api/notifications/b1111111-1111-1111-1111-111111111111/read`,
+    { method: "PATCH" });
+  assert.ok(res.ok, "mark one read");
+  res = await fetch(`${API}/api/notifications/read-all`, { method: "PATCH" });
+  assert.equal((await res.json()).data, 1, "mark all reads the rest");
+  res = await fetch(`${API}/api/notifications/preferences`);
+  let prefs = (await res.json()).data;
+  assert.equal(prefs.quietEndHour, 8, "quiet hours default 12-8");
+  res = await fetch(`${API}/api/notifications/preferences`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...prefs, enabled: false, criticalEnabled: false }),
+  });
+  prefs = (await res.json()).data;
+  assert.equal(prefs.enabled, false, "master switch saved");
+  assert.equal(prefs.criticalEnabled, true, "critical cannot be muted alone");
+  res = await fetch(`${API}/api/notifications/home-banner-state`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ entries: [{ eventKey: "intro", kind: "dismissed",
+      snoozedUntilUtc: null, updatedAtUtc: new Date().toISOString() }],
+      migration: false }),
+  });
+  assert.ok(res.ok, "banner state sync put");
+  res = await fetch(`${API}/api/notifications/home-banner-state`);
+  assert.equal((await res.json()).data.entries[0].eventKey, "intro",
+    "banner state sync get");
+  res = await fetch(`${API}/hubs/cases/negotiate?negotiateVersion=1`,
+    { method: "POST" });
+  assert.ok(res.ok, "hub negotiate stub");
+
+  const logic = await import("../lib/realtime-logic.ts");
+  const egpFmt = (n) => `${n} جنيه`;
+  // حدث تبرع بنسختين: الخاصة الأول ثم المنقّاة، نفس مفتاح dedupe
+  const priv = logic.parseCaseEvent({ eventType: "DonationVerified",
+    caseId, occurredAt: "", version: 1,
+    data: { donationId: "d1", amount: 500, donorId: "u1", title: "حالة" } });
+  const pub = logic.parseCaseEvent({ eventType: "DonationVerified",
+    caseId, occurredAt: "", version: 1,
+    data: { donationId: "d1", amount: 500, title: "حالة" } });
+  assert.equal(logic.eventDedupeKey(priv), logic.eventDedupeKey(pub),
+    "private and sanitized copies share dedupe key");
+  const mineToast = logic.toastForEvent(priv, { isHakim: false }, egpFmt);
+  assert.equal(mineToast.title, "تبرعك وصل، شكرا", "donor verified toast");
+  assert.equal(mineToast.surfaceKey, "result:d1", "toast surface key");
+  assert.equal(logic.toastForEvent(pub, { isHakim: false }, egpFmt), null,
+    "public copy makes no toast");
+  // تنبيه الحكيم بنص محمود والمبلغ
+  const pending = logic.parseCaseEvent({ eventType: "DonationPendingCreated",
+    caseId, occurredAt: "", version: 1,
+    data: { donationId: "d2", amount: 750, status: "Pending" } });
+  const hakimToast = logic.toastForEvent(pending, { isHakim: true }, egpFmt);
+  assert.equal(hakimToast.title, "تبرع جديد بانتظار مراجعتك",
+    "hakim toast title");
+  assert.ok(hakimToast.body.includes("750"), "hakim toast shows amount");
+  assert.equal(logic.toastForEvent(pending, { isHakim: false }, egpFmt), null,
+    "pending donation toast is hakim only");
+  // اسم متبرع مجهول ما يظهرش: التعهد العام بلا تنبيه لغير الحكيم
+  const pledgePub = logic.parseCaseEvent({ eventType: "PledgeCreated",
+    caseId, occurredAt: "", version: 1,
+    data: { itemId: "i1", donorName: "فاعل خير", itemName: "بطانية", quantity: 2 } });
+  assert.equal(logic.toastForEvent(pledgePub, { isHakim: false }, egpFmt), null,
+    "public pledge makes no toast");
+  // بانر: الأولوية والإغلاق بيكشف اللي بعده والتأجيل بيخفي مؤقتًا
+  const now = Date.now();
+  const cands = [
+    { kind: "intro", eventKey: "intro", seenKey: "intro", sortValue: 0,
+      text: "تعريف", actionLabel: null, actionHref: null },
+    { kind: "urgentConfirm", eventKey: "confirm:p1", seenKey: null,
+      sortValue: now, text: "تأكيد", actionLabel: "أكمل الآن", actionHref: "/my" },
+    { kind: "noHistory", eventKey: "near:c1", seenKey: null, sortValue: -0.9,
+      text: "قريبة", actionLabel: "ساهم", actionHref: "/cases/c1" },
+  ];
+  const emptyState = { seen: new Set(), dismissed: new Set(),
+    snoozedUntil: new Map() };
+  assert.equal(logic.resolveBanner(cands, emptyState, new Set(), new Set(), now)
+    .eventKey, "confirm:p1", "banner priority confirm first");
+  const dismissedState = { seen: new Set(),
+    dismissed: new Set(["confirm:p1"]), snoozedUntil: new Map() };
+  assert.equal(logic.resolveBanner(cands, dismissedState, new Set(), new Set(), now)
+    .eventKey, "intro", "dismissing winner reveals next");
+  const snoozedState = { seen: new Set(), dismissed: new Set(["confirm:p1"]),
+    snoozedUntil: new Map([["intro", now + 3600000]]) };
+  assert.equal(logic.resolveBanner(cands, snoozedState, new Set(), new Set(), now)
+    .eventKey, "near:c1", "snoozed intro yields to near-complete");
+  assert.equal(logic.bannerSnoozeMs("urgentConfirm"), 2 * 3600000,
+    "urgent snooze 2h");
+  assert.equal(logic.bannerSnoozeMs("intro"), 24 * 3600000, "intro snooze 24h");
+  // تحديثاتك من بيانات المستخدم ومرشحي البانر منها
+  const updates = logic.buildPersonalUpdates(
+    [{ id: "p1", caseId, caseTitle: "بطاطين", itemName: "بطانية", quantity: 3,
+       status: "Pending", createdAt: "", confirmDeadline: new Date(now + 5 * 3600000).toISOString(),
+       hoursLeftToConfirm: 5 }],
+    [{ id: "d1", status: "Delivered", date: "2026-12-16T00:00:00Z",
+       caseTitle: "عملية", amount: 500 }],
+    [{ id: "c9", title: "طلبي", status: "NeedsResearch",
+       createdAt: "2026-12-17T00:00:00Z" }],
+    new Set(), egpFmt);
+  assert.equal(updates.length, 3, "updates built from personal data");
+  assert.ok(updates.every((u) => u.unread), "updates unread before seen");
+  const bannerCands = logic.bannerCandidatesFromUpdates(updates);
+  assert.equal(bannerCands[0].eventKey, "confirm:p1",
+    "confirm candidate key matches mobile");
+  assert.ok(bannerCands.some((c) => c.eventKey === "request:c9:needsresearch"),
+    "in-review key carries stage");
+  // فحوص مصدر: عميل SignalR والانضمامات وقمع التكرار
+  const realtime = readFileSync("lib/realtime.tsx", "utf8");
+  for (const str of ["/hubs/cases", "accessTokenFactory", "ReceiveCaseEvent",
+                     "JoinCase", "LeaveCase", "JoinDonationByCode",
+                     "LeaveDonation", "eventDedupeKey", "30000",
+                     "/api/notifications/read-all"])
+    assert.ok(realtime.includes(str), `realtime missing ${str}`);
+  const bell = readFileSync("components/notification-bell.tsx", "utf8");
+  assert.ok(bell.includes("99+") && bell.includes("/notifications"),
+    "bell badge cap and target");
+  const notifFlow = readFileSync("components/notifications-flow.tsx", "utf8");
+  for (const str of ["تعليم الكل كمقروء", "تحديثاتك", "لا توجد تنبيهات",
+                     "markNotificationRead", "router.push"])
+    assert.ok(notifFlow.includes(str), `notifications-flow missing ${str}`);
+  const prefsFlow = readFileSync("components/notification-preferences.tsx", "utf8");
+  for (const str of ["حرجة بموعد", "ساعات الهدوء", "إيقاف الهدوء",
+                     "العودة إلى الافتراضي 12–8", "الحد الأقصى 10"])
+    assert.ok(prefsFlow.includes(str), `preferences missing ${str}`);
+  const banner = readFileSync("components/home-banner.tsx", "utf8");
+  for (const str of ["ذكّرني لاحقا", "مرحبا بك في واصل", "pullBannerState",
+                     "recordBannerAction"])
+    assert.ok(banner.includes(str), `home-banner missing ${str}`);
+  const globals = readFileSync("app/globals.css", "utf8");
+  assert.ok(globals.includes(".header-user{display:none}"),
+    "mobile header greeting hidden for bell");
 
   console.log("SMOKE OK");
 } finally {

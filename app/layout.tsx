@@ -7,6 +7,8 @@ import { AuthProvider } from "@/lib/auth";
 import HeaderAuth from "@/components/header-auth";
 import BottomNav from "@/components/bottom-nav";
 import DeletionGuard from "@/components/deletion-guard";
+import { RealtimeProvider } from "@/lib/realtime";
+import NotificationBell from "@/components/notification-bell";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -27,6 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <AuthProvider>
+        <RealtimeProvider>
         <header className="site">
           <div className="wrap topbar">
             <Link className="brand" href="/">
@@ -40,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/create-case">اطلب مساعدة</Link>
               <Link href="/my">أثري</Link>
             </nav>
+            <NotificationBell />
             <HeaderAuth />
           </div>
         </header>
@@ -57,6 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </footer>
         <BottomNav />
         <DeletionGuard />
+        </RealtimeProvider>
         </AuthProvider>
       </body>
     </html>

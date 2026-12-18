@@ -9,6 +9,7 @@ import { CaseAmounts } from "@/components/case-card";
 import DonateFlow from "@/components/donate-flow";
 import CaseItems from "@/components/case-items";
 import OwnerCaseGate, { OwnerCaseFallback } from "@/components/owner-case-gate";
+import LiveCase from "@/components/live-case";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -46,6 +47,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const covered = !isInKind && c.remainingToPledge <= 0;
   return (
     <div className="wrap">
+      <LiveCase caseId={c.id} />
       <section>
         <p><Link href="/cases">← كل الحالات</Link></p>
         <div className="badges" style={{ margin: "10px 0" }}>

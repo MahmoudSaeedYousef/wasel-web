@@ -7,6 +7,7 @@ import { API_BASE } from "@/lib/api";
 import { apiFetch, deviceId, getToken } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import SurplusChoice from "./surplus-choice";
+import { useDebouncedRefresh } from "@/lib/realtime";
 
 // قيم DonationPurpose الحقيقية. تشغيل المنصة للتبرع العام بس.
 const CASE_PURPOSES = ["Sadaqa", "ZakatMal", "ZakatFitr", "Feeding", "KaffaratYameen"] as const;
@@ -72,6 +73,13 @@ export default function DonateFlow({ waselCase, methods, methodsError }: {
   }, [waselCase, applyQueue]);
 
   useEffect(() => { fetchQueue(); }, [fetchQueue]);
+
+  // حدث الطابور الحي يزوّد الاستطلاع الحالي: الدور بيبان لحظيًا
+  // بدل انتظار النبض الجاي، والاستطلاع يفضل شبكة أمان.
+  useDebouncedRefresh(() => { void fetchQueue(); }, (e) =>
+    !!waselCase && e.caseId === waselCase.id
+    && ["DonationQueueChanged", "DonationQueueTurnStarted",
+        "DonationPendingCreated", "DonationVerified"].includes(e.eventType));
 
   // متابعة مستمرة من لحظة فتح الصفحة، مش بس لما الطابور يبقى مطلوب:
   // لو الحالة دخلت آخر 25% وانت واقف، الطابور يظهر والأدوات تتقفل قبل

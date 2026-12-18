@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { fetchCasesPage, fetchStats } from "@/lib/api";
 import { scanOpenCases } from "@/lib/cases-scan";
-import { egp } from "@/lib/format";
 import CaseCard from "@/components/case-card";
 import { VillageSun } from "@/components/brand";
+import HomeBanner from "@/components/home-banner";
+import LiveStats from "@/components/live-stats";
 
 export default async function Home() {
   const [scan, stats] = await Promise.all([
@@ -16,6 +17,7 @@ export default async function Home() {
   const shown = scan.items.length ? scan.items : scan.coveredSeen.slice(0, 6);
   return (
     <div className="wrap">
+      <HomeBanner />
       <div className="hero">
         <div>
           <h1>تبرعك يوصل لأسرة في القرية، <span className="gold">وتشوف إثبات وصوله</span></h1>
@@ -31,11 +33,7 @@ export default async function Home() {
 
       {stats && (
         <section style={{ paddingTop: 0 }}>
-          <div className="stats">
-            <div className="stat"><b>{egp(stats.totalDonationAmount)}</b>إجمالي التبرعات اللي وصلت</div>
-            <div className="stat"><b>{stats.totalClosedCases}</b>حالة اكتملت واتسلمت</div>
-            <div className="stat"><b>{stats.totalDeliveredItems}</b>مساعدة عينية اتسلمت</div>
-          </div>
+          <LiveStats initial={stats} />
         </section>
       )}
 

@@ -11,6 +11,8 @@ import {
   apiErrorMessage, hoursFromDeadline, supportWhatsApp, whatsAppLink,
 } from "@/lib/donation-ui";
 import SurplusChoice from "./surplus-choice";
+import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
+import { TRACKING_EVENTS } from "@/lib/realtime-logic";
 import ReceiptUpload from "./receipt-upload";
 
 // DonationTrackingDto من GET /api/donations/track?code=
@@ -91,6 +93,21 @@ export default function TrackFlow() {
     } catch { setError("الاتصال قطع، جرّب تاني."); }
     finally { searching.current = false; setBusy(false); }
   }, []);
+
+  // متابعة حية بالكود: انضمام لمجموعة التبرع، وحدث يخصه يعيد
+  // جلب التتبع بصمت. الاستطلاع اليدوي يفضل زي ما هو.
+  const { joinDonationByCode, leaveDonation } = useRealtime();
+  const trackedCode = data?.referenceCode;
+  useEffect(() => {
+    if (!trackedCode) return;
+    joinDonationByCode(trackedCode);
+    return () => leaveDonation();
+  }, [trackedCode, joinDonationByCode, leaveDonation]);
+  useDebouncedRefresh(
+    () => { if (trackedCode) void lookup(trackedCode, true); },
+    (e) => TRACKING_EVENTS.has(e.eventType)
+      && (e.data.donationId === data?.donationId
+        || e.data.pledgeId === data?.donationId));
 
   useEffect(() => {
     const c = params.get("code");

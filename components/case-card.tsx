@@ -1,3 +1,13 @@
+"use client";
+
+// بطاقة الحالة حية: حدث يخصها يعيد جلبها بصمت مجمّعًا،
+// والأرقام تتحدث في مكانها مع ومضة على اللي اتغير.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch } from "@/lib/client";
+import { sanitizePublicCase } from "@/lib/api";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 import Link from "next/link";
 import type { WaselCase } from "@/lib/types";
 import { imageUrl } from "@/lib/api";
@@ -25,11 +35,30 @@ export function CaseAmounts({ c }: { c: WaselCase }) {
   );
 }
 
-export default function CaseCard({ c }: { c: WaselCase }) {
+export default function CaseCard({ c: initial }: { c: WaselCase }) {
+  const [c, setC] = useState(initial);
+  const [flash, setFlash] = useState(false);
+  const cRef = useRef(c);
+  cRef.current = c;
+  useEffect(() => { setC(initial); }, [initial]);
+  const refresh = useCallback(async () => {
+    try {
+      const res = await apiFetch(`/api/cases/${initial.id}`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.data) return;
+      const next = sanitizePublicCase(body.data as WaselCase);
+      if (JSON.stringify(next) === JSON.stringify(cRef.current)) return;
+      setC(next);
+      setFlash(true);
+      setTimeout(() => setFlash(false), 1600);
+    } catch { /* الأرقام القديمة أفضل من فراغ */ }
+  }, [initial.id]);
+  useDebouncedRefresh(() => { void refresh(); }, (e) =>
+    e.caseId === initial.id && CASE_REFRESH_EVENTS.has(e.eventType));
   const img = imageUrl(c.defaultImageUrl);
   const covered = c.remainingToPledge <= 0;
   return (
-    <article className="card">
+    <article className={`card ${flash ? "live-card-flash" : ""}`}>
       {img ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img className="thumb" src={img} alt="" loading="lazy" />
