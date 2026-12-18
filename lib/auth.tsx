@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 import {
   AUTH_CHANGED_EVENT,
   AUTH_STORAGE_KEYS,
+  apiFetch,
   getAuthUser,
   getToken,
+  updateAuthUser,
   type AuthUser,
 } from "./client";
 
@@ -69,6 +71,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // التنقل بين الصفحات والرجوع بزر المتصفح ما يعملوش لقطة قديمة.
   useEffect(() => { refreshAuth(); }, [pathname, refreshAuth]);
+
+  // الدور المحفوظ ممكن يضيع أو يتغير بره المتصفح؛ البروفايل هو
+  // المرجع، فبنتزامن معاه مرة عند كل جلسة دخول.
+  useEffect(() => {
+    if (auth.status !== "authenticated") return;
+    let alive = true;
+    apiFetch("/api/users/profile")
+      .then((r) => r.json())
+      .then((b) => {
+        if (alive && b?.data) updateAuthUser({
+          fullName: b.data.fullName, phoneNumber: b.data.phoneNumber,
+          role: b.data.role,
+        });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.status]);
 
   const value = useMemo<AuthState>(
     () => ({ ...auth, refreshAuth }),

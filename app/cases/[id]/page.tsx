@@ -7,6 +7,7 @@ import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "@/components/brand";
 import { CaseAmounts } from "@/components/case-card";
 import DonateFlow from "@/components/donate-flow";
+import StaffGate from "@/components/staff-gate";
 import CaseItems from "@/components/case-items";
 import OwnerCaseGate, { OwnerCaseFallback } from "@/components/owner-case-gate";
 import LiveCase from "@/components/live-case";
@@ -94,7 +95,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
             بالإيصال وهتاخد كود متابعة.
           </div>
         )}
-        <DonateFlow waselCase={c} methods={transfer.methods} methodsError={transfer.error} />
+        <StaffGate><DonateFlow waselCase={c} methods={transfer.methods} methodsError={transfer.error} /></StaffGate>
         {covered && (
           <p style={{ marginTop: 14, color: "#3E5A60" }}>
             لسه ما حوّلتش؟ شوف <Link href="/cases">حالات تانية محتاجة</Link> أو اعمل <Link href="/donate">تبرع عام</Link>.

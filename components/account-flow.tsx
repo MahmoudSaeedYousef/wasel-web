@@ -1,13 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { logout } from "@/lib/client";
 import { GuestGate, ProfileCard, useProfile, useSupportWhatsApp } from "./account-shared";
+import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
 
-function Row({ href, icon, title, sub, danger }: {
+function Row({ href, icon, title, sub, danger, count }: {
   href: string; icon: string; title: string; sub: string; danger?: boolean;
+  count?: number | null;
 }) {
   return (
     <Link className={`account-row ${danger ? "danger" : ""}`} href={href}>
@@ -16,6 +18,7 @@ function Row({ href, icon, title, sub, danger }: {
         <b>{title}</b>
         <small>{sub}</small>
       </span>
+      {count != null && count > 0 && <span className="notif-count">{count}</span>}
       <span className="account-row-arrow" aria-hidden="true">‹</span>
     </Link>
   );
@@ -27,6 +30,12 @@ export default function AccountFlow() {
   const wa = useSupportWhatsApp();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [tasksCount, setTasksCount] = useState<number | null>(null);
+  const researcher = isResearcherRole(profile?.role);
+  useEffect(() => {
+    if (!researcher) return;
+    void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
+  }, [researcher]);
 
   if (status === "loading") return <div className="panel">بنحمّل حسابك…</div>;
   if (status === "guest") return <GuestGate returnTo="/account" />;
@@ -43,6 +52,16 @@ export default function AccountFlow() {
   return (
     <div className="account-wrap">
       <ProfileCard profile={profile} />
+      {researcher && (
+        <>
+          <h3 className="account-group">شغلي</h3>
+          <div className="account-list">
+            <Row href="/researcher" icon="🧭" title="مهامي"
+              sub="حالات مطلوب بحثها ميدانيا" count={tasksCount} />
+            <Row href="/my" icon="🌱" title="أثري" sub="تبرعاتك وطلباتك إنت" />
+          </div>
+        </>
+      )}
       <h3 className="account-group">حسابك</h3>
       <div className="account-list">
         <Row href="/account/profile" icon="👤" title="الملف الشخصي" sub="بياناتك وحالة توثيق الهوية" />

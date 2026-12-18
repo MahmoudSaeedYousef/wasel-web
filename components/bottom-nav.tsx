@@ -1,10 +1,15 @@
 "use client";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/auth";
+import { useRealtime } from "@/lib/realtime";
+import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
 
 // شريط تنقل سفلي للموبايل والتابلت الصغير (تحت 860px) بنفس روح بار
-// التطبيق: كبسولة عائمة وزر «إضافة» بارز في النص، و«حسابي» خامسًا
-// بيودي لصفحة حسابي الحقيقية (الزائر يشوف دعوة دخول جواها).
+// التطبيق: كبسولة عائمة وزر «إضافة» بارز في النص، و«حسابي» خامسًا.
+// الباحث له شريط خاص زي التطبيق (قرار محمود): الرئيسية/مهامي بشارة
+// عدد/إضافة/الحالات/حسابي، و«أثري» من حسابي.
 const iconProps = {
   viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
   strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round",
@@ -12,37 +17,71 @@ const iconProps = {
 
 export default function BottomNav() {
   const pathname = usePathname() ?? "/";
-  const tabs = [
-    {
-      href: "/", label: "الرئيسية", active: pathname === "/",
-      icon: <svg {...iconProps}><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /></svg>,
-    },
-    {
-      href: "/cases", label: "الحالات", active: pathname.startsWith("/cases"),
-      icon: <svg {...iconProps}><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.8c0 5.7-8 10.7-8 10.7Z" /></svg>,
-    },
-    {
-      href: "/my", label: "أثري", active: pathname === "/my",
-      icon: <svg {...iconProps}><path d="M12 21c-4 0-7-2.6-7-6.2C5 10 9 6.5 12 3c3 3.5 7 7 7 11.8C19 18.4 16 21 12 21Z" /><path d="M12 21v-8" /></svg>,
-    },
-    {
-      href: "/account", label: "حسابي",
-      active: pathname.startsWith("/account") || pathname === "/login" || pathname === "/register",
-      icon: <svg {...iconProps}><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5" /></svg>,
-    },
-  ];
-  const [home, cases, my, account] = tabs;
-  const render = (t: (typeof tabs)[number]) => (
+  const { status, user } = useAuth();
+  const { subscribe } = useRealtime();
+  const researcher = status === "authenticated" && isResearcherRole(user?.role);
+  const [tasksCount, setTasksCount] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const refreshCount = useCallback(() => {
+    if (!researcher) return;
+    void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
+  }, [researcher]);
+
+  useEffect(() => { refreshCount(); }, [refreshCount, pathname]);
+
+  // تحديث حي لشارة مهامي: أي تغيير حالة ممكن يدخّل حالة للبحث أو
+  // يخرّجها، فبنعيد العد بصمت مجمّع.
+  useEffect(() => {
+    if (!researcher) return;
+    return subscribe((e) => {
+      if (!["CaseStatusChanged", "CaseResearchRequested", "CasePublished",
+            "CaseUpdated"].includes(e.eventType)) return;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(refreshCount, 600);
+    });
+  }, [researcher, subscribe, refreshCount]);
+
+  const home = {
+    href: "/", label: "الرئيسية", active: pathname === "/",
+    icon: <svg {...iconProps}><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /></svg>,
+  };
+  const cases = {
+    href: "/cases", label: "الحالات", active: pathname.startsWith("/cases"),
+    icon: <svg {...iconProps}><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.8c0 5.7-8 10.7-8 10.7Z" /></svg>,
+  };
+  const my = {
+    href: "/my", label: "أثري", active: pathname === "/my",
+    icon: <svg {...iconProps}><path d="M12 21c-4 0-7-2.6-7-6.2C5 10 9 6.5 12 3c3 3.5 7 7 7 11.8C19 18.4 16 21 12 21Z" /><path d="M12 21v-8" /></svg>,
+  };
+  const tasks = {
+    href: "/researcher", label: "مهامي", active: pathname.startsWith("/researcher"),
+    icon: <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>,
+  };
+  const account = {
+    href: "/account", label: "حسابي",
+    active: pathname.startsWith("/account") || pathname === "/login" || pathname === "/register",
+    icon: <svg {...iconProps}><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5" /></svg>,
+  };
+  const render = (t: typeof home, badge?: number | null) => (
     <Link key={t.label} href={t.href} className={`tab ${t.active ? "active" : ""}`}
       aria-current={t.active ? "page" : undefined}>
-      {t.icon}{t.label}
+      <span className="tab-icon">
+        {t.icon}
+        {badge != null && badge > 0 && (
+          <span className="tab-badge" aria-label={`${badge} حالة مطلوب بحثها`}>
+            {badge > 99 ? "99+" : badge}
+          </span>
+        )}
+      </span>
+      {t.label}
     </Link>
   );
   return (
     <nav className="bottomnav" aria-label="التنقل الرئيسي">
       <div className="capsule">
         {render(home)}
-        {render(cases)}
+        {researcher ? render(tasks, tasksCount) : render(cases)}
         <Link href="/create-case" className={`tab create ${pathname === "/create-case" ? "active" : ""}`}
           title="اطلب مساعدة" aria-current={pathname === "/create-case" ? "page" : undefined}>
           <span className="plus">
@@ -52,7 +91,7 @@ export default function BottomNav() {
           </span>
           <span>إضافة</span>
         </Link>
-        {render(my)}
+        {researcher ? render(cases) : render(my)}
         {render(account)}
       </div>
     </nav>

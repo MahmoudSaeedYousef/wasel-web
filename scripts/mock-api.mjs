@@ -191,6 +191,39 @@ let notifPrefs = { enabled: true, criticalEnabled: true,
   generalEnabled: false, quietStartHour: 0, quietEndHour: 8,
   deliveryMode: "instant" };
 let bannerEntries = [];
+// حالة الدفعة 5: مهام بحث وتقرير وتعذّر وتسليم بيتبدلوا زي الباك إند
+const researchItemId = "12121212-3434-3434-3434-343434343434";
+let researchCases = [
+  { ...waselCase, id: "13131313-1313-1313-1313-131313131313",
+    title: "عملية جراحية لأم لأربعة أطفال للاختبار", caseType: "HospitalityType",
+    status: "NeedsResearch", targetAmount: 45000, collectedAmount: 0,
+    pledgedAmount: 0, remainingToPledge: 45000, isPublished: false,
+    creatorName: "أم أحمد للاختبار",
+    beneficiaryContact: "01011111111", beneficiaryAddress: "شارع الجامع للاختبار",
+    extraDetails: { beneficiaryName: "أم أحمد للاختبار", familyMembers: "5",
+      relationToCase: "أنا صاحب الحالة", HospitalName: "مستشفى عام للاختبار",
+      InvoiceAmount: "45000" },
+    attachments: [{ id: "14141414-1414-1414-1414-141414141414",
+      url: "/uploads/evidence/mock-secret.jpg", fileName: "فاتورة.jpg",
+      contentType: "image/jpeg", kind: "Evidence" }] },
+  { ...waselCase, id: "15151515-1515-1515-1515-151515151515",
+    title: "تجهيز عروسة يتيمة للاختبار", caseType: "PhysicalItem",
+    status: "NeedsResearch", targetAmount: 0, collectedAmount: 0,
+    pledgedAmount: 0, remainingToPledge: 0, isPublished: false,
+    creatorName: "خالة العروسة للاختبار",
+    beneficiaryContact: "01022222222", beneficiaryAddress: "حارة المدرسة للاختبار",
+    extraDetails: { familyMembers: "3" },
+    items: [{ id: researchItemId, name: "بطانية شتوية", description: "",
+      type: "PhysicalItem", targetAmount: 10, pledgedAmount: 6,
+      fulfilledAmount: 2, status: "Available" }] },
+  { ...waselCase, id: "16161616-1616-1616-1616-161616161616",
+    title: "مصاريف علاج شهري للاختبار", status: "NeedsResearch",
+    targetAmount: 18000, collectedAmount: 0, pledgedAmount: 0,
+    remainingToPledge: 18000, isPublished: false,
+    creatorName: "أبو محمد للاختبار",
+    beneficiaryContact: "01033333333", beneficiaryAddress: "طريق الترعة للاختبار",
+    extraDetails: { familyMembers: "6" } },
+];
 const authData = { token: "test-token", refreshToken: "test-refresh",
   fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
 
@@ -207,7 +240,9 @@ export function startMockApi(port = 4010) {
     if (p === "/api/cases" && req.method === "GET") {
       const sp = url.searchParams;
       const typeNum = { Monetary: 1, PhysicalItem: 2, DebtType: 3, HospitalityType: 4 };
-      let list = allCases.filter((c) =>
+      let list = (sp.get("statuses") || "").includes("NeedsResearch")
+        ? researchCases.filter((c) => c.status === "NeedsResearch")
+        : allCases.filter((c) =>
         (!sp.get("searchTerm") || (c.title + c.description).includes(sp.get("searchTerm"))) &&
         (!sp.get("categoryFilter") || typeNum[c.caseType] === Number(sp.get("categoryFilter"))) &&
         (sp.get("isUrgent") !== "true" || c.isUrgent));
@@ -439,6 +474,49 @@ export function startMockApi(port = 4010) {
         bannerEntries = [...bannerEntries.filter((x) => x.eventKey !== e.eventKey), e];
       }
       return send(res, 200, { isSuccess: true, data: { entries: bannerEntries } });
+    }
+    // الدفعة 5: باحث — مهمة وتقرير وتعذّر وتأكيد تسليم
+    const researchMatch = p.match(/^\/api\/cases\/([0-9a-f-]{36})$/);
+    if (researchMatch && req.method === "GET") {
+      const found = researchCases.find((c) => c.id === researchMatch[1]);
+      if (found) return send(res, 200, { isSuccess: true, data: found });
+    }
+    const reportMatch = p.match(/^\/api\/cases\/([0-9a-f-]{36})\/report$/);
+    if (reportMatch && req.method === "POST") {
+      const found = researchCases.find((c) => c.id === reportMatch[1]);
+      if (!found || found.status !== "NeedsResearch")
+        return send(res, 403, { isSuccess: false, errors: ["FORBIDDEN"] });
+      if (!raw.includes('name="fieldNotes"') || !/name="fieldNotes"\r\n\r\n\S/.test(raw))
+        return send(res, 200, { isSuccess: false, message: "ملاحظات البحث مطلوبة." });
+      const photoCount = (raw.match(/name="photos"/g) || []).length;
+      if (photoCount > 3)
+        return send(res, 200, { isSuccess: false, message: "لحد 3 صور بس." });
+      found.status = "Researched";
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    const statusMatch = p.match(/^\/api\/cases\/([0-9a-f-]{36})\/status$/);
+    if (statusMatch && req.method === "PATCH") {
+      const found = researchCases.find((c) => c.id === statusMatch[1]);
+      if (!found || url.searchParams.get("status") !== "UnableToResearch"
+          || found.status !== "NeedsResearch")
+        return send(res, 403, { isSuccess: false, errors: ["FORBIDDEN"] });
+      found.status = "UnableToResearch";
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    const deliveryMatch = p.match(/^\/api\/donations\/([0-9a-f-]{36})\/confirm-delivery$/);
+    if (deliveryMatch && req.method === "PATCH") {
+      const item = researchCases.flatMap((c) => c.items ?? [])
+        .find((i) => i.id === deliveryMatch[1]);
+      if (!item) return send(res, 403, { isSuccess: false, errors: ["FORBIDDEN"] });
+      if (!raw.includes('name="deliveryPhoto"'))
+        return send(res, 400, "Delivery photo is required.");
+      const qty = Number((raw.match(/name="deliveredQuantity"\r\n\r\n(\d+)/) || [])[1] || 0);
+      const ready = item.pledgedAmount - item.fulfilledAmount;
+      if (!qty || qty > ready)
+        return send(res, 200, { isSuccess: false,
+          message: "الكمية أكبر من الجاهز للتسليم." });
+      item.fulfilledAmount += qty;
+      return send(res, 200, { isSuccess: true, data: true });
     }
     // محاكاة تفاوض SignalR: العميل الحقيقي في المتصفح بس،
     // والسموك بيحاكي الأحداث على منطق الدفعة مباشرة

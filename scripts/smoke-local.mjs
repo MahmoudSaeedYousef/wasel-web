@@ -29,7 +29,9 @@ try {
                       "/login", "/register", "/my", "/create-case", "/privacy", "/terms",
                       "/account", "/account/profile", "/account/identity",
                       "/account/delete", "/account/change-password",
-                      "/notifications", "/notifications/preferences", "/updates"]) {
+                      "/notifications", "/notifications/preferences", "/updates",
+                      "/researcher",
+                      "/researcher/13131313-1313-1313-1313-131313131313"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
     const html = await res.text();
@@ -279,6 +281,75 @@ try {
   assert.equal(track.surplusResolution, "Redirected",
     "track refreshes after surplus resolution");
 
+
+  // الدفعة 5: عقود الباحث على المحاكاة — مهامي وتقرير وتعذّر وتسليم
+  console.log("== batch5 researcher contracts ==");
+  res = await fetch(`${API}/api/cases?statuses=NeedsResearch&pageNumber=1&pageSize=10`);
+  let tasks = await res.json();
+  assert.equal(tasks.totalCount, 3, "researcher tasks NeedsResearch count");
+  assert.ok(tasks.data.every((c) => c.status === "NeedsResearch"),
+    "tasks are NeedsResearch only");
+  res = await fetch(`${API}/api/cases?statuses=NeedsResearch&pageNumber=1&pageSize=1`);
+  tasks = await res.json();
+  assert.equal(tasks.data.length, 1, "tasks paginate");
+  assert.equal(tasks.totalCount, 3, "tasks total survives pagination");
+  const taskId = "13131313-1313-1313-1313-131313131313";
+  res = await fetch(`${API}/api/cases/${taskId}`);
+  const task = (await res.json()).data;
+  assert.equal(task.beneficiaryContact, "01011111111",
+    "visit contact reaches researcher");
+  assert.ok(task.beneficiaryAddress, "visit address reaches researcher");
+  // تقرير فاضي يترفض، وبنص و3 صور يعدي وينقل الحالة من مهامي
+  const emptyReport = new FormData();
+  emptyReport.set("fieldNotes", ""); emptyReport.set("isUrgent", "false");
+  res = await fetch(`${API}/api/cases/${taskId}/report`,
+    { method: "POST", body: emptyReport });
+  assert.equal((await res.json()).isSuccess, false, "empty report rejected");
+  const report = new FormData();
+  report.set("fieldNotes", "زرت الأسرة والسكن غرفتين والدخل مساعدات أهل.");
+  report.set("isUrgent", "false");
+  for (let i = 0; i < 3; i++)
+    report.append("photos", new Blob(["x"], { type: "image/png" }), `v${i}.png`);
+  res = await fetch(`${API}/api/cases/${taskId}/report`,
+    { method: "POST", body: report });
+  assert.equal((await res.json()).isSuccess, true, "report with 3 photos succeeds");
+  res = await fetch(`${API}/api/cases?statuses=NeedsResearch&pageNumber=1&pageSize=10`);
+  assert.equal((await res.json()).totalCount, 2, "reported case leaves tasks");
+  // تعذّر البحث بتأكيد الواجهة، والانتقال التاني ممنوع
+  const unableId = "16161616-1616-1616-1616-161616161616";
+  res = await fetch(
+    `${API}/api/cases/${unableId}/status?status=UnableToResearch&researcherReport=`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "unable to research succeeds");
+  res = await fetch(
+    `${API}/api/cases/${unableId}/status?status=UnableToResearch&researcherReport=`,
+    { method: "PATCH" });
+  assert.equal(res.status, 403, "second unable transition forbidden");
+  // تأكيد تسليم: بلا صورة يترفض، أكبر من الجاهز يترفض، والجاهز يعدي
+  const deliveryItem = "12121212-3434-3434-3434-343434343434";
+  const noPhoto = new FormData();
+  noPhoto.set("deliveredQuantity", "1");
+  noPhoto.set("latitude", "0"); noPhoto.set("longitude", "0");
+  res = await fetch(`${API}/api/donations/${deliveryItem}/confirm-delivery`,
+    { method: "PATCH", body: noPhoto });
+  assert.equal(res.status, 400, "delivery without photo rejected");
+  const tooMany = new FormData();
+  tooMany.set("deliveredQuantity", "99");
+  tooMany.set("latitude", "0"); tooMany.set("longitude", "0");
+  tooMany.set("deliveryPhoto", new Blob(["x"], { type: "image/png" }), "d.png");
+  res = await fetch(`${API}/api/donations/${deliveryItem}/confirm-delivery`,
+    { method: "PATCH", body: tooMany });
+  assert.equal((await res.json()).isSuccess, false,
+    "delivery beyond ready quantity rejected");
+  const delivery = new FormData();
+  delivery.set("deliveredQuantity", "2");
+  delivery.set("latitude", "0"); delivery.set("longitude", "0");
+  delivery.set("deliveryPhoto", new Blob(["x"], { type: "image/png" }), "d.png");
+  res = await fetch(`${API}/api/donations/${deliveryItem}/confirm-delivery`,
+    { method: "PATCH", body: delivery });
+  assert.equal((await res.json()).isSuccess, true,
+    "delivery without location still confirms");
+
   console.log("== source contract assertions ==");
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
   for (const s of ["/api/donations/guest", "/api/donations/fund", "donation-queue",
@@ -404,8 +475,8 @@ try {
   const accountLib = readFileSync("lib/account.ts", "utf8");
   assert.ok(accountLib.includes('startsWith("//")'),
     "safeReturnTo must reject protocol-relative URLs");
-  const bottomNav = readFileSync("components/bottom-nav.tsx", "utf8");
-  assert.ok(bottomNav.includes('href: "/account"'),
+  const bottomNavSrc = readFileSync("components/bottom-nav.tsx", "utf8");
+  assert.ok(bottomNavSrc.includes('href: "/account"'),
     "bottom nav account tab must go to real account page");
 
   // عقد nginx: Flutter Web على app.orderly365.top، و/app/ على wasel
@@ -578,6 +649,47 @@ try {
   const globals = readFileSync("app/globals.css", "utf8");
   assert.ok(globals.includes(".header-user{display:none}"),
     "mobile header greeting hidden for bell");
+
+
+  // الدفعة 5: عقود المصدر — باحث وشريط خاص ومنع طاقم
+  const researcherFlow = readFileSync("components/researcher-flow.tsx", "utf8");
+  for (const str of ["مهامي", "لا توجد مهام بحثية حاليا",
+                     "ستظهر هنا الحالات المطلوب بحثها ميدانيا",
+                     "بيانات الزيارة — ليك إنت كباحث بس",
+                     "ممنوع مشاركتها بره شغل البحث",
+                     "تقرير البحث الميداني", "مسودتك محفوظة على الجهاز",
+                     "إضافة صور للزيارة (اختياري)", "تم بحثها — تقريرك وصل للحكيم",
+                     "تعذّر إجراء البحث؟", "أيوه، تعذّر البحث",
+                     "تأكيد التسليم", "من غير وشوش، وبلا كشف هوية الأسرة",
+                     "غيابه لا يمنع التأكيد", "التأكيد نهائي ويسجّل باسمك",
+                     "/report", "UnableToResearch", "confirm-delivery",
+                     "deliveryPhoto", "geolocation"])
+    assert.ok(researcherFlow.includes(str), `researcher-flow missing ${str}`);
+  assert.ok(!researcherFlow.includes("Evidence")
+      && !researcherFlow.includes("مستندات الإثبات"),
+    "evidence documents must stay hidden from researcher");
+  const researcherLib = readFileSync("lib/researcher.ts", "utf8");
+  assert.ok(researcherLib.includes("statuses=NeedsResearch"),
+    "tasks use app definition NeedsResearch");
+  assert.ok(!researcherLib.includes("/tasks"),
+    "tasks must not use conflicting /tasks endpoint");
+  const bottomNav5 = readFileSync("components/bottom-nav.tsx", "utf8");
+  for (const str of ["مهامي", "/researcher", "tab-badge", "CaseStatusChanged"])
+    assert.ok(bottomNav5.includes(str), `bottom-nav missing ${str}`);
+  const staffGate5 = readFileSync("components/staff-gate.tsx", "utf8");
+  assert.ok(staffGate5.includes("التبرع والتعهد مش متاحين لحسابات الطاقم"),
+    "staff donate notice text");
+  const donatePage5 = readFileSync("app/donate/page.tsx", "utf8");
+  assert.ok(donatePage5.includes("StaffGate general"),
+    "general donation blocked for staff");
+  const client5 = readFileSync("lib/client.ts", "utf8");
+  assert.ok(client5.includes("prev?.role"),
+    "token refresh must not wipe role");
+  assert.ok(client5.includes("RESEARCH_DRAFT_PREFIX"),
+    "research drafts cleared on logout");
+  const accountFlow5 = readFileSync("components/account-flow.tsx", "utf8");
+  assert.ok(accountFlow5.includes("شغلي") && accountFlow5.includes("/researcher"),
+    "researcher account work group");
 
   console.log("SMOKE OK");
 } finally {

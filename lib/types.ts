@@ -25,6 +25,7 @@ export interface WaselCase {
   beneficiaryContact?: string | null;
   beneficiaryAddress?: string | null;
   createdBy?: string;
+  creatorName?: string;
   extraDetails?: Record<string, string>;
   items?: CaseItem[];
 }
