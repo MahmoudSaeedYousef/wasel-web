@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Script from "next/script";
 import "./globals.css";
 import { Logo } from "@/components/brand";
 import { fetchSettings, SITE_URL } from "@/lib/api";
@@ -21,6 +22,11 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   openGraph: { siteName: "واصل", locale: "ar_EG", type: "website", images: [{ url: "/wasel-logo.png", width: 400, height: 400, alt: "واصل" }] },
 };
+
+// عدّ زيارات إجمالي مجهول عبر Cloudflare Web Analytics (من غير كوكيز).
+// التوكن عام وليس سرًا، ويأتي من إعدادات Cloudflare بعد إنشاء الموقع هناك.
+// لو المتغير فاضي لا يُحمَّل أي سكربت عدّ، فالموقع يعمل عادي قبل التفعيل.
+const CF_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const settings = await fetchSettings();
@@ -72,6 +78,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <DeletionGuard />
         </RealtimeProvider>
         </AuthProvider>
+        {CF_ANALYTICS_TOKEN && (
+          <Script
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            strategy="afterInteractive"
+            data-cf-beacon={JSON.stringify({ token: CF_ANALYTICS_TOKEN })}
+          />
+        )}
       </body>
     </html>
   );
