@@ -43,6 +43,19 @@ export default function ProfileFlow() {
         <p className="field-hint">{memberSince(profile.createdAt)}</p>
       </div>
       <div className="panel" style={{ marginTop: 16 }}>
+        <h3 style={{ marginBottom: 6 }}>نقاطك ولقبك</h3>
+        <p style={{ color: "#3E5A60" }}>
+          عندك <b>{profile.points} نقطة</b>
+          {profile.title ? <> ولقبك <b>{profile.title}</b></> : null}
+          {profile.badges?.length ? <> وشارتك <b>{profile.badges.join("، ")}</b></> : null}.
+        </p>
+        <p style={{ color: "#3E5A60" }}>
+          نقطة عن كل 10 جنيه تبرع مالي يعتمده الحكيم، و10 نقاط عن كل وحدة
+          عينية تتسلم. الألقاب: جار الخير، سند القرية، كريم القرية.
+          وشارة حارس القرية للباحث اللي سلّم أكثر من 10 مرات.
+        </p>
+      </div>
+      <div className="panel" style={{ marginTop: 16 }}>
         <h3 style={{ marginBottom: 6 }}>تأكيد الهوية</h3>
         <p style={{ color: "#3E5A60", marginBottom: 14 }}>
           {profile.identityStatus === "Verified"

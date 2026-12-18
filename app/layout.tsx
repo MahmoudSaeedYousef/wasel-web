@@ -9,12 +9,16 @@ import BottomNav from "@/components/bottom-nav";
 import DeletionGuard from "@/components/deletion-guard";
 import { RealtimeProvider } from "@/lib/realtime";
 import NotificationBell from "@/components/notification-bell";
+import Onboarding from "@/components/onboarding";
+import { ServiceWorkerRegister } from "@/components/pwa-install";
+import { ShareApp } from "@/components/share-actions";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "واصل — تبرعك يوصل وتشوف إثبات وصوله", template: "%s | واصل" },
   description: "واصل يربط أسر القرية المحتاجة بالمتبرعين، بحالات موثقة من لجنة زكاة زاوية البقلي. مفيش نسبة بتتاخد من تبرعك.",
-  icons: { icon: "/wasel-logo.png", apple: "/wasel-logo.png" },
+  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
+  manifest: "/manifest.webmanifest",
   openGraph: { siteName: "واصل", locale: "ar_EG", type: "website", images: [{ url: "/wasel-logo.png", width: 400, height: 400, alt: "واصل" }] },
 };
 
@@ -52,14 +56,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap">
             <div><b style={{ color: "#fff" }}>واصل</b> — تحت إشراف {settings?.committeeName ?? "لجنة زكاة زاوية البقلي"}<br />مفيش نسبة بتتاخد من تبرعك، ومصاريف التشغيل منفصلة.</div>
             <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-              <Link href="/terms">الشروط</Link>
-              <Link href="/privacy">الخصوصية</Link>
+              <Link href="/how-it-works">كيف يعمل واصل؟</Link>
+              <Link href="/legal">الخصوصية والشروط</Link>
+              <Link href="/favorites">حالاتي المحفوظة</Link>
+              <Link href="/settings">الإعدادات</Link>
+              <ShareApp />
               {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">كلمنا واتساب</a>}
               <Link href="/track">تابع تبرعك</Link>
             </div>
           </div>
         </footer>
         <BottomNav />
+        <Onboarding />
+        <ServiceWorkerRegister />
         <DeletionGuard />
         </RealtimeProvider>
         </AuthProvider>

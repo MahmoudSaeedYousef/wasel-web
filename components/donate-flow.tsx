@@ -8,6 +8,7 @@ import { apiFetch, deviceId, getToken } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import SurplusChoice from "./surplus-choice";
 import { useDebouncedRefresh } from "@/lib/realtime";
+import { CopyButton } from "./share-actions";
 
 // قيم DonationPurpose الحقيقية. تشغيل المنصة للتبرع العام بس.
 const CASE_PURPOSES = ["Sadaqa", "ZakatMal", "ZakatFitr", "Feeding", "KaffaratYameen"] as const;
@@ -17,14 +18,18 @@ const KIND_LABEL: Record<string, string> = { InstaPay: "إنستاباي", Vodaf
 type Result = { code: string; surplus: boolean; donationId?: string | null; amount: number };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function DonateFlow({ waselCase, methods, methodsError }: {
+export default function DonateFlow({ waselCase, methods, methodsError, initialPurpose }: {
   waselCase?: WaselCase; methods: TransferMethod[]; methodsError?: boolean;
+  initialPurpose?: string;
 }) {
   // حالة اكتملت تعهداتها: مفيش تبرع جديد، بس اللي حوّل فعلًا يقدر يسجل
   // دفعته فائضًا بكود من نفس الصفحة — المسار ده ظاهر دايمًا.
   const covered = !!waselCase && waselCase.remainingToPledge <= 0;
   const [amount, setAmount] = useState("");
-  const [purpose, setPurpose] = useState<string>("Sadaqa");
+  const [purpose, setPurpose] = useState<string>(
+    initialPurpose && (GENERAL_PURPOSES as readonly string[]).includes(initialPurpose)
+      && !(waselCase && initialPurpose === "PlatformOperations")
+      ? initialPurpose : "Sadaqa");
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [receipt, setReceipt] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -251,6 +256,9 @@ export default function DonateFlow({ waselCase, methods, methodsError }: {
           <p>الدفع مؤقت لحد ما الحكيم يراجع الإيصال ويأكده. احفظ كود المتابعة ده، بيه تقدر تتابع تبرعك لحد التسليم.</p>
         )}
         <div className="code-big">{result.code}</div>
+        <p style={{ textAlign: "center" }}>
+          <CopyButton text={result.code} label="انسخ كود التتبع" />
+        </p>
         {result.surplus && (
           <SurplusChoice code={result.code} donationId={result.donationId} amount={result.amount} intendedCaseId={waselCase?.id} intendedCaseType={waselCase?.caseType} />
         )}
@@ -368,7 +376,8 @@ export default function DonateFlow({ waselCase, methods, methodsError }: {
           </select>
           {method && !paidMode && (
             <div className="notice info">
-              حوّل {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على {KIND_LABEL[method.kind] ?? method.kind}: <b dir="ltr">{method.number}</b>
+              حوّل {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على {KIND_LABEL[method.kind] ?? method.kind}: <b dir="ltr">{method.number}</b>{" "}
+              <CopyButton text={method.number} label="انسخ الرقم" />
               {method.recipientName ? <> باسم {method.recipientName}</> : null}
               {method.noteInstruction ? <><br />{method.noteInstruction}</> : null}
               <br />رسوم التحويل على المرسل، وبعد التحويل ارفع الإيصال هنا.

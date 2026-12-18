@@ -14,6 +14,7 @@ import { imageUrl } from "@/lib/api";
 import { egp, confirmedShare, pledgedShare } from "@/lib/format";
 import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "./brand";
+import FavoriteButton from "./favorite-button";
 
 export function CaseAmounts({ c }: { c: WaselCase }) {
   return (
@@ -59,12 +60,15 @@ export default function CaseCard({ c: initial }: { c: WaselCase }) {
   const covered = c.remainingToPledge <= 0;
   return (
     <article className={`card ${flash ? "live-card-flash" : ""}`}>
-      {img ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="thumb" src={img} alt="" loading="lazy" />
-      ) : (
-        <VillageSun className="thumb" />
-      )}
+      <div className="card-media">
+        {img ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="thumb" src={img} alt="" loading="lazy" />
+        ) : (
+          <VillageSun className="thumb" />
+        )}
+        <FavoriteButton caseId={c.id} />
+      </div>
       <div className="card-body">
         <div className="badges">
           {c.isUrgent && <span className="badge urgent">عاجلة</span>}

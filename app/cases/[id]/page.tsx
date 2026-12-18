@@ -11,6 +11,9 @@ import StaffGate from "@/components/staff-gate";
 import CaseItems from "@/components/case-items";
 import OwnerCaseGate, { OwnerCaseFallback } from "@/components/owner-case-gate";
 import LiveCase from "@/components/live-case";
+import FavoriteButton from "@/components/favorite-button";
+import { ShareCase } from "@/components/share-actions";
+import ImageGallery from "@/components/image-viewer";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -57,20 +60,17 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           {covered && <span className="badge done">اكتملت التعهدات</span>}
         </div>
         <h2 style={{ fontSize: 32 }}>{c.title}</h2>
-        {img ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="case-hero" src={img} alt="" />
+        {gallery.length ? (
+          <ImageGallery images={gallery} />
+        ) : img ? (
+          <ImageGallery images={[img]} />
         ) : (
           <VillageSun className="case-hero" />
         )}
-        {gallery.length > 1 && (
-          <div className="gallery">
-            {gallery.map((g) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={g} src={g} alt="" loading="lazy" />
-            ))}
-          </div>
-        )}
+        <div className="case-actions">
+          <ShareCase caseId={c.id} title={c.title} />
+          <FavoriteButton caseId={c.id} withLabel />
+        </div>
         <div className="prose" style={{ marginTop: 20 }}>
           <p>{c.description}</p>
           <p>الحالة اتحققت ميدانيًا من باحث اللجنة واعتمدها الحكيم قبل النشر، والتسليم بيتم بإثبات من غير ما تظهر هوية الأسرة.</p>

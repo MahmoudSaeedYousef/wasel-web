@@ -40,7 +40,8 @@ try {
                       "/hakim/admin/settings",
                       "/hakim/admin/settings/transfer-methods",
                       "/hakim/admin/settings/test-exemptions",
-                      "/hakim/admin/logs"]) {
+                      "/hakim/admin/logs", "/how-it-works", "/legal", "/favorites", "/settings",
+                      "/manifest.webmanifest"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
     const html = await res.text();
@@ -1160,6 +1161,85 @@ try {
   const notifFlow6 = readFileSync("components/notifications-flow.tsx", "utf8");
   assert.ok(notifFlow6.includes('href="/hakim/donations?tab=pending"'),
     "review queue row links to pending donations");
+
+
+  // الدفعة 9: تجربة وتكافؤ أخير
+  console.log("== batch9 experience parity ==");
+  const home9 = await (await fetch(WEB)).text();
+  assert.ok(home9.includes("زكاة مال") && home9.includes("صدقة جارية")
+    && home9.includes("/donate?purpose=ZakatMal"), "home purpose grid");
+  assert.ok(!home9.includes("التعليم والشباب"), "no education tile without purpose");
+  assert.ok(home9.includes("/how-it-works"), "home links how-it-works page");
+  const how9 = await (await fetch(`${WEB}/how-it-works`)).text();
+  for (const str of ["كيف يعمل واصل؟", "مراحل الحالة", "كيف يصل تبرعك؟",
+                     "طرق التحويل", "انسخ الرقم", "أسئلة وأجوبة",
+                     "هل تخصم نسبة من تبرعي؟", "حماية كرامة صاحب الحالة"])
+    assert.ok(how9.includes(str), `how-it-works missing ${str}`);
+  const legal9 = await (await fetch(`${WEB}/legal`)).text();
+  for (const str of ["شروط الاستخدام", "سياسة الخصوصية", "التبرعات والتعهدات",
+                     "من يستطيع الاستخدام", "توفّر الخدمة وتعديل الشروط",
+                     "ابحث في الشروط والخصوصية"])
+    assert.ok(legal9.includes(str), `legal missing ${str}`);
+  for (const bad of ["واصل الخيري", "Google Firebase", "توكن إشعارات",
+                     "النص الكامل المعتمد موجود في التطبيق"])
+    assert.ok(!legal9.includes(bad), `legal must be redacted: ${bad}`);
+  const fav9 = await (await fetch(`${WEB}/favorites`)).text();
+  assert.ok(fav9.includes("حالاتي المحفوظة"), "favorites page");
+  const settings9 = await (await fetch(`${WEB}/settings`)).text();
+  for (const str of ["الإعدادات", "الإشعارات داخل الموقع", "نسخة الويب"])
+    assert.ok(settings9.includes(str), `settings missing ${str}`);
+  const manifest9 = await (await fetch(`${WEB}/manifest.webmanifest`)).json();
+  assert.equal(manifest9.name, "واصل", "manifest name");
+  assert.ok(manifest9.icons.some((i) => i.sizes === "512x512"), "manifest icon");
+  const sw9 = await (await fetch(`${WEB}/sw.js`)).text();
+  assert.ok(sw9.includes("wasel-icons"), "service worker served");
+  assert.ok(!sw9.includes("addEventListener(\"push\""), "service worker has no push");
+  const caseMeta9 = await (await fetch(`${WEB}/cases/${caseId}`)).text();
+  assert.ok(!caseMeta9.includes('property="og:image" content="http://'),
+    "og:image must be https");
+  assert.ok(caseMeta9.includes("مشاركة الحالة") && caseMeta9.includes("نسخ الرابط"),
+    "case share actions for everyone");
+  const favLogic = await import("../lib/favorites.ts");
+  assert.deepEqual(favLogic.parseFavorites('["a","a","b",3]'), ["a", "b"],
+    "favorites parse dedupes");
+  assert.deepEqual(favLogic.toggleFavoriteId(["a"], "b"), ["b", "a"],
+    "favorites newest first");
+  assert.deepEqual(favLogic.toggleFavoriteId(["b", "a"], "b"), ["a"],
+    "favorites toggle off");
+  assert.notEqual(favLogic.favoritesKey(null), favLogic.favoritesKey("0100"),
+    "favorites guest/member scopes differ");
+  const src9 = (f) => readFileSync(f, "utf8");
+  const onboarding9 = src9("components/onboarding.tsx");
+  for (const str of ["wasel-onboarding-seen-", 'pathname !== "/"',
+                     "لماذا يوجد واصل؟", "من يدير واصل؟", "ابدأ التصفح"])
+    assert.ok(onboarding9.includes(str) || src9("lib/site-texts.ts").includes(str),
+      `onboarding missing ${str}`);
+  const share9 = src9("components/share-actions.tsx");
+  for (const str of ["navigator.share", "/c/${caseId}", "wa.me/?text=",
+                     "مشاركة واصل"])
+    assert.ok(share9.includes(str), `share-actions missing ${str}`);
+  const browser9 = src9("components/cases-browser.tsx");
+  for (const str of ["wasel-cases-view", "قائمة", "شبكة", "skeleton-card"])
+    assert.ok(browser9.includes(str), `cases-browser missing ${str}`);
+  const viewer9 = src9("components/image-viewer.tsx");
+  for (const str of ["عارض صور الحالة", "تكبير", "onTouchEnd"])
+    assert.ok(viewer9.includes(str), `image-viewer missing ${str}`);
+  const profile9 = src9("components/profile-flow.tsx");
+  for (const str of ["نقطة عن كل 10 جنيه", "حارس القرية", "جار الخير"])
+    assert.ok(profile9.includes(str), `profile points missing ${str}`);
+  for (const f of ["app/page.tsx", "components/account-flow.tsx",
+                   "components/profile-flow.tsx", "components/settings-flow.tsx"])
+    assert.ok(!src9(f).includes("جيران الخير"),
+      `leaderboard entry must stay hidden in ${f}`);
+  const texts9 = src9("lib/site-texts.ts");
+  for (const str of ["الإيصال وإثبات التسليم والنقاط", "حماية هوية المستفيد",
+                     "طريقة التبرع", "legalS20Title"])
+    assert.ok(texts9.includes(str), `site-texts missing ${str}`);
+  for (const bad of ["واصل الخيري", "Google Firebase", "توكن إشعارات الجهاز"])
+    assert.ok(!texts9.includes(bad), `site-texts must be redacted: ${bad}`);
+  const donate9 = src9("components/donate-flow.tsx");
+  assert.ok(donate9.includes("انسخ الرقم") && donate9.includes("انسخ كود التتبع"),
+    "donate copy number and code");
 
   console.log("SMOKE OK");
 } finally {

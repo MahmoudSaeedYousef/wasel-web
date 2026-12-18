@@ -34,6 +34,13 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
   const [totalPages, setTotalPages] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(initial.hasMore);
   const [loading, setLoading] = useState(false);
+  const [view, setView] = useState<"list" | "grid">("grid");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("wasel-cases-view");
+      if (v === "list" || v === "grid") setView(v);
+    } catch {}
+  }, []);
   const [error, setError] = useState(initial.error);
   const cursorRef = useRef<ScanCursor>(initial.nextCursor);
   const pageStarts = useRef<ScanCursor[]>([{ page: 1, skip: 0 }]);
@@ -132,6 +139,17 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
           ))}
         </div>
         <div className="sortrow">
+          <span>العرض</span>
+          <div className="chips" role="group" aria-label="عرض قائمة أو شبكة">
+            {([["list", "قائمة"], ["grid", "شبكة"]] as const).map(([v, label]) => (
+              <button key={v} className={`chip ${view === v ? "sel" : ""}`}
+                aria-pressed={view === v}
+                onClick={() => {
+                  setView(v);
+                  try { localStorage.setItem("wasel-cases-view", v); } catch {}
+                }}>{label}</button>
+            ))}
+          </div>
           <span>رتّب حسب</span>
           <select aria-label="الترتيب" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
             <option value="newest">الأحدث</option>
@@ -150,8 +168,12 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
             </button>
           </div>
         </div>
+      ) : loading && !items.length ? (
+        <div className="cards" aria-busy="true" aria-label="بنجيب الحالات">
+          {[0, 1, 2].map((i) => <div key={i} className="card skeleton-card" />)}
+        </div>
       ) : items.length ? (
-        <div className="cards" aria-busy={loading} style={loading ? { opacity: 0.55 } : undefined}>
+        <div className={view === "list" ? "cards list" : "cards"} aria-busy={loading} style={loading ? { opacity: 0.55 } : undefined}>
           {items.map((c) => <CaseCard key={c.id} c={c} />)}
         </div>
       ) : (
