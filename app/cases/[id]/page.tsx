@@ -14,6 +14,7 @@ import LiveCase from "@/components/live-case";
 import FavoriteButton from "@/components/favorite-button";
 import { ShareCase } from "@/components/share-actions";
 import ImageGallery from "@/components/image-viewer";
+import HakimCaseBar from "@/components/hakim-case-bar";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -39,6 +40,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     return (
       <div className="wrap">
         <section>
+          <HakimCaseBar caseId={id} />
           <OwnerCaseFallback caseId={id} />
         </section>
       </div>
@@ -54,6 +56,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       <LiveCase caseId={c.id} />
       <section>
         <p><Link href="/cases">← كل الحالات</Link></p>
+        <HakimCaseBar caseId={c.id} />
         <div className="badges" style={{ margin: "10px 0" }}>
           {c.isUrgent && <span className="badge urgent">عاجلة</span>}
           <span className="badge">{CASE_TYPE_LABEL[c.caseType] ?? "مساعدة مالية"}</span>
