@@ -401,3 +401,38 @@ footer.site a{color:#fff;text-decoration:none}
 .viewer-img.zoom{transform:scale(1.8);cursor:zoom-out}
 .viewer-nav{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
 .share-app{display:inline-flex;gap:8px;align-items:center}
+
+/* تحسين صفحة الحالات: فلاتر مضغوطة منتظمة بأيقونات وصف عرض/ترتيب واحد */
+.cases-filters{gap:8px;margin-bottom:16px}
+.cases-search{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #C9DDDE;border-radius:999px;padding:0 16px;color:#8AA0A3}
+.cases-search svg{width:20px;height:20px;flex:0 0 auto}
+.cases-filters .cases-search input{border:0;border-radius:999px;padding:10px 0;background:transparent;outline:none}
+.cases-chip-grid{display:grid;gap:8px}
+.cases-chip-grid.scope{grid-template-columns:repeat(3,1fr)}
+.cases-chip-grid.types{grid-template-columns:repeat(6,1fr)}
+.cases-chip-grid.types .chip{grid-column:span 2}
+.cases-chip-grid.types .chip:nth-child(4),.cases-chip-grid.types .chip:nth-child(5){grid-column:span 3}
+.cases-chip-grid .chip{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 4px;font-size:14.5px;white-space:nowrap;min-width:0}
+.cases-chip-grid .chip svg{width:17px;height:17px;flex:0 0 auto}
+.cases-sortrow{justify-content:flex-start;gap:10px;margin-top:4px;flex-wrap:nowrap}
+.cases-sortrow .sort-label{margin-inline-start:auto;white-space:nowrap}
+.cases-sortrow select{border-radius:999px;padding:8px 16px;font-size:15px}
+.view-toggle{display:flex;background:#E2F0F1;border:1.5px solid #C9DDDE;border-radius:999px;padding:3px;gap:2px}
+.view-toggle button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:6px 14px;border-radius:999px;font-family:inherit;font-weight:700;font-size:14.5px;color:#0E6F7E;cursor:pointer;white-space:nowrap}
+.view-toggle button.sel{background:#0E6F7E;color:#fff}
+.view-toggle svg{width:16px;height:16px;flex:0 0 auto}
+@media (max-width:860px){
+  header.site{padding:10px 0 2px}
+  .brand{gap:10px}
+  .brand img{width:42px;height:42px}
+  .brand .name{font-size:26px}
+  .bell{width:40px;height:40px}
+  .header-auth .btn{padding:7px 16px;font-size:15px}
+}
+@media (max-width:420px){
+  .cases-chip-grid .chip{font-size:13.5px;gap:5px}
+  .cases-chip-grid .chip svg{width:15px;height:15px}
+  .view-toggle button{padding:6px 10px;font-size:13.5px}
+  .cases-sortrow{gap:7px}
+  .cases-sortrow select{padding:7px 10px;font-size:14px}
+}
