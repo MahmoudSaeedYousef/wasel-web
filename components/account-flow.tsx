@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { logout } from "@/lib/client";
 import { GuestGate, ProfileCard, useProfile, useSupportWhatsApp } from "./account-shared";
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
+import { fetchReviewNewCount, isHakimRole } from "@/lib/hakim";
 
 function Row({ href, icon, title, sub, danger, count }: {
   href: string; icon: string; title: string; sub: string; danger?: boolean;
@@ -32,10 +33,13 @@ export default function AccountFlow() {
   const [busy, setBusy] = useState(false);
   const [tasksCount, setTasksCount] = useState<number | null>(null);
   const researcher = isResearcherRole(profile?.role);
+  const hakim = isHakimRole(profile?.role);
   useEffect(() => {
-    if (!researcher) return;
-    void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
-  }, [researcher]);
+    if (researcher)
+      void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
+    if (hakim)
+      void fetchReviewNewCount().then((n) => { if (n !== null) setTasksCount(n); });
+  }, [researcher, hakim]);
 
   if (status === "loading") return <div className="panel">بنحمّل حسابك…</div>;
   if (status === "guest") return <GuestGate returnTo="/account" />;
@@ -52,12 +56,18 @@ export default function AccountFlow() {
   return (
     <div className="account-wrap">
       <ProfileCard profile={profile} />
-      {researcher && (
+      {(researcher || hakim) && (
         <>
           <h3 className="account-group">شغلي</h3>
           <div className="account-list">
-            <Row href="/researcher" icon="🧭" title="مهامي"
-              sub="حالات مطلوب بحثها ميدانيا" count={tasksCount} />
+            {hakim && (
+              <Row href="/hakim/cases" icon="✓" title="المراجعة"
+                sub="حالات بانتظار قرارك" count={tasksCount} />
+            )}
+            {researcher && (
+              <Row href="/researcher" icon="🧭" title="مهامي"
+                sub="حالات مطلوب بحثها ميدانيا" count={tasksCount} />
+            )}
             <Row href="/my" icon="🌱" title="أثري" sub="تبرعاتك وطلباتك إنت" />
           </div>
         </>

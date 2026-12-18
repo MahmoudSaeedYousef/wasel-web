@@ -31,7 +31,9 @@ try {
                       "/account/delete", "/account/change-password",
                       "/notifications", "/notifications/preferences", "/updates",
                       "/researcher",
-                      "/researcher/13131313-1313-1313-1313-131313131313"]) {
+                      "/researcher/13131313-1313-1313-1313-131313131313",
+                      "/hakim/cases",
+                      "/hakim/cases/17171717-1717-1717-1717-171717171717"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
     const html = await res.text();
@@ -349,6 +351,150 @@ try {
     { method: "PATCH", body: delivery });
   assert.equal((await res.json()).isSuccess, true,
     "delivery without location still confirms");
+
+
+  // الدفعة 6: عقود الحكيم على المحاكاة — مراحل وقرارات وصور وهوية
+  console.log("== batch6 hakim contracts ==");
+  const hakimPending = "17171717-1717-1717-1717-171717171717";
+  const hakimPending2 = "18181818-1818-1818-1818-181818181818";
+  const hakimPublished = "19191919-1919-1919-1919-191919191919";
+  const attDisplay1 = "21212121-2121-2121-2121-212121212121";
+  const attDisplay2 = "22222222-2222-2222-2222-222222222222";
+  const attEvidence1 = "23232323-2323-2323-2323-232323232323";
+  const stageCount = async (status) => {
+    const r = await fetch(
+      `${API}/api/cases?statuses=${status}&pageNumber=1&pageSize=1`);
+    return (await r.json()).totalCount;
+  };
+  assert.equal(await stageCount("Pending"), 2, "review new stage count");
+  assert.equal(await stageCount("NeedsResearch"), 1, "review research stage count");
+  assert.equal(await stageCount("Researched"), 1, "review researched stage count");
+  res = await fetch(`${API}/api/cases/${hakimPending}`);
+  let hakimCase = (await res.json()).data;
+  assert.equal(hakimCase.creatorIdentityStatus, "Pending",
+    "creator identity status reaches hakim");
+  assert.ok(hakimCase.beneficiaryContact, "private contact reaches hakim");
+  assert.equal(hakimCase.attachments.length, 3, "attachments with kinds");
+  assert.ok(!hakimCase.attachmentUrls.some((u) => u.includes("evidence")),
+    "evidence never in public attachment urls");
+  // طلب بحث من جديدة يعدي، ومن قيد البحث يترفض (سلوك الباك إند)
+  res = await fetch(`${API}/api/cases/${hakimPending2}/requestFieldResearch`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "research from new succeeds");
+  res = await fetch(`${API}/api/cases/${hakimPending2}/requestFieldResearch`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, false,
+    "research from in-research rejected by backend behavior");
+  // إعادة بحث بعد تم البحث تعدي
+  res = await fetch(
+    `${API}/api/cases/13131313-1313-1313-1313-131313131313/requestFieldResearch`,
+    { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "re-research after researched");
+  // رفض بسبب قصير يترفض، وبسبب كامل يعدي على حالة تعذّر البحث
+  res = await fetch(
+    `${API}/api/cases/16161616-1616-1616-1616-161616161616/reject`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "قصير" }) });
+  assert.equal((await res.json()).isSuccess, false, "short reject reason rejected");
+  res = await fetch(
+    `${API}/api/cases/16161616-1616-1616-1616-161616161616/reject`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "تعذّر الوصول للأسرة والمستندات غير كافية." }) });
+  assert.equal((await res.json()).isSuccess, true, "reject with full reason");
+  // صور: إضافة عرض، غلاف إثبات يترفض، تصنيف، ترتيب ناقص يترفض وكامل يعدي
+  const addForm = new FormData();
+  addForm.append("files", new Blob(["x"], { type: "image/png" }), "new.png");
+  res = await fetch(`${API}/api/cases/${hakimPending}/attachments`,
+    { method: "POST", body: addForm });
+  assert.equal((await res.json()).isSuccess, true, "hakim adds display image");
+  res = await fetch(`${API}/api/cases/${hakimPending}`);
+  hakimCase = (await res.json()).data;
+  assert.equal(hakimCase.attachments.length, 4, "added image refetched");
+  assert.ok(hakimCase.attachments.every((a) => a.kind !== "Evidence"
+    || a.id === attEvidence1), "hakim additions enter as display");
+  res = await fetch(
+    `${API}/api/cases/${hakimPending}/attachments/${attEvidence1}/default`,
+    { method: "PATCH" });
+  assert.equal(res.status, 400, "evidence cannot become cover");
+  res = await fetch(
+    `${API}/api/cases/${hakimPending}/attachments/${attDisplay2}/kind`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "Evidence" }) });
+  assert.equal((await res.json()).isSuccess, true, "reclassify display to evidence");
+  res = await fetch(`${API}/api/cases/${hakimPending}`);
+  hakimCase = (await res.json()).data;
+  assert.ok(!hakimCase.attachmentUrls.some((u) => u.includes("mock-display-2")),
+    "reclassified evidence leaves public urls");
+  const allIds = hakimCase.attachments.map((a) => a.id);
+  res = await fetch(`${API}/api/cases/${hakimPending}/attachments/order`,
+    { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ attachmentIds: allIds.slice(1) }) });
+  assert.equal((await res.json()).isSuccess, false,
+    "order missing evidence rejected");
+  res = await fetch(`${API}/api/cases/${hakimPending}/attachments/order`,
+    { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ attachmentIds: [...allIds].reverse() }) });
+  assert.equal((await res.json()).isSuccess, true, "full order including evidence");
+  // تمويه: استبدال يحفظ الأصل، والأصل للحكيم بس
+  const blurForm = new FormData();
+  blurForm.set("file", new Blob(["x"], { type: "image/jpeg" }), "blurred.jpg");
+  res = await fetch(
+    `${API}/api/cases/${hakimPending}/attachments/${attDisplay1}/replace`,
+    { method: "POST", body: blurForm });
+  assert.equal((await res.json()).isSuccess, true, "blurred replace succeeds");
+  res = await fetch(
+    `${API}/api/cases/${hakimPending}/attachments/${attDisplay1}/original`);
+  assert.equal(res.status, 200, "original served to hakim");
+  res = await fetch(
+    `${API}/api/cases/${hakimPending}/attachments/${attDisplay2}/original`);
+  assert.equal(res.status, 404, "no original before blur");
+  // ملاحظة وسجل أحداث
+  res = await fetch(`${API}/api/cases/${hakimPending}/notes`,
+    { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: "اتصلت بصاحب الحالة، والفاتورة هتوصل بكرة." }) });
+  assert.equal((await res.json()).isSuccess, true, "case note saved");
+  res = await fetch(`${API}/api/cases/${hakimPending}/timeline?page=1&pageSize=50`);
+  const timeline = await res.json();
+  assert.equal(timeline.data[0].eventType, "CaseNoteAdded", "note tops timeline");
+  assert.ok(timeline.totalCount >= 2, "timeline has seed event");
+  // هوية صاحب الحالة: طابور وموافقة تفك التعليق
+  res = await fetch(`${API}/api/users/identity/pending`);
+  const pendingIds = (await res.json()).data;
+  assert.equal(pendingIds.length, 1, "pending identity queue");
+  res = await fetch(
+    `${API}/api/users/identity/${pendingIds[0].userId}/review`,
+    { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approve: true, reason: null }) });
+  assert.equal((await res.json()).data.identityStatus, "Verified",
+    "identity approved");
+  res = await fetch(`${API}/api/cases/${hakimPending}`);
+  hakimCase = (await res.json()).data;
+  assert.equal(hakimCase.isAwaitingIdentity, false, "identity approval unholds case");
+  // اعتماد بعد تأكيد الواجهة، وإيقاف/إعادة نشر وحجب وعاجل وتعديل
+  res = await fetch(`${API}/api/cases/${hakimPending}/approve`, { method: "PATCH" });
+  assert.equal((await res.json()).isSuccess, true, "approve publishes");
+  res = await fetch(`${API}/api/cases/${hakimPublished}/publish`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPublished: false }) });
+  assert.equal((await res.json()).isSuccess, true, "unpublish succeeds");
+  res = await fetch(`${API}/api/cases/${hakimPublished}/visibility`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hideName: true, hideContact: true }) });
+  assert.equal((await res.json()).isSuccess, true, "visibility saved");
+  res = await fetch(`${API}/api/cases/${hakimPublished}/urgency`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isUrgent: true }) });
+  assert.equal((await res.json()).isSuccess, true, "urgency saved");
+  res = await fetch(`${API}/api/cases/${hakimPublished}`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "عنوان معدل للاختبار",
+        description: "قصة معدلة للاختبار" }) });
+  assert.equal((await res.json()).isSuccess, true, "title and story edited");
+  res = await fetch(`${API}/api/cases/${hakimPublished}`);
+  hakimCase = (await res.json()).data;
+  assert.equal(hakimCase.isPublished, false, "unpublished state persists");
+  assert.equal(hakimCase.hideName, true, "hide name persists");
+  assert.equal(hakimCase.isUrgent, true, "urgent persists");
 
   console.log("== source contract assertions ==");
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
@@ -690,6 +836,62 @@ try {
   const accountFlow5 = readFileSync("components/account-flow.tsx", "utf8");
   assert.ok(accountFlow5.includes("شغلي") && accountFlow5.includes("/researcher"),
     "researcher account work group");
+
+
+  // الدفعة 6: عقود المصدر — حكيم ومراجعة وصور وبلا حذف حالة
+  const hakimFlow = readFileSync("components/hakim-flow.tsx", "utf8");
+  for (const str of ["المراجعة", "لا توجد حالات في هذه المرحلة",
+                     "عند وصول حالة جديدة إلى هذه المرحلة، ستظهر هنا.",
+                     "حصلت مشكلة في تحميل حالات المراجعة.",
+                     "بيانات خاصة — للحكيم بس، لا تظهر للعامة",
+                     "اعتماد الحالة ونشرها؟", "تم اعتماد الحالة ونشرها بنجاح.",
+                     "سيسجّل السبب ويصل إلى صاحب الحالة.",
+                     "يرجى كتابة سبب الرفض (10 أحرف على الأقل)",
+                     "تم رفض الطلب وحفظ السبب.",
+                     "أحيلت الحالة إلى البحث الميداني.",
+                     "إيقاف نشر الحالة؟", "موقوفة عن النشر",
+                     "ما يظهر للمستخدمين", "تم حجب بيانات الحالة",
+                     "تعيين الحالة كمستعجلة؟",
+                     "ستظهر الحالة في مقدمة القوائم وستحصل على أولوية.",
+                     "تعديل الحالة", "إضافة ملاحظة",
+                     "بتتسجل في سجل الأحداث باسمك ووقتها.",
+                     "سجل الأحداث", "شوف أقدم", "مفيش أحداث أقدم",
+                     "مراجعة هوية صاحب الحالة",
+                     "صورة البطاقة — للحكيم بس",
+                     "بانتظار تأكيد الهوية",
+                     "/approve", "/reject", "/requestFieldResearch",
+                     "/publish", "/visibility", "/urgency", "/notes",
+                     "/review"])
+    assert.ok(hakimFlow.includes(str), `hakim-flow missing ${str}`);
+  assert.ok(!hakimFlow.includes("حذف الحالة"),
+    "case delete button stays hidden until server setting opens");
+  const hakimImages = readFileSync("components/hakim-images.tsx", "utf8");
+  for (const str of ["صور العرض", "مستندات الإثبات — للمراجعة بس",
+                     "لا تظهر للزوار أبدًا، ولا تستخدم صورة غلاف للحالة.",
+                     "الحد الأقصى", "إضافة صور", "ترتيب الصور",
+                     "اسحب الصورة من المقبض ورتّبها زي ما تحب، وبعدين اضغط حفظ.",
+                     "تصنيف الصورة", "تحويلها لمستند إثبات هيخفيها من الزوار فورًا",
+                     "تعيينها كصورة افتراضية", "عرض الصورة الأصلية",
+                     "الأصل قبل الطمس — للحكيم بس",
+                     "تمويه الوجوه", "اسحب فوق الوجه لتمويهه. اضغط على المستطيل لإزالته.",
+                     "حفظت الصورة المموّهة، والأصل محفوظ عندك إنت بس",
+                     "/attachments", "/default", "/kind", "/order",
+                     "/replace", "/original", "createObjectURL"])
+    assert.ok(hakimImages.includes(str), `hakim-images missing ${str}`);
+  const hakimLib = readFileSync("lib/hakim.ts", "utf8");
+  for (const str of ["statuses=", "Pending", "NeedsResearch", "Researched",
+                     "researchActionLabel", "isSuccess", "/timeline",
+                     "/identity/pending"])
+    assert.ok(hakimLib.includes(str), `lib/hakim missing ${str}`);
+  const bottomNav6 = readFileSync("components/bottom-nav.tsx", "utf8");
+  for (const str of ["المراجعة", "/hakim/cases", "fetchReviewNewCount"])
+    assert.ok(bottomNav6.includes(str), `bottom-nav missing ${str}`);
+  const accountFlow6 = readFileSync("components/account-flow.tsx", "utf8");
+  assert.ok(accountFlow6.includes("/hakim/cases"),
+    "hakim account review row");
+  const notifFlow6 = readFileSync("components/notifications-flow.tsx", "utf8");
+  assert.ok(notifFlow6.includes('href="/hakim/cases"'),
+    "review queue row links to review");
 
   console.log("SMOKE OK");
 } finally {

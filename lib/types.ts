@@ -26,8 +26,37 @@ export interface WaselCase {
   beneficiaryAddress?: string | null;
   createdBy?: string;
   creatorName?: string;
+  // للحكيم بس: حالة هوية صاحب الحالة، وتقارير البحث، ولوحة الحجب
+  creatorIdentityStatus?: string | null;
+  hideName?: boolean;
+  hideContact?: boolean;
+  attachments?: CaseAttachment[];
+  verificationReports?: ResearcherReport[];
   extraDetails?: Record<string, string>;
   items?: CaseItem[];
+}
+
+// مرفق حالة بتصنيفه: Display صورة عرض قد تظهر للزوار، Evidence
+// مستند إثبات حساس للمختصين بس ولا غلاف أبدًا.
+export interface CaseAttachment {
+  id: string;
+  url: string;
+  fileName: string;
+  contentType: string;
+  uploadDate?: string;
+  kind: "Display" | "Evidence" | string;
+  isDefault?: boolean;
+  hasOriginal?: boolean;
+}
+
+export interface ResearcherReport {
+  id: string;
+  caseId: string;
+  researcherId: string;
+  fieldNotes: string;
+  isUrgent: boolean;
+  createdAt: string;
+  attachmentUrls?: string[];
 }
 
 // بند حالة عينية: الرد العام للزائر من غير معرّف، والرد الموثّق للمسجل

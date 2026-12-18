@@ -224,6 +224,78 @@ let researchCases = [
     beneficiaryContact: "01033333333", beneficiaryAddress: "طريق الترعة للاختبار",
     extraDetails: { familyMembers: "6" } },
 ];
+
+// حالة الدفعة 6: مراجعة حكيم وقرارات وصور وملاحظات وهوية صاحب حالة
+const hakimPendingId = "17171717-1717-1717-1717-171717171717";
+const hakimPending2Id = "18181818-1818-1818-1818-181818181818";
+const hakimPublishedId = "19191919-1919-1919-1919-191919191919";
+const hakimCreatorId = "20202020-2020-2020-2020-202020202020";
+const attDisplay1 = "21212121-2121-2121-2121-212121212121";
+const attDisplay2 = "22222222-2222-2222-2222-222222222222";
+const attEvidence1 = "23232323-2323-2323-2323-232323232323";
+let hakimCases = [
+  { ...waselCase, id: hakimPendingId, title: "مصاريف علاج شهري للمراجعة",
+    status: "Pending", targetAmount: 18000, collectedAmount: 0,
+    pledgedAmount: 0, remainingToPledge: 18000, donorsCount: 0,
+    isPublished: false, isAwaitingIdentity: true,
+    creatorName: "أم أحمد للاختبار", createdBy: hakimCreatorId,
+    creatorIdentityStatus: "Pending", hideName: false, hideContact: false,
+    beneficiaryContact: "01044444444", beneficiaryAddress: "شارع المدرسة للاختبار",
+    extraDetails: { beneficiaryName: "أم أحمد وأبناؤها", familyMembers: "5",
+      relationToCase: "أنا صاحب الحالة" },
+    attachments: [
+      { id: attDisplay1, url: "/uploads/cases/mock-display-1.jpg",
+        fileName: "صورة البيت.jpg", contentType: "image/jpeg",
+        kind: "Display", isDefault: true, hasOriginal: false },
+      { id: attDisplay2, url: "/uploads/cases/mock-display-2.jpg",
+        fileName: "صورة تانية.jpg", contentType: "image/jpeg",
+        kind: "Display", isDefault: false, hasOriginal: false },
+      { id: attEvidence1, url: "/uploads/evidence/mock-roshita.jpg",
+        fileName: "روشتة العلاج.jpg", contentType: "image/jpeg",
+        kind: "Evidence", isDefault: false, hasOriginal: false },
+    ],
+    attachmentUrls: ["/uploads/cases/mock-display-1.jpg",
+      "/uploads/cases/mock-display-2.jpg"],
+    verificationReports: [] },
+  { ...waselCase, id: hakimPending2Id, title: "بطانيات شتاء للمراجعة",
+    caseType: "PhysicalItem", status: "Pending", targetAmount: 0,
+    collectedAmount: 0, pledgedAmount: 0, remainingToPledge: 0,
+    donorsCount: 0, isPublished: false, isAwaitingIdentity: false,
+    creatorName: "أبو محمد للاختبار",
+    createdBy: "24242424-2424-2424-2424-242424242424",
+    creatorIdentityStatus: "Verified", hideName: false, hideContact: false,
+    beneficiaryContact: "01055555555", beneficiaryAddress: "حارة الجامع للاختبار",
+    extraDetails: { familyMembers: "6" },
+    items: [{ id: "25252525-2525-2525-2525-252525252525", name: "بطانية",
+      description: "", type: "PhysicalItem", targetAmount: 6,
+      pledgedAmount: 0, fulfilledAmount: 0, status: "Available" }],
+    attachments: [], attachmentUrls: [], verificationReports: [] },
+  { ...waselCase, id: hakimPublishedId, title: "عملية جراحية منشورة للاختبار",
+    caseType: "HospitalityType", status: "Published", targetAmount: 45000,
+    collectedAmount: 9000, pledgedAmount: 1000, remainingToPledge: 35000,
+    isPublished: true, isUrgent: false, isAwaitingIdentity: false,
+    creatorName: "أبو علي للاختبار",
+    createdBy: "26262626-2626-2626-2626-262626262626",
+    creatorIdentityStatus: "Verified", hideName: false, hideContact: false,
+    beneficiaryContact: "01066666666", beneficiaryAddress: "طريق الترعة للاختبار",
+    extraDetails: { familyMembers: "7" },
+    attachments: [], attachmentUrls: [], verificationReports: [] },
+];
+let hakimTimeline = [
+  { id: "27272727-2727-2727-2727-272727272727",
+    occurredAt: new Date(Date.now() - 3600000).toISOString(),
+    eventType: "CaseCreated", actorId: hakimCreatorId,
+    actorName: "أم أحمد للاختبار", actorRole: "GeneralUser",
+    fromStatus: null, toStatus: "Pending", summary: "وصل طلب الحالة",
+    data: null },
+];
+let pendingIdentities = [
+  { userId: hakimCreatorId, fullName: "أم أحمد للاختبار",
+    phoneNumber: "01044444444",
+    identityImageUrl: "/uploads/identity/mock-card.jpg",
+    identityImageContentType: "image/jpeg",
+    submittedAt: "2026-12-18T00:00:00Z" },
+];
 const authData = { token: "test-token", refreshToken: "test-refresh",
   fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
 
@@ -240,9 +312,13 @@ export function startMockApi(port = 4010) {
     if (p === "/api/cases" && req.method === "GET") {
       const sp = url.searchParams;
       const typeNum = { Monetary: 1, PhysicalItem: 2, DebtType: 3, HospitalityType: 4 };
-      let list = (sp.get("statuses") || "").includes("NeedsResearch")
-        ? researchCases.filter((c) => c.status === "NeedsResearch")
+      const wanted = (sp.get("statuses") || "").split(",").filter(Boolean);
+      const reviewWanted = wanted.some((w) =>
+        ["Pending", "NeedsResearch", "Researched", "UnableToResearch"].includes(w));
+      let list = reviewWanted
+        ? [...hakimCases, ...researchCases].filter((c) => wanted.includes(c.status))
         : allCases.filter((c) =>
+        (!wanted.length || wanted.includes(c.status)) &&
         (!sp.get("searchTerm") || (c.title + c.description).includes(sp.get("searchTerm"))) &&
         (!sp.get("categoryFilter") || typeNum[c.caseType] === Number(sp.get("categoryFilter"))) &&
         (sp.get("isUrgent") !== "true" || c.isUrgent));
@@ -517,6 +593,194 @@ export function startMockApi(port = 4010) {
           message: "الكمية أكبر من الجاهز للتسليم." });
       item.fulfilledAmount += qty;
       return send(res, 200, { isSuccess: true, data: true });
+    }
+
+    // الدفعة 6: حكيم — مراجعة وقرارات وصور وملاحظات وهوية
+    const hakimCaseMatch = p.match(/^\/api\/cases\/([0-9a-f-]{36})(?:\/(.+))?$/);
+    const hakimCase = hakimCaseMatch
+      ? [...hakimCases, ...researchCases].find((c) => c.id === hakimCaseMatch[1])
+      : null;
+    if (hakimCase && !hakimCaseMatch[2] && req.method === "GET"
+        && hakimCases.some((c) => c.id === hakimCase.id))
+      return send(res, 200, { isSuccess: true, data: hakimCase });
+    if (hakimCase && hakimCaseMatch[2] === "approve" && req.method === "PATCH") {
+      if (!["Pending", "Researched", "UnableToResearch"].includes(hakimCase.status))
+        return send(res, 200, { isSuccess: false,
+          message: "الحالة مش في مرحلة تسمح بالاعتماد." });
+      hakimCase.status = "Published"; hakimCase.isPublished = true;
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "reject" && req.method === "PATCH") {
+      const body = JSON.parse(raw || "{}");
+      if (!body.reason || body.reason.trim().length < 10)
+        return send(res, 200, { isSuccess: false,
+          message: "سبب الرفض لازم 10 حروف على الأقل." });
+      hakimCase.status = "Rejected"; hakimCase.rejectionReason = body.reason;
+      hakimCase.isPublished = false;
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "requestFieldResearch"
+        && req.method === "PATCH") {
+      // سلوك الباك إند الفعلي: من Pending/Researched بس
+      if (!["Pending", "Researched"].includes(hakimCase.status))
+        return send(res, 200, { isSuccess: false,
+          message: "طلب البحث مش متاح من حالة الطلب الحالية." });
+      hakimCase.status = "NeedsResearch";
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "publish" && req.method === "PATCH") {
+      const body = JSON.parse(raw || "{}");
+      if (hakimCase.status !== "Published")
+        return send(res, 200, { isSuccess: false,
+          message: "إيقاف النشر لحالة منشورة بس." });
+      hakimCase.isPublished = !!body.isPublished;
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "visibility" && req.method === "PATCH") {
+      const body = JSON.parse(raw || "{}");
+      hakimCase.hideName = !!body.hideName;
+      hakimCase.hideContact = !!body.hideContact;
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "urgency" && req.method === "PATCH") {
+      const body = JSON.parse(raw || "{}");
+      hakimCase.isUrgent = !!body.isUrgent;
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && !hakimCaseMatch[2] && req.method === "PATCH") {
+      const body = JSON.parse(raw || "{}");
+      if (body.title != null
+          && (!body.title.trim() || body.title.trim().length > 200))
+        return send(res, 200, { isSuccess: false,
+          message: "عنوان الحالة لازم من 1 ل200 حرف." });
+      if (body.description != null
+          && (!body.description.trim() || body.description.trim().length > 4000))
+        return send(res, 200, { isSuccess: false,
+          message: "قصة الحالة لازم من 1 ل4000 حرف." });
+      if (body.title != null) hakimCase.title = body.title;
+      if (body.description != null) hakimCase.description = body.description;
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "notes" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if (!body.note?.trim() || body.note.trim().length > 500)
+        return send(res, 400, { isSuccess: false,
+          message: "الملاحظة لازم من 1 ل500 حرف." });
+      hakimTimeline = [{
+        id: `28282828-2828-2828-2828-${String(hakimTimeline.length).padStart(12, "0")}`,
+        occurredAt: new Date().toISOString(), eventType: "CaseNoteAdded",
+        actorId: "29292929-2929-2929-2929-292929292929",
+        actorName: "الحكيم", actorRole: "Hakim",
+        fromStatus: null, toStatus: null, summary: body.note.trim(),
+        data: null }, ...hakimTimeline];
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "timeline" && req.method === "GET") {
+      const page = Number(url.searchParams.get("page") || 1);
+      const pageSize = Number(url.searchParams.get("pageSize") || 50);
+      const totalPages = Math.max(1, Math.ceil(hakimTimeline.length / pageSize));
+      return send(res, 200, { isSuccess: true,
+        data: hakimTimeline.slice((page - 1) * pageSize, page * pageSize),
+        totalCount: hakimTimeline.length, totalPages, pageNumber: page,
+        pageSize, hasPreviousPage: page > 1, hasNextPage: page < totalPages });
+    }
+    if (hakimCase && hakimCaseMatch[2] === "attachments" && req.method === "POST") {
+      const count = (raw.match(/name="files"/g) || []).length;
+      hakimCase.attachments = hakimCase.attachments ?? [];
+      if (!count || hakimCase.attachments.length + count > 10)
+        return send(res, 200, { isSuccess: false,
+          message: "الحد الأقصى 10 ملفات للحالة." });
+      for (let i = 0; i < count; i++) {
+        const id = `30303030-3030-3030-3030-${String(hakimCase.attachments.length + i).padStart(12, "0")}`;
+        hakimCase.attachments.push({ id,
+          url: `/uploads/cases/mock-added-${id.slice(-4)}.jpg`,
+          fileName: "صورة مضافة.jpg", contentType: "image/jpeg",
+          kind: "Display", isDefault: false, hasOriginal: false });
+      }
+      hakimCase.attachmentUrls = hakimCase.attachments
+        .filter((a) => a.kind !== "Evidence").map((a) => a.url);
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    const attMatch = hakimCaseMatch?.[2]?.match(
+      /^attachments\/([0-9a-f-]{36})(?:\/(default|kind|replace|original))?$/);
+    if (hakimCase && attMatch) {
+      hakimCase.attachments = hakimCase.attachments ?? [];
+      const att = hakimCase.attachments.find((a) => a.id === attMatch[1]);
+      if (!att) return send(res, 404, { isSuccess: false, message: "الصورة مش موجودة." });
+      if (!attMatch[2] && req.method === "DELETE") {
+        hakimCase.attachments = hakimCase.attachments.filter((a) => a.id !== att.id);
+        hakimCase.attachmentUrls = hakimCase.attachments
+          .filter((a) => a.kind !== "Evidence").map((a) => a.url);
+        return send(res, 200, { isSuccess: true, data: true });
+      }
+      if (attMatch[2] === "default" && req.method === "PATCH") {
+        if (att.kind === "Evidence")
+          return send(res, 400, { isSuccess: false,
+            message: "مستند الإثبات ما ينفعش يبقى غلاف." });
+        hakimCase.attachments.forEach((a) => { a.isDefault = a.id === att.id; });
+        hakimCase.defaultImageUrl = att.url;
+        return send(res, 200, { isSuccess: true, data: true });
+      }
+      if (attMatch[2] === "kind" && req.method === "PATCH") {
+        const body = JSON.parse(raw || "{}");
+        if (!["Display", "Evidence"].includes(body.kind))
+          return send(res, 400, { isSuccess: false,
+            message: "تصنيف المرفق لازم يكون Display أو Evidence." });
+        att.kind = body.kind;
+        if (body.kind === "Evidence") att.isDefault = false;
+        hakimCase.attachmentUrls = hakimCase.attachments
+          .filter((a) => a.kind !== "Evidence").map((a) => a.url);
+        return send(res, 200, { isSuccess: true, data: true });
+      }
+      if (attMatch[2] === "replace" && req.method === "POST") {
+        if (!raw.includes('name="file"'))
+          return send(res, 200, { isSuccess: false, message: "مفيش صورة في الطلب." });
+        att.hasOriginal = true;
+        att.url = att.url.replace(/\.jpg$/, "-blurred.jpg");
+        hakimCase.attachmentUrls = hakimCase.attachments
+          .filter((a) => a.kind !== "Evidence").map((a) => a.url);
+        return send(res, 200, { isSuccess: true, data: att.url });
+      }
+      if (attMatch[2] === "original" && req.method === "GET") {
+        if (!att.hasOriginal) return send(res, 404, { isSuccess: false });
+        res.writeHead(200, { "Content-Type": "image/jpeg" });
+        return res.end(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+      }
+    }
+    if (hakimCase && hakimCaseMatch[2] === "attachments/order"
+        && req.method === "PUT") {
+      const body = JSON.parse(raw || "{}");
+      const ids = body.attachmentIds ?? [];
+      const current = (hakimCase.attachments ?? []).map((a) => a.id);
+      if (ids.length !== current.length
+          || !current.every((id) => ids.includes(id)))
+        return send(res, 200, { isSuccess: false,
+          message: "الترتيب لازم يشمل كل صور الحالة." });
+      hakimCase.attachments = ids.map(
+        (id) => hakimCase.attachments.find((a) => a.id === id));
+      hakimCase.attachmentUrls = hakimCase.attachments
+        .filter((a) => a.kind !== "Evidence").map((a) => a.url);
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (p === "/api/users/identity/pending" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: pendingIdentities });
+    const identityReview = p.match(/^\/api\/users\/identity\/([0-9a-f-]{36})\/review$/);
+    if (identityReview && req.method === "POST") {
+      const found = pendingIdentities.find((x) => x.userId === identityReview[1]);
+      if (!found)
+        return send(res, 409, { isSuccess: false,
+          message: "الهوية دي مش بانتظار المراجعة." });
+      const body = JSON.parse(raw || "{}");
+      pendingIdentities = pendingIdentities.filter((x) => x.userId !== found.userId);
+      const owned = hakimCases.find((c) => c.createdBy === found.userId);
+      if (owned) {
+        owned.creatorIdentityStatus = body.approve ? "Verified" : "Rejected";
+        if (body.approve) owned.isAwaitingIdentity = false;
+      }
+      return send(res, 200, { isSuccess: true, data: {
+        userId: found.userId,
+        identityStatus: body.approve ? "Verified" : "Rejected",
+        rejectedReason: body.approve ? null : (body.reason ?? null) } });
     }
     // محاكاة تفاوض SignalR: العميل الحقيقي في المتصفح بس،
     // والسموك بيحاكي الأحداث على منطق الدفعة مباشرة
