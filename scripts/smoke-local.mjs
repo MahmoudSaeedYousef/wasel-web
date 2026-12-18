@@ -34,7 +34,13 @@ try {
                       "/researcher/13131313-1313-1313-1313-131313131313",
                       "/hakim/cases",
                       "/hakim/cases/17171717-1717-1717-1717-171717171717",
-                      "/hakim/donations"]) {
+                      "/hakim/donations",
+                      "/hakim/admin/users",
+                      "/hakim/admin/users/20202020-2020-2020-2020-202020202020?phone=01044444444",
+                      "/hakim/admin/settings",
+                      "/hakim/admin/settings/transfer-methods",
+                      "/hakim/admin/settings/test-exemptions",
+                      "/hakim/admin/logs"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
     const html = await res.text();
@@ -567,6 +573,125 @@ try {
   assert.ok(!pendingDons.some((d) => d.id === surp2),
     "refunded surplus left pending");
 
+
+  // الدفعة 8: عقود إدارة الحكيم على المحاكاة
+  console.log("== batch8 hakim admin contracts ==");
+  res = await fetch(`${API}/api/admin/users?pageNumber=1&pageSize=25`);
+  let adminUsersPage = await res.json();
+  assert.equal(adminUsersPage.totalCount, 5, "admin users total");
+  assert.equal(adminUsersPage.data[0].fullName, "أم أحمد للاختبار",
+    "admin users newest first");
+  res = await fetch(`${API}/api/admin/users?identityStatus=Pending&pageSize=1`);
+  adminUsersPage = await res.json();
+  // عقود الدفعة 6 وافقت على هوية أم أحمد قبلنا، فالطابور فاضي
+  assert.equal(adminUsersPage.totalCount, 0, "pending identity count");
+  res = await fetch(`${API}/api/admin/users?identityStatus=Rejected`);
+  assert.equal((await res.json()).data[0].suspensionReason,
+    "سبب تعطيل للاختبار", "rejected filter and suspension reason");
+  res = await fetch(`${API}/api/admin/users?identityStatus=NotSubmitted`);
+  assert.equal((await res.json()).totalCount, 1, "not-submitted filter");
+  res = await fetch(`${API}/api/admin/users?role=Researcher&sort=points`);
+  assert.equal((await res.json()).data[0].role, "Researcher",
+    "role filter");
+  res = await fetch(`${API}/api/admin/users?search=01055555555`);
+  assert.equal((await res.json()).totalCount, 1, "search by phone");
+  const researcherId = "21212121-2121-2121-2121-212121212121";
+  res = await fetch(`${API}/api/admin/users/${researcherId}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fullName: "باحث القرية للاختبار",
+      phoneNumber: "01055555555", role: "Hakim" }) });
+  assert.equal((await res.json()).data.role, "Hakim", "role promotion");
+  res = await fetch(`${API}/api/admin/users/${researcherId}/status`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ isActive: false, reason: "إيقاف اختبار" }) });
+  let statusBody = await res.json();
+  assert.equal(statusBody.data.isActive, false, "suspend user");
+  assert.equal(statusBody.data.suspensionReason, "إيقاف اختبار",
+    "suspension reason saved");
+  res = await fetch(`${API}/api/admin/users/${researcherId}/status`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ isActive: true, reason: null }) });
+  statusBody = await res.json();
+  assert.equal(statusBody.data.isActive, true, "reactivate user");
+  assert.equal(statusBody.data.suspensionReason, null, "reason cleared");
+  // هوية: قرار الدفعة 6 موثّق في قائمة المستخدمين والطابور فاضي
+  res = await fetch(`${API}/api/admin/users?identityStatus=Verified`);
+  assert.ok((await res.json()).data
+    .some((u) => u.fullName === "أم أحمد للاختبار"),
+    "identity approval reflected in users list");
+  // إعدادات واصل: 3 مفاتيح وحفظ واتساب بصيغتين
+  res = await fetch(`${API}/api/admin/settings/app`);
+  assert.equal((await res.json()).data.length, 4, "app settings keys");
+  res = await fetch(
+    `${API}/api/admin/settings/app/support.whatsappNumber`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value: "201111111111",
+        displayValue: "01111111111" }) });
+  assert.equal((await res.json()).isSuccess, true, "whatsapp setting save");
+  res = await fetch(`${API}/api/admin/settings/app/village.name`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value: "زاوية البقلي", displayValue: null }) });
+  assert.equal((await res.json()).isSuccess, true, "village setting save");
+  // مفتاح موقع التسليم
+  res = await fetch(`${API}/api/admin/settings/delivery-location-verification`);
+  assert.equal((await res.json()).data, true, "location switch default on");
+  res = await fetch(`${API}/api/admin/settings/delivery-location-verification`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: false }) });
+  assert.equal((await res.json()).data, false, "location switch off");
+  res = await fetch(`${API}/api/admin/settings/delivery-location-verification`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: true }) });
+  assert.equal((await res.json()).data, true, "location switch back on");
+  // طرق تحويل: إضافة إنستاباي وإيقاف وسجل تغيير، بلا حذف
+  res = await fetch(`${API}/api/admin/settings/transfer-methods`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: "InstaPay", number: "wasel@instapay",
+      recipientName: "واصل", displayOrder: 2, noteInstruction: "تبرع" }) });
+  const insta = (await res.json()).data;
+  assert.equal(insta.kind, "InstaPay", "instapay added");
+  res = await fetch(
+    `${API}/api/admin/settings/transfer-methods/${insta.id}/enabled`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isEnabled: false }) });
+  assert.equal((await res.json()).data.isEnabled, false, "method disabled");
+  res = await fetch(`${API}/api/admin/settings/transfer-methods/change-logs`);
+  const changeLogs = (await res.json()).data;
+  assert.ok(changeLogs.length >= 2 && changeLogs[0].old
+    && changeLogs[0].new.isEnabled === false,
+    "change log with before and after");
+  // استثناءات ومفتاح حدود: ردود مفكوكة بلا غلاف
+  res = await fetch(`${API}/api/admin/test-exemptions`);
+  assert.ok(Array.isArray(await res.json()), "exemptions bare array");
+  res = await fetch(`${API}/api/admin/test-exemptions`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "account",
+      accountIdentifier: "01055555555", label: "حساب اختبار" }) });
+  const exemption = await res.json();
+  assert.ok(exemption.preview.includes("•"), "account preview masked");
+  res = await fetch(`${API}/api/admin/test-exemptions/${exemption.id}`,
+    { method: "DELETE" });
+  assert.equal(res.status, 204, "exemption removed");
+  res = await fetch(`${API}/api/admin/rate-limit-settings`);
+  assert.equal((await res.json()).enabled, true, "rate limit default on");
+  res = await fetch(`${API}/api/admin/rate-limit-settings`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: false }) });
+  assert.equal((await res.json()).enabled, false, "rate limit off bare");
+  res = await fetch(`${API}/api/admin/rate-limit-settings`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: true }) });
+  assert.equal((await res.json()).enabled, true, "rate limit back on");
+  // سجل أخطاء: تصنيف وبحث مسار وتصفح
+  res = await fetch(`${API}/api/admin/logs?pageNumber=1&pageSize=25`);
+  let logsPage = await res.json();
+  assert.equal(logsPage.totalCount, 2, "error logs total");
+  assert.ok(logsPage.data[0].traceId, "log trace id");
+  res = await fetch(`${API}/api/admin/logs?category=BusinessFailure`);
+  assert.equal((await res.json()).totalCount, 1, "log category filter");
+  res = await fetch(`${API}/api/admin/logs?search=donations`);
+  assert.equal((await res.json()).totalCount, 1, "log path search");
+
   console.log("== source contract assertions ==");
 
   // الدفعة 7: عقود المصدر — تبرعات الحكيم
@@ -600,6 +725,46 @@ try {
   assert.ok(hakimFlow7.includes("HakimCaseDonations")
     && hakimFlow7.includes("/hakim/donations?tab=pledges"),
     "review capsule and case donations wired");
+
+  // الدفعة 8: عقود المصدر — إدارة الحكيم
+  const hakimAdmin = readFileSync("components/hakim-admin.tsx", "utf8");
+  for (const str of ["المستخدمون والباحثون", "مستني مراجعة الهوية",
+                     "باقي المستخدمين", "قبول الهوية؟", "تغيير الدور؟",
+                     "تعطيل حساب مستخدم؟", "سبب التعطيل",
+                     "صورة البطاقة — للحكيم بس",
+                     "/api/users/identity/", "/status"])
+    assert.ok(hakimAdmin.includes(str), `hakim-admin missing ${str}`);
+  assert.ok(!hakimAdmin.includes("deletion-preview")
+    && !hakimAdmin.includes("حذف الحساب نهائي"),
+    "final delete must stay hidden (decision)");
+  const hakimAdminSettings = readFileSync(
+    "components/hakim-admin-settings.tsx", "utf8");
+  for (const str of ["إعدادات واصل", "رقم واتساب الدعم", "طرق التحويل",
+                     "إنستاباي غير مضافة بعد", "ما سيظهر للمتبرع",
+                     "سجل التغييرات", "استثناءات التجربة",
+                     "قواعد الحظر والحدود متوقفة مؤقتا",
+                     "إيقاف قواعد الحظر والحدود؟",
+                     "إيقاف التحقق من موقع التسليم؟",
+                     "سجل الأخطاء", "canViewLogs",
+                     "الحساب ده مش مسموح له يفتح سجل الأخطاء",
+                     "الربط بملف اللوج"])
+    assert.ok(hakimAdminSettings.includes(str),
+      `hakim-admin-settings missing ${str}`);
+  const hakimAdminLib = readFileSync("lib/hakim-admin.ts", "utf8");
+  for (const str of ["/api/admin/users", "/api/admin/settings/app",
+                     "/api/admin/settings/transfer-methods",
+                     "change-logs", "/api/admin/test-exemptions",
+                     "/api/admin/rate-limit-settings",
+                     "delivery-location-verification", "/api/admin/logs",
+                     "fetchPendingIdentityCount"])
+    assert.ok(hakimAdminLib.includes(str),
+      `hakim-admin lib missing ${str}`);
+  const accountFlow8 = readFileSync("components/account-flow.tsx", "utf8");
+  for (const str of ["الإدارة", "/hakim/admin/users", "/hakim/admin/logs",
+                     "/hakim/admin/settings", "canViewLogs",
+                     "التحقق من موقع التسليم"])
+    assert.ok(accountFlow8.includes(str),
+      `account admin section missing ${str}`);
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
   for (const s of ["/api/donations/guest", "/api/donations/fund", "donation-queue",
                    "alreadyPaid", "queueEntryId", "Idempotency-Key",
