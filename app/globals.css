@@ -346,3 +346,23 @@ footer.site a{color:#fff;text-decoration:none}
 .timeline-event.note{background:#FFF9EC;border-radius:12px;padding-inline:10px}
 .timeline-icon{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#E4F2EC;color:#1E7A46;display:flex;align-items:center;justify-content:center;font-weight:800}
 .timeline-event.note .timeline-icon{background:#FFF3D6;color:#7A5A12}
+.admin-filters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:560px){.admin-filters{grid-template-columns:1fr 1fr}}
+.admin-user-list{display:flex;flex-direction:column;gap:10px}
+.admin-user-card{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;box-shadow:0 6px 20px rgba(18,59,66,.07);padding:14px 16px;text-decoration:none;color:#123B42}
+.admin-user-card.suspended{opacity:.62}
+.admin-user-card b{display:block;font-size:16px;line-height:1.45}
+.admin-user-card small{display:block;color:#5B6B70;font-size:13.5px;line-height:1.6}
+.admin-avatar{flex:0 0 auto;width:48px;height:48px;border-radius:50%;background:linear-gradient(180deg,#12879A,#0E6F7E);color:#fff;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800}
+.admin-user-badges{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 0 auto}
+.admin-user-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.admin-user-head b{display:block;font-size:18px}
+.admin-user-head small{display:block;color:#5B6B70}
+.admin-meta-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.admin-meta-grid span{color:#5B6B70;font-size:13.5px}
+.admin-meta-grid b{display:block;color:#123B42;font-size:16px;margin-top:2px}
+.admin-switch-row{display:flex;align-items:flex-start;gap:14px}
+.admin-switch-row b{display:block;font-size:16.5px}
+.admin-switch-row small{display:block;color:#5B6B70;font-size:13.5px;line-height:1.65;margin-top:3px}
+.admin-method-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.admin-log-row{width:100%;border:0;background:#fff;font-family:inherit;cursor:pointer}

@@ -379,6 +379,78 @@ let pendingIdentities = [
     identityImageContentType: "image/jpeg",
     submittedAt: "2026-12-18T00:00:00Z" },
 ];
+
+// الدفعة 8: إدارة الحكيم — مستخدمون وإعدادات وطرق تحويل واستثناءات وسجل
+let adminUsers = [
+  { id: hakimCreatorId, fullName: "أم أحمد للاختبار", phoneNumber: "01044444444",
+    role: "GeneralUser", identityStatus: "Pending", lastActiveAt: null,
+    suspensionReason: null, isActive: true, points: 0,
+    verifiedDeliveriesCount: 0, createdAt: "2026-12-17T00:00:00Z" },
+  { id: "21212121-2121-2121-2121-212121212121", fullName: "باحث القرية للاختبار",
+    phoneNumber: "01055555555", role: "Researcher", identityStatus: "Verified",
+    lastActiveAt: "2026-12-18T00:00:00Z", suspensionReason: null,
+    isActive: true, points: 120, verifiedDeliveriesCount: 9,
+    createdAt: "2026-12-01T00:00:00Z" },
+  { id: "22222222-2222-2222-2222-222222222222", fullName: "حساب موقوف للاختبار",
+    phoneNumber: "01066666666", role: "GeneralUser", identityStatus: "Rejected",
+    lastActiveAt: null, suspensionReason: "سبب تعطيل للاختبار",
+    isActive: false, points: 5, verifiedDeliveriesCount: 1,
+    createdAt: "2026-11-20T00:00:00Z" },
+  { id: "28282828-2828-2828-2828-282828282828", fullName: "حكيم للاختبار",
+    phoneNumber: "01088888888", role: "Hakim", identityStatus: "Verified",
+    lastActiveAt: "2026-12-18T00:00:00Z", suspensionReason: null,
+    isActive: true, points: 0, verifiedDeliveriesCount: 0,
+    createdAt: "2026-11-01T00:00:00Z" },
+  { id: "23232323-2323-2323-2323-232323232323", fullName: "مستخدم بلا هوية للاختبار",
+    phoneNumber: "01077777777", role: null, identityStatus: "NotSubmitted",
+    lastActiveAt: null, suspensionReason: null, isActive: true, points: 2,
+    verifiedDeliveriesCount: 0, createdAt: "2026-12-10T00:00:00Z" },
+];
+let appSettings = [
+  { key: "support.whatsappNumber", value: "201000000000", type: "String",
+    group: "Contact", description: null,
+    updatedAt: "2026-12-17T00:00:00Z", updatedBy: null },
+  { key: "support.whatsappDisplay", value: "01000000000", type: "String",
+    group: "Contact", description: null,
+    updatedAt: "2026-12-17T00:00:00Z", updatedBy: null },
+  { key: "village.name", value: "زاوية البقلي", type: "String",
+    group: "Identity", description: null,
+    updatedAt: "2026-12-17T00:00:00Z", updatedBy: null },
+  { key: "committee.name", value: "لجنة زكاة زاوية البقلي", type: "String",
+    group: "Identity", description: null,
+    updatedAt: "2026-12-17T00:00:00Z", updatedBy: null },
+];
+let transferMethods = [
+  { id: "33333333-3333-3333-3333-333333333333", kind: "VodafoneCash",
+    number: "01000000000", recipientName: "واصل", displayOrder: 1,
+    isEnabled: true, noteInstruction: null },
+];
+let transferChangeLogs = [];
+let testExemptions = [
+  { id: "24242424-2424-2424-2424-242424242424", type: "device",
+    label: "هاتف اختبار", preview: "a1b2c3d4",
+    createdAtUtc: "2026-12-18T00:00:00Z" },
+];
+let rateLimitEnabled = true;
+let deliveryLocationEnabled = true;
+let errorLogs = [
+  { id: 2, timeStamp: new Date().toISOString(), level: "Error",
+    traceId: "trace-mock-2", path: "/api/donations", method: "POST",
+    statusCode: 500, durationMs: 320, userId: null,
+    userRole: "GeneralUser", category: "Exception" },
+  { id: 1, timeStamp: new Date(Date.now() - 1800000).toISOString(),
+    level: "Warning", traceId: "trace-mock-1",
+    path: "/api/cases/mock/report", method: "POST", statusCode: 409,
+    durationMs: 95, userId: null, userRole: "Researcher",
+    category: "BusinessFailure" },
+];
+const paged = (items, pageNumber, pageSize) => ({
+  isSuccess: true,
+  data: items.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+  totalCount: items.length, pageNumber, pageSize,
+  totalPages: Math.max(1, Math.ceil(items.length / pageSize)),
+});
+
 const authData = { token: "test-token", refreshToken: "test-refresh",
   fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
 
@@ -855,6 +927,9 @@ export function startMockApi(port = 4010) {
           message: "الهوية دي مش بانتظار المراجعة." });
       const body = JSON.parse(raw || "{}");
       pendingIdentities = pendingIdentities.filter((x) => x.userId !== found.userId);
+      const adminTarget = adminUsers.find((u) => u.id === found.userId);
+      if (adminTarget)
+        adminTarget.identityStatus = body.approve ? "Verified" : "Rejected";
       const owned = hakimCases.find((c) => c.createdBy === found.userId);
       if (owned) {
         owned.creatorIdentityStatus = body.approve ? "Verified" : "Rejected";
@@ -976,6 +1051,208 @@ export function startMockApi(port = 4010) {
       res.writeHead(200, { "Content-Type": p.endsWith(".pdf")
         ? "application/pdf" : "image/jpeg" });
       return res.end("mock-receipt");
+    }
+
+    // الدفعة 8: إدارة الحكيم
+    if (p === "/api/admin/users" && req.method === "GET") {
+      const sp = url.searchParams;
+      let list = [...adminUsers];
+      if (sp.get("search")) {
+        const q = sp.get("search");
+        list = list.filter((u) => u.fullName.includes(q)
+          || u.phoneNumber.includes(q));
+      }
+      if (sp.get("role") === "none") list = list.filter((u) => !u.role);
+      else if (sp.get("role"))
+        list = list.filter((u) => u.role === sp.get("role"));
+      if (sp.get("status") === "active") list = list.filter((u) => u.isActive);
+      if (sp.get("status") === "inactive")
+        list = list.filter((u) => !u.isActive);
+      if (sp.get("identityStatus"))
+        list = list.filter((u) =>
+          u.identityStatus.toLowerCase()
+            === sp.get("identityStatus").toLowerCase());
+      const sort = sp.get("sort") || "newest";
+      if (sort === "oldest")
+        list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      else if (sort === "points") list.sort((a, b) => b.points - a.points);
+      else if (sort === "deliveries")
+        list.sort((a, b) =>
+          b.verifiedDeliveriesCount - a.verifiedDeliveriesCount);
+      else if (sort === "name")
+        list.sort((a, b) => a.fullName.localeCompare(b.fullName, "ar"));
+      else list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return send(res, 200, paged(list,
+        Number(sp.get("pageNumber") || 1), Number(sp.get("pageSize") || 25)));
+    }
+    const adminUserMatch = p.match(
+      /^\/api\/admin\/users\/([0-9a-f-]{36})(\/(status|role))?$/);
+    if (adminUserMatch) {
+      const target = adminUsers.find((u) => u.id === adminUserMatch[1]);
+      if (!target)
+        return send(res, 400, { isSuccess: false, message: "الحساب مش موجود." });
+      const body = JSON.parse(raw || "{}");
+      if (!adminUserMatch[2] && req.method === "PATCH") {
+        if (body.role && body.role !== target.role
+            && target.role === "Hakim"
+            && adminUsers.filter((u) => u.role === "Hakim" && u.isActive).length <= 1)
+          return send(res, 400, { isSuccess: false,
+            message: "آخر حكيم شغال ما يتغيّرش دوره." });
+        target.fullName = body.fullName ?? target.fullName;
+        target.phoneNumber = body.phoneNumber ?? target.phoneNumber;
+        if (body.role) target.role = body.role;
+        return send(res, 200, { isSuccess: true, data: target });
+      }
+      if (adminUserMatch[3] === "role" && req.method === "PUT") {
+        target.role = body.role;
+        return send(res, 200, { isSuccess: true, data: target });
+      }
+      if (adminUserMatch[3] === "status" && req.method === "PATCH") {
+        if (!body.isActive && target.role === "Hakim"
+            && adminUsers.filter((u) => u.role === "Hakim" && u.isActive).length <= 1)
+          return send(res, 400, { isSuccess: false,
+            message: "آخر حكيم شغال ما يتعطّلش." });
+        target.isActive = !!body.isActive;
+        target.suspensionReason = body.isActive ? null : (body.reason ?? null);
+        return send(res, 200, { isSuccess: true, data: target });
+      }
+    }
+    if (p === "/api/admin/settings/app" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: appSettings });
+    const appSettingMatch = p.match(/^\/api\/admin\/settings\/app\/(.+)$/);
+    if (appSettingMatch && req.method === "PUT") {
+      const key = decodeURIComponent(appSettingMatch[1]);
+      const body = JSON.parse(raw || "{}");
+      const setting = appSettings.find((x) => x.key === key);
+      if (!setting)
+        return send(res, 400, { isSuccess: false,
+          message: "المفتاح مش متاح للتعديل من هنا." });
+      if (key === "support.whatsappNumber") {
+        if (!/^[1-9]\d{7,14}$/.test(body.value ?? "")
+            || !body.displayValue)
+          return send(res, 400, { isSuccess: false,
+            message: "اكتب رقم واتساب بالصيغة الدولية من غير +، ورقم عرض مطابق له." });
+        const display = appSettings.find(
+          (x) => x.key === "support.whatsappDisplay");
+        if (display) display.value = body.displayValue;
+      }
+      setting.value = body.value;
+      setting.updatedAt = new Date().toISOString();
+      return send(res, 200, { isSuccess: true, data: setting });
+    }
+    if (p === "/api/admin/settings/delivery-location-verification") {
+      if (req.method === "GET")
+        return send(res, 200, { isSuccess: true, data: deliveryLocationEnabled });
+      if (req.method === "PUT") {
+        deliveryLocationEnabled = !!JSON.parse(raw || "{}").enabled;
+        return send(res, 200, { isSuccess: true, data: deliveryLocationEnabled });
+      }
+    }
+    if (p === "/api/admin/settings/transfer-methods" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: transferMethods });
+    if (p === "/api/admin/settings/transfer-methods/change-logs"
+        && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: transferChangeLogs });
+    if (p === "/api/admin/settings/transfer-methods" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if (!body.kind || !body.number)
+        return send(res, 400, { isSuccess: false,
+          message: "اكتب نوع الطريقة ورقمها." });
+      const method = {
+        id: `25252525-2525-2525-2525-${String(transferMethods.length + 1).padStart(12, "0")}`,
+        kind: body.kind, number: body.number,
+        recipientName: body.recipientName ?? null,
+        displayOrder: body.displayOrder ?? transferMethods.length + 1,
+        isEnabled: true, noteInstruction: body.noteInstruction ?? null,
+      };
+      transferMethods.push(method);
+      transferChangeLogs = [{
+        id: `26262626-2626-2626-2626-${String(transferChangeLogs.length + 1).padStart(12, "0")}`,
+        transferMethodId: method.id, action: "Created", actorId: null,
+        changedAt: new Date().toISOString(), old: null,
+        new: { kind: method.kind, number: method.number,
+          recipientName: method.recipientName,
+          noteInstruction: method.noteInstruction,
+          isEnabled: true, displayOrder: method.displayOrder },
+      }, ...transferChangeLogs];
+      return send(res, 200, { isSuccess: true, data: method });
+    }
+    const transferMatch = p.match(
+      /^\/api\/admin\/settings\/transfer-methods\/([0-9a-f-]{36})(\/enabled)?$/);
+    if (transferMatch) {
+      const method = transferMethods.find((m) => m.id === transferMatch[1]);
+      if (!method)
+        return send(res, 400, { isSuccess: false, message: "الطريقة مش موجودة." });
+      const body = JSON.parse(raw || "{}");
+      const before = { kind: method.kind, number: method.number,
+        recipientName: method.recipientName,
+        noteInstruction: method.noteInstruction,
+        isEnabled: method.isEnabled, displayOrder: method.displayOrder };
+      if (transferMatch[2] && req.method === "PATCH")
+        method.isEnabled = !!body.isEnabled;
+      else if (!transferMatch[2] && req.method === "PUT") {
+        method.kind = body.kind ?? method.kind;
+        method.number = body.number ?? method.number;
+        method.recipientName = body.recipientName ?? null;
+        method.displayOrder = body.displayOrder ?? method.displayOrder;
+        method.noteInstruction = body.noteInstruction ?? null;
+      } else return send(res, 404, { error: "not mocked", path: p });
+      transferChangeLogs = [{
+        id: `26262626-2626-2626-2626-${String(transferChangeLogs.length + 1).padStart(12, "0")}`,
+        transferMethodId: method.id, action: "Updated", actorId: null,
+        changedAt: new Date().toISOString(), old: before,
+        new: { kind: method.kind, number: method.number,
+          recipientName: method.recipientName,
+          noteInstruction: method.noteInstruction,
+          isEnabled: method.isEnabled, displayOrder: method.displayOrder },
+      }, ...transferChangeLogs];
+      return send(res, 200, { isSuccess: true, data: method });
+    }
+    if (p === "/api/admin/test-exemptions" && req.method === "GET")
+      return send(res, 200, testExemptions);
+    if (p === "/api/admin/test-exemptions" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if ((body.type === "device" && !body.fingerprint)
+          || (body.type === "account" && !body.accountIdentifier))
+        return send(res, 400, { isSuccess: false,
+          message: "اكتب معرّف الجهاز أو الحساب." });
+      const item = {
+        id: `27272727-2727-2727-2727-${String(testExemptions.length + 1).padStart(12, "0")}`,
+        type: body.type, label: body.label ?? "",
+        preview: body.type === "device"
+          ? String(body.fingerprint).slice(0, 8)
+          : String(body.accountIdentifier).replace(/^(\d{3})\d+(\d{2})$/, "$1••••••$2"),
+        createdAtUtc: new Date().toISOString(),
+      };
+      testExemptions.push(item);
+      return send(res, 200, item);
+    }
+    const exemptionMatch = p.match(
+      /^\/api\/admin\/test-exemptions\/([0-9a-f-]{36})$/);
+    if (exemptionMatch && req.method === "DELETE") {
+      const idx = testExemptions.findIndex((x) => x.id === exemptionMatch[1]);
+      if (idx < 0)
+        return send(res, 404, { isSuccess: false, message: "الاستثناء مش موجود." });
+      testExemptions.splice(idx, 1);
+      res.writeHead(204); return res.end();
+    }
+    if (p === "/api/admin/rate-limit-settings") {
+      if (req.method === "GET")
+        return send(res, 200, { enabled: rateLimitEnabled });
+      if (req.method === "PUT") {
+        rateLimitEnabled = !!JSON.parse(raw || "{}").enabled;
+        return send(res, 200, { enabled: rateLimitEnabled });
+      }
+    }
+    if (p === "/api/admin/logs" && req.method === "GET") {
+      const sp = url.searchParams;
+      let list = [...errorLogs];
+      if (sp.get("category"))
+        list = list.filter((l) => l.category === sp.get("category"));
+      if (sp.get("search"))
+        list = list.filter((l) => (l.path ?? "").includes(sp.get("search")));
+      return send(res, 200, paged(list,
+        Number(sp.get("pageNumber") || 1), Number(sp.get("pageSize") || 25)));
     }
     // محاكاة تفاوض SignalR: العميل الحقيقي في المتصفح بس،
     // والسموك بيحاكي الأحداث على منطق الدفعة مباشرة
