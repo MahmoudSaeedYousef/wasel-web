@@ -113,10 +113,11 @@ export default function NotificationsFlow() {
       </div>
 
       {hakimQueueCount > 0 && (
-        <div className="notice info">
+        <Link className="notice info" href="/hakim/cases"
+          style={{ display: "block", textDecoration: "none" }}>
           🔔 <b>طابور المراجعة:</b> {hakimQueueCount} بانتظار مراجعتك من
-          ساعة ما فتحت الموقع.
-        </div>
+          ساعة ما فتحت الموقع. افتح المراجعة ‹
+        </Link>
       )}
 
       {notifications.length === 0 ? (

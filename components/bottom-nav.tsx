@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
+import { fetchReviewNewCount, isHakimRole } from "@/lib/hakim";
 
 // شريط تنقل سفلي للموبايل والتابلت الصغير (تحت 860px) بنفس روح بار
 // التطبيق: كبسولة عائمة وزر «إضافة» بارز في النص، و«حسابي» خامسًا.
 // الباحث له شريط خاص زي التطبيق (قرار محمود): الرئيسية/مهامي بشارة
-// عدد/إضافة/الحالات/حسابي، و«أثري» من حسابي.
+// عدد/إضافة/الحالات/حسابي، و«أثري» من حسابي. والحكيم كمان (الدفعة 6):
+// الرئيسية/المراجعة بشارة الحالات الجديدة/إضافة/الحالات/حسابي.
 const iconProps = {
   viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
   strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round",
@@ -20,27 +22,30 @@ export default function BottomNav() {
   const { status, user } = useAuth();
   const { subscribe } = useRealtime();
   const researcher = status === "authenticated" && isResearcherRole(user?.role);
+  const hakim = status === "authenticated" && isHakimRole(user?.role);
   const [tasksCount, setTasksCount] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshCount = useCallback(() => {
-    if (!researcher) return;
-    void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
-  }, [researcher]);
+    if (researcher)
+      void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
+    if (hakim)
+      void fetchReviewNewCount().then((n) => { if (n !== null) setTasksCount(n); });
+  }, [researcher, hakim]);
 
   useEffect(() => { refreshCount(); }, [refreshCount, pathname]);
 
   // تحديث حي لشارة مهامي: أي تغيير حالة ممكن يدخّل حالة للبحث أو
   // يخرّجها، فبنعيد العد بصمت مجمّع.
   useEffect(() => {
-    if (!researcher) return;
+    if (!researcher && !hakim) return;
     return subscribe((e) => {
       if (!["CaseStatusChanged", "CaseResearchRequested", "CasePublished",
-            "CaseUpdated"].includes(e.eventType)) return;
+            "CaseUpdated", "CaseCreated"].includes(e.eventType)) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(refreshCount, 600);
     });
-  }, [researcher, subscribe, refreshCount]);
+  }, [researcher, hakim, subscribe, refreshCount]);
 
   const home = {
     href: "/", label: "الرئيسية", active: pathname === "/",
@@ -58,6 +63,11 @@ export default function BottomNav() {
     href: "/researcher", label: "مهامي", active: pathname.startsWith("/researcher"),
     icon: <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>,
   };
+  const review = {
+    href: "/hakim/cases", label: "المراجعة",
+    active: pathname.startsWith("/hakim"),
+    icon: <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.5 2.5 5-5.5" /></svg>,
+  };
   const account = {
     href: "/account", label: "حسابي",
     active: pathname.startsWith("/account") || pathname === "/login" || pathname === "/register",
@@ -69,7 +79,7 @@ export default function BottomNav() {
       <span className="tab-icon">
         {t.icon}
         {badge != null && badge > 0 && (
-          <span className="tab-badge" aria-label={`${badge} حالة مطلوب بحثها`}>
+          <span className="tab-badge" aria-label={hakim ? `${badge} حالة جديدة بانتظار المراجعة` : `${badge} حالة مطلوب بحثها`}>
             {badge > 99 ? "99+" : badge}
           </span>
         )}
@@ -81,7 +91,7 @@ export default function BottomNav() {
     <nav className="bottomnav" aria-label="التنقل الرئيسي">
       <div className="capsule">
         {render(home)}
-        {researcher ? render(tasks, tasksCount) : render(cases)}
+        {hakim ? render(review, tasksCount) : researcher ? render(tasks, tasksCount) : render(cases)}
         <Link href="/create-case" className={`tab create ${pathname === "/create-case" ? "active" : ""}`}
           title="اطلب مساعدة" aria-current={pathname === "/create-case" ? "page" : undefined}>
           <span className="plus">
@@ -91,7 +101,7 @@ export default function BottomNav() {
           </span>
           <span>إضافة</span>
         </Link>
-        {researcher ? render(cases) : render(my)}
+        {researcher || hakim ? render(cases) : render(my)}
         {render(account)}
       </div>
     </nav>

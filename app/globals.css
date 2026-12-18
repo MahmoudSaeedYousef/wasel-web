@@ -308,3 +308,41 @@ footer.site a{color:#fff;text-decoration:none}
 .staff-lock b{display:block;font-size:16.5px;color:#7A5A12}
 .staff-lock p{color:#3E5A60;margin-top:4px}
 .staff-lock-icon{flex:0 0 auto;font-size:22px}
+
+/* الحكيم (الدفعة 6): مراجعة وصور وملاحظات وسجل أحداث */
+.stage-count{background:#FFF3D6;color:#7A5A12;border-radius:999px;padding:0 9px;margin-inline-start:7px;font-size:13px;font-weight:800}
+.my-tabs button.sel .stage-count{background:#E2F0F1;color:#0E6F7E}
+.hakim-actions{display:flex;flex-direction:column;gap:10px;margin:20px 0}
+.hakim-actions .btn{width:100%}
+.attach-head{font-size:17px;margin:18px 0 4px}
+.attach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:12px 0}
+.attach-tile{position:relative;border:1.5px solid #E6EFEF;background:#F4FAFA;border-radius:14px;padding:0;cursor:pointer;font-family:inherit;overflow:hidden;display:flex;flex-direction:column;min-height:104px}
+.attach-tile:disabled{opacity:.55;cursor:not-allowed}
+.attach-img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.attach-lock{flex:1;display:flex;align-items:center;justify-content:center;font-size:30px;padding:18px 0}
+.attach-name{display:block;padding:7px 9px;font-size:12.5px;color:#3E5A60;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+.attach-cover{position:absolute;top:7px;inset-inline-start:7px}
+.attach-loading{display:block;width:100%;aspect-ratio:4/3;background:#E6EFEF}
+.attach-missing{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;color:#5B7A80;font-size:13px;padding:8px;text-align:center}
+.attach-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.attach-actions .btn{flex:1;min-width:140px}
+.sheet-menu{display:flex;flex-direction:column}
+.sheet-menu>button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;border-bottom:1px solid #E6EFEF;background:#fff;font-family:inherit;font-size:16px;font-weight:600;color:#123B42;padding:14px 6px;cursor:pointer;text-align:start}
+.sheet-menu>button:last-child{border-bottom:0}
+.sheet-menu>button.danger{color:#B3261E}
+.sheet-menu>button:disabled{opacity:.55;cursor:not-allowed}
+.order-row{display:flex;align-items:center;gap:10px;border:1.5px solid #E6EFEF;border-radius:14px;padding:8px 12px;margin-bottom:10px;background:#fff}
+.order-thumb{width:56px;height:44px;object-fit:cover;border-radius:10px;flex:0 0 auto}
+.order-move{flex:0 0 auto;width:38px;height:38px;border-radius:11px;border:1.5px solid #C9DDDE;background:#fff;color:#0E6F7E;font-size:17px;cursor:pointer;font-family:inherit}
+.order-move:disabled{opacity:.4;cursor:not-allowed}
+.order-handle{flex:0 0 auto;color:#5B7A80;font-size:19px;cursor:grab}
+.blur-canvas{width:100%;border-radius:14px;display:block;touch-action:none;background:#E6EFEF}
+.sheet-tall{max-height:86vh;overflow-y:auto}
+.timeline-day{font-weight:800;color:#0E6F7E;margin:16px 0 8px}
+.timeline-event{display:flex;align-items:flex-start;gap:12px;padding:11px 4px;border-bottom:1px solid #E6EFEF}
+.timeline-event:last-child{border-bottom:0}
+.timeline-event b{display:block;font-size:15.5px;line-height:1.55}
+.timeline-event small{display:block;color:#5B7A80;font-size:13.5px;margin-top:2px;line-height:1.6}
+.timeline-event.note{background:#FFF9EC;border-radius:12px;padding-inline:10px}
+.timeline-icon{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#E4F2EC;color:#1E7A46;display:flex;align-items:center;justify-content:center;font-weight:800}
+.timeline-event.note .timeline-icon{background:#FFF3D6;color:#7A5A12}
