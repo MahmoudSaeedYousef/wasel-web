@@ -6,7 +6,8 @@ import { useAuth } from "@/lib/auth";
 import { logout } from "@/lib/client";
 import { GuestGate, ProfileCard, useProfile, useSupportWhatsApp } from "./account-shared";
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
-import { fetchReviewNewCount, isHakimRole } from "@/lib/hakim";
+import { isHakimRole } from "@/lib/hakim";
+import { fetchHakimQueueCounts } from "@/lib/hakim-donations";
 
 function Row({ href, icon, title, sub, danger, count }: {
   href: string; icon: string; title: string; sub: string; danger?: boolean;
@@ -32,13 +33,19 @@ export default function AccountFlow() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [tasksCount, setTasksCount] = useState<number | null>(null);
+  const [donationsCount, setDonationsCount] = useState<number | null>(null);
   const researcher = isResearcherRole(profile?.role);
   const hakim = isHakimRole(profile?.role);
   useEffect(() => {
     if (researcher)
       void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
     if (hakim)
-      void fetchReviewNewCount().then((n) => { if (n !== null) setTasksCount(n); });
+      void fetchHakimQueueCounts().then((c) => {
+        if (c.newCases !== null) setTasksCount(c.newCases);
+        if (c.pendingDonations !== null || c.pendingPledges !== null)
+          setDonationsCount((c.pendingDonations ?? 0)
+            + (c.pendingPledges ?? 0));
+      });
   }, [researcher, hakim]);
 
   if (status === "loading") return <div className="panel">بنحمّل حسابك…</div>;
@@ -63,6 +70,10 @@ export default function AccountFlow() {
             {hakim && (
               <Row href="/hakim/cases" icon="✓" title="المراجعة"
                 sub="حالات بانتظار قرارك" count={tasksCount} />
+            )}
+            {hakim && (
+              <Row href="/hakim/donations" icon="🎁" title="التبرعات"
+                sub="تبرعات وتعهدات بانتظار قرارك" count={donationsCount} />
             )}
             {researcher && (
               <Row href="/researcher" icon="🧭" title="مهامي"

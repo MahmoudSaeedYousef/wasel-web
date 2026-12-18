@@ -5,13 +5,15 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
-import { fetchReviewNewCount, isHakimRole } from "@/lib/hakim";
+import { isHakimRole } from "@/lib/hakim";
+import { fetchHakimBadgeCount } from "@/lib/hakim-donations";
 
 // شريط تنقل سفلي للموبايل والتابلت الصغير (تحت 860px) بنفس روح بار
 // التطبيق: كبسولة عائمة وزر «إضافة» بارز في النص، و«حسابي» خامسًا.
 // الباحث له شريط خاص زي التطبيق (قرار محمود): الرئيسية/مهامي بشارة
 // عدد/إضافة/الحالات/حسابي، و«أثري» من حسابي. والحكيم كمان (الدفعة 6):
-// الرئيسية/المراجعة بشارة الحالات الجديدة/إضافة/الحالات/حسابي.
+// الرئيسية/المراجعة بشارة مجمعة (حالات جديدة وتبرعات وتعهدات
+// معلقة زي التطبيق)/إضافة/الحالات/حسابي.
 const iconProps = {
   viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
   strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round",
@@ -30,7 +32,7 @@ export default function BottomNav() {
     if (researcher)
       void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
     if (hakim)
-      void fetchReviewNewCount().then((n) => { if (n !== null) setTasksCount(n); });
+      void fetchHakimBadgeCount().then((n) => { if (n !== null) setTasksCount(n); });
   }, [researcher, hakim]);
 
   useEffect(() => { refreshCount(); }, [refreshCount, pathname]);
@@ -41,7 +43,10 @@ export default function BottomNav() {
     if (!researcher && !hakim) return;
     return subscribe((e) => {
       if (!["CaseStatusChanged", "CaseResearchRequested", "CasePublished",
-            "CaseUpdated", "CaseCreated"].includes(e.eventType)) return;
+            "CaseUpdated", "CaseCreated", "DonationPendingCreated",
+            "DonationVerified", "DonationRejected", "PledgeCreated",
+            "PledgeAccepted", "PledgeRejected",
+            "PledgeCancelled"].includes(e.eventType)) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(refreshCount, 600);
     });
@@ -79,7 +84,7 @@ export default function BottomNav() {
       <span className="tab-icon">
         {t.icon}
         {badge != null && badge > 0 && (
-          <span className="tab-badge" aria-label={hakim ? `${badge} حالة جديدة بانتظار المراجعة` : `${badge} حالة مطلوب بحثها`}>
+          <span className="tab-badge" aria-label={hakim ? `${badge} بانتظار مراجعتك` : `${badge} حالة مطلوب بحثها`}>
             {badge > 99 ? "99+" : badge}
           </span>
         )}
