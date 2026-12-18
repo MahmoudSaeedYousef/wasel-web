@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiFetch } from "@/lib/client";
+import { apiFetch, protectedFilePath } from "@/lib/client";
 import { hakimAction, jsonInit } from "@/lib/hakim";
 import type { CaseAttachment } from "@/lib/types";
 
@@ -15,8 +15,7 @@ export function ProtectedImage({ url, alt, className }: {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true; let objectUrl: string | null = null;
-    const path = url.startsWith("http") ? new URL(url).pathname : url;
-    apiFetch(path)
+    apiFetch(protectedFilePath(url))
       .then(async (r) => (r.ok ? r.blob() : null))
       .then((blob) => {
         if (!alive) return;
@@ -465,8 +464,7 @@ function BlurSheet({ caseId, att, onCancel, onDone }: {
 
   useEffect(() => {
     let alive = true; let objectUrl: string | null = null;
-    const path = att.url.startsWith("http") ? new URL(att.url).pathname : att.url;
-    apiFetch(path)
+    apiFetch(protectedFilePath(att.url))
       .then(async (r) => (r.ok ? r.blob() : null))
       .then((blob) => {
         if (!alive) return;
