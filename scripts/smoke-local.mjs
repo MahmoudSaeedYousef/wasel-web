@@ -66,7 +66,7 @@ try {
                      ".case-owner{grid-area:owner;min-width:0}",
                      ".case-side{grid-area:side;position:sticky;top:20px",
                      ".case-amounts .amt b{font-size:23px}",
-                     ".case-download{grid-area:download;max-width:none"])
+                     ".case-page .case-download{grid-area:download;justify-self:stretch;width:100%;max-width:none"])
     assert.ok(caseCss.includes(str), `case desktop layout missing ${str}`);
   const home = await (await fetch(WEB)).text();
   assert.ok(home.includes("حالة اختبار محلية"), "home renders mock case");
@@ -1435,8 +1435,8 @@ try {
     "top share buttons must be removed, bottom share stays");
   assert.ok(ownerGateSrc.includes("مشاركة الحالة") && ownerGateSrc.includes("حالاتي"),
     "bottom share beside my-cases must stay");
-  assert.ok(src9("app/globals.css").includes(".case-download{grid-area:download;max-width:none;margin:20px 0 0;display:flex;justify-content:center"),
-    "download banner must center on desktop");
+  assert.ok(src9("app/globals.css").includes(".case-page .case-download{grid-area:download;justify-self:stretch;width:100%;max-width:none;margin:20px 0 0;display:flex;justify-content:center"),
+    "download banner must span both columns with centered content on desktop");
   const cssHakim = src9("app/globals.css");
   for (const str of [".hakim-case-grid{display:grid;grid-template-columns:1.55fr 1fr",
                      ".hakim-case-side{position:sticky;top:18px",
