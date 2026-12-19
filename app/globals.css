@@ -332,10 +332,10 @@ footer.site a{color:#fff;text-decoration:none}
 .hakim-case-side .amounts{gap:10px}
 .hakim-case-side .amt{padding:14px 6px;font-size:13px}
 .hakim-case-side .amt b{font-size:22px}
-.hakim-bar{height:10px;background:#E6EFEF;border-radius:99px;overflow:hidden;display:flex;direction:ltr;margin-top:14px}
-.hakim-bar i{display:block;height:100%}
-.hakim-bar .confirmed{background:#0E6F7E}
-.hakim-bar .pledge{background:repeating-linear-gradient(45deg,#E3B95C 0 6px,#F0D08A 6px 12px)}
+.hakim-progress{height:10px;background:#E6EFEF;border-radius:99px;overflow:hidden;display:flex;direction:ltr;margin-top:14px}
+.hakim-progress i{display:block;height:100%}
+.hakim-progress .confirmed{background:#0E6F7E}
+.hakim-progress .pledge{background:repeating-linear-gradient(45deg,#E3B95C 0 6px,#F0D08A 6px 12px)}
 .hakim-legend{display:flex;gap:14px;font-size:12.5px;color:#3E5A60;margin-top:8px;flex-wrap:wrap}
 .hakim-legend i{display:inline-block;width:14px;height:9px;border-radius:99px;vertical-align:middle;margin-left:5px}
 .hakim-legend .confirmed{background:#0E6F7E}
@@ -426,12 +426,18 @@ footer.site a{color:#fff;text-decoration:none}
 .case-download p{margin:0 0 12px}
 @media (min-width:861px){
   .case-page{display:grid;grid-template-columns:1.55fr 1fr;column-gap:22px;align-items:start;
-    grid-template-areas:"back back" "hakim hakim" "head actions" "media side" "story side" "contrib side" "download download"}
+    grid-template-areas:"back back" "hakim hakim" "head head" "actions actions" "owner owner" "media side" "story side" "contrib side" "download download"}
   .case-back{grid-area:back}
   .case-hakim{grid-area:hakim}
   .case-head{grid-area:head;min-width:0}
   .case-title{font-size:36px;line-height:1.35}
-  .case-page .case-actions{grid-area:actions;margin:0;align-self:end;justify-content:flex-end}
+  .case-page .case-actions{grid-area:actions;margin:14px 0 0;justify-content:flex-start;flex-wrap:nowrap}
+  .case-page .case-actions .share-row{flex-wrap:nowrap}
+  .case-page .case-actions .btn,.case-page .case-actions .fav-btn{white-space:nowrap}
+  .case-owner{grid-area:owner;min-width:0}
+  .case-owner:empty{display:none}
+  .case-owner .owner-strip{margin:16px 0 0}
+  .case-hakim .hakim-bar{margin:0}
   .case-media{grid-area:media;min-width:0;margin-top:18px}
   .case-story{grid-area:story;background:#fff;border-radius:20px;box-shadow:0 6px 20px rgba(18,59,66,.07);padding:24px;margin-top:18px}
   .case-story p:last-child{margin-bottom:0}
@@ -743,3 +749,4 @@ footer.site a{color:#fff;text-decoration:none}
   .stats.stats-4 .stat{padding:16px 10px}
   .stats.stats-4 .stat b{font-size:23px}
 }
+
