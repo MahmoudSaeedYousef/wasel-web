@@ -5,7 +5,6 @@ import { PURPOSE_LABEL } from "@/lib/types";
 import { egp, transferMethodLabel } from "@/lib/format";
 import { API_BASE } from "@/lib/api";
 import { apiFetch, deviceId, getToken } from "@/lib/client";
-import { useAuth } from "@/lib/auth";
 import SurplusChoice from "./surplus-choice";
 import { useDebouncedRefresh } from "@/lib/realtime";
 import { CopyButton } from "./share-actions";
@@ -45,6 +44,22 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   const [activeSecondsLeft, setActiveSecondsLeft] = useState<number | null>(null);
   const [paidMode, setPaidMode] = useState(covered);
   const [whatsApp, setWhatsApp] = useState<string | null>(null);
+  const [purposeOpen, setPurposeOpen] = useState(false);
+  const purposeWrapRef = useRef<HTMLDivElement | null>(null);
+  // قائمة الغرض على الموبايل تتقفل بالضغط براها أو بزر الهروب
+  useEffect(() => {
+    if (!purposeOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (!purposeWrapRef.current?.contains(e.target as Node)) setPurposeOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPurposeOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [purposeOpen]);
   useEffect(() => { void supportWhatsApp().then(setWhatsApp); }, []);
   const submitting = useRef(false);
   const joining = useRef(false);
@@ -52,7 +67,6 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   const joinedEntryRef = useRef<string | null>(null);
   const resultRef = useRef(false);
 
-  const { status: authStatus } = useAuth();
   const method = methods.find((m) => m.id === methodId);
   const remaining = queue?.remainingAmount ?? waselCase?.remainingToPledge ?? Infinity;
   const amt = Number(amount);
@@ -361,7 +375,7 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
               <div className="field">
                 <label htmlFor="amount">{paidMode ? "المبلغ اللي حوّلته بالجنيه" : "المبلغ بالجنيه"}</label>
                 {!paidMode && (
-                  <div className="chips">
+                  <div className="chips chips-amount">
                     {[50, 100, 200, 500].map((v) => (
                       <button key={v} type="button" className={`chip ${amt === v ? "sel" : ""}`} onClick={() => setAmount(String(v))}>{v}</button>
                     ))}
@@ -371,25 +385,49 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder={paidMode ? "مثال: 200" : "أو اكتب مبلغ تاني"} />
               </div>
-              <div className="field">
-                <label>تصنيف تبرعك: {PURPOSE_LABEL[purpose]}</label>
-                <div className="chips">
-                  {purposes.map((v) => (
-                    <button key={v} type="button" className={`chip ${purpose === v ? "sel" : ""}`} onClick={() => setPurpose(v)}>{PURPOSE_LABEL[v]}</button>
-                  ))}
+              <div className="field purpose-field">
+                {/* الشاشة الكبيرة: كبسولات ظاهرة كلها زي ما هي */}
+                <div className="purpose-chips">
+                  <label>الغرض من التبرع</label>
+                  <div className="chips">
+                    {purposes.map((v) => (
+                      <button key={v} type="button" className={`chip ${purpose === v ? "sel" : ""}`} onClick={() => setPurpose(v)}>{PURPOSE_LABEL[v]}</button>
+                    ))}
+                  </div>
+                </div>
+                {/* الموبايل: سطر واحد، العنوان في جهة والقيمة بشكل رابط
+                    وسهم نازل في الجهة المقابلة، وبلا سطر تحتها */}
+                <div className="purpose-row">
+                  <span className="purpose-label" id="purpose-label">الغرض من التبرع</span>
+                  <div className="purpose-menu-wrap" ref={purposeWrapRef}>
+                    <button type="button" className="purpose-link" aria-haspopup="listbox"
+                      aria-expanded={purposeOpen} aria-labelledby="purpose-label purpose-value"
+                      onClick={() => setPurposeOpen(!purposeOpen)}>
+                      <span id="purpose-value">{PURPOSE_LABEL[purpose]}</span>
+                      <svg className="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </button>
+                    {purposeOpen && (
+                      <div className="purpose-menu" role="listbox" aria-label="اختيارات الغرض من التبرع">
+                        {purposes.map((v) => (
+                          <button key={v} type="button" role="option" aria-selected={purpose === v}
+                            className={purpose === v ? "sel" : ""}
+                            onClick={() => { setPurpose(v); setPurposeOpen(false); }}>
+                            {PURPOSE_LABEL[v]}
+                            {purpose === v && <span className="tick">✓</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-              <p className="donate-nopercent">
-                ✓ مفيش نسبة بتتاخد من تبرعك
-                {authStatus === "guest" ? "، وتقدر تتبرع من غير حساب" : ""}
-              </p>
             </div>
           </div>
 
           <div className="donate-step">
             <span className="step-num" aria-hidden="true">٢</span>
             <div className="step-body">
-              <h3>وسيلة التحويل</h3>
+              <h3>اختر طريقة الدفع</h3>
               {methods.length === 0 && !methodsError ? (
                 <div className="notice warn">
                   <b>مفيش وسيلة تحويل ظاهرة دلوقتي.</b><br />
@@ -408,8 +446,7 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
                 </div>
               ) : (
                 <div className="field">
-                  <label htmlFor="method">اختار وسيلة التحويل</label>
-                  <select id="method" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
+                  <select id="method" aria-label="اختر طريقة الدفع" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
                     {methods.length === 0 && <option value="">مفيش وسيلة تحويل ظاهرة دلوقتي</option>}
                     {methods.map((m) => <option key={m.id} value={m.id}>{transferMethodLabel(m.kind)}</option>)}
                   </select>
