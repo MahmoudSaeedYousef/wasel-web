@@ -1236,6 +1236,16 @@ try {
     assert.ok(hakimFlow.includes(str), `hakim-flow missing ${str}`);
   assert.ok(!hakimFlow.includes("حذف الحالة"),
     "case delete button stays hidden until server setting opens");
+  // محاور المراجعة الثلاثة جوه الصفحة (تحسين فلاتر، قرار محمود 2026-12-19)
+  for (const str of ["محاور المراجعة", "الحالات", "التبرعات", "التعهدات",
+                     "HakimPendingReview"])
+    assert.ok(hakimFlow.includes(str), `review axes missing ${str}`);
+  assert.ok(!hakimFlow.includes('href="/hakim/donations?tab='),
+    "review axes must open inline, not link out");
+  const hakimDonationsSrc = readFileSync(
+    "components/hakim-donations.tsx", "utf8");
+  assert.ok(hakimDonationsSrc.includes("export function HakimPendingReview"),
+    "pending review component exported");
   const hakimImages = readFileSync("components/hakim-images.tsx", "utf8");
   for (const str of ["صور العرض", "مستندات الإثبات — للمراجعة بس",
                      "لا تظهر للزوار أبدًا، ولا تستخدم صورة غلاف للحالة.",
