@@ -15,7 +15,7 @@ import {
 } from "@/lib/hakim";
 import { GuestGate } from "./account-shared";
 import { HakimAttachments, ProtectedImage } from "./hakim-images";
-import { HakimCaseDonations } from "./hakim-donations";
+import { HakimCaseDonations, HakimPendingReview } from "./hakim-donations";
 import { fetchHakimQueueCounts } from "@/lib/hakim-donations";
 
 // منظور الحكيم (الدفعة 6) بنصوص التطبيق وروح المعاينة المعتمدة وقرارات
@@ -51,6 +51,7 @@ const LIVE_EVENTS = ["CaseStatusChanged", "CaseResearchRequested",
 export function HakimReviewFlow() {
   const { allowed } = useHakimGate();
   const { subscribe } = useRealtime();
+  const [axis, setAxis] = useState<"cases" | "donations" | "pledges">("cases");
   const [stage, setStage] = useState<ReviewStage>("Pending");
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [items, setItems] = useState<WaselCase[]>([]);
@@ -132,20 +133,33 @@ export function HakimReviewFlow() {
       <p className="section-sub">
         {totalAll > 0 ? `${totalAll} حالة بانتظار المراجعة` : "حالات بانتظار المراجعة"}
       </p>
-      <div className="chips" style={{ marginBottom: 14 }}>
-        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pending">
-          التبرعات{donationCounts.pending != null
-            ? ` · ${donationCounts.pending}` : ""}
-        </Link>
-        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pledges">
-          تعهدات بانتظار المراجعة{donationCounts.pledges != null
-            ? ` · ${donationCounts.pledges}` : ""}
-        </Link>
-        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pending">
-          تبرعات بانتظار المراجعة{donationCounts.pending != null
-            ? ` · ${donationCounts.pending}` : ""}
-        </Link>
+      <div className="my-tabs" role="tablist" aria-label="محاور المراجعة">
+        <button type="button" role="tab" aria-selected={axis === "cases"}
+          className={axis === "cases" ? "sel" : ""}
+          onClick={() => setAxis("cases")}>
+          الحالات
+          {totalAll > 0 && <span className="stage-count">{totalAll}</span>}
+        </button>
+        <button type="button" role="tab" aria-selected={axis === "donations"}
+          className={axis === "donations" ? "sel" : ""}
+          onClick={() => setAxis("donations")}>
+          التبرعات
+          {donationCounts.pending != null && donationCounts.pending > 0 && (
+            <span className="stage-count">{donationCounts.pending}</span>)}
+        </button>
+        <button type="button" role="tab" aria-selected={axis === "pledges"}
+          className={axis === "pledges" ? "sel" : ""}
+          onClick={() => setAxis("pledges")}>
+          التعهدات
+          {donationCounts.pledges != null && donationCounts.pledges > 0 && (
+            <span className="stage-count">{donationCounts.pledges}</span>)}
+        </button>
       </div>
+      {axis !== "cases" && (
+        <HakimPendingReview axis={axis}
+          onChanged={() => void loadDonationCounts()} />
+      )}
+      {axis === "cases" && (<>
       <div className="my-tabs" role="tablist" aria-label="مراحل المراجعة">
         {REVIEW_STAGES.map((s) => (
           <button key={s.status} type="button" role="tab"
@@ -216,6 +230,7 @@ export function HakimReviewFlow() {
             }}>التالي</button>
         </div>
       )}
+      </>)}
     </div>
   );
 }
