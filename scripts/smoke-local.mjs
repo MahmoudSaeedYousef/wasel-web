@@ -67,7 +67,10 @@ try {
     assert.ok(caseCss.includes(str), `case desktop layout missing ${str}`);
   const home = await (await fetch(WEB)).text();
   assert.ok(home.includes("حالة اختبار محلية"), "home renders mock case");
-  assert.ok(home.includes("مفيش نسبة"), "home shows no-percentage promise");
+  // قرار محمود 2026-12-19: النصوص دي اتشالت من الرئيسية والفوتر في كل الأحوال
+  for (const gone of ["تبرع من المتصفح على طول", "نفس خطوات التطبيق بالظبط",
+                      "مصاريف التشغيل منفصلة", 'class="trust"'])
+    assert.ok(!home.includes(gone), `home must not show removed text: ${gone}`);
   // الدفعة 0: شريط سفلي بـ«حسابي»، بطاقة صادقة من غير «اتجمع»،
   // ومسار «أتممت الدفع بالفعل» ظاهر في الحالة مكتملة التعهدات
   assert.ok(home.includes("bottomnav") && home.includes("حسابي"),
@@ -95,7 +98,8 @@ try {
   const headerAuthSrc = readFileSync("components/header-auth.tsx", "utf8");
   assert.ok(globalsCss.includes(".brand img{width:44px;height:44px}")
     && globalsCss.includes(".brand .name{font-size:27px}")
-    && globalsCss.includes(".bell{width:44px;height:44px;margin-inline-start:auto}")
+    && globalsCss.includes(".bell{width:44px;height:44px}")
+    && globalsCss.includes(".header-actions{display:flex;align-items:center;gap:10px;margin-inline-start:auto}")
     && globalsCss.includes(".header-auth{display:none}")
     && globalsCss.includes(".header-login{height:44px"),
     "mobile header harmony rules missing");

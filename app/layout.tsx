@@ -53,14 +53,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/create-case">اطلب مساعدة</Link>
               <Link href="/my">أثري</Link>
             </nav>
-            <NotificationBell />
-            <HeaderAuth />
+            <div className="header-actions">
+              <NotificationBell />
+              <HeaderAuth />
+            </div>
           </div>
         </header>
         <main>{children}</main>
         <footer className="site">
           <div className="wrap">
-            <div><b style={{ color: "#fff" }}>واصل</b> — تحت إشراف {settings?.committeeName ?? "لجنة زكاة زاوية البقلي"}<br />مفيش نسبة بتتاخد من تبرعك، ومصاريف التشغيل منفصلة.</div>
+            <div><b style={{ color: "#fff" }}>واصل</b> — تحت إشراف {settings?.committeeName ?? "لجنة زكاة زاوية البقلي"}</div>
             <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
               <Link href="/how-it-works">كيف يعمل واصل؟</Link>
               <Link href="/legal">الخصوصية والشروط</Link>
