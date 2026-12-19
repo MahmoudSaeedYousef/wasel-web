@@ -13,17 +13,17 @@ export default function HeaderAuth() {
   const [busy, setBusy] = useState(false);
 
   if (status === "loading") {
-    return <span className="btn btn-ghost" aria-hidden="true" style={{ visibility: "hidden" }}>سجّل دخول</span>;
+    return <span className="btn btn-ghost header-login" aria-hidden="true" style={{ visibility: "hidden" }}>سجّل دخول</span>;
   }
   if (status === "guest") {
-    return <Link className="btn btn-ghost" href={`/login?returnTo=${encodeURIComponent(pathname)}`}>سجّل دخول</Link>;
+    return <Link className="btn btn-ghost header-login" href={`/login?returnTo=${encodeURIComponent(pathname)}`}>سجّل دخول</Link>;
   }
 
   const firstName = user?.fullName?.trim().split(/\s+/)[0];
   return (
     <div className="header-auth">
       {firstName && <span className="header-user" title={user?.fullName ?? undefined}>أهلًا، {firstName}</span>}
-      <Link className="btn btn-ghost" href="/account">حسابي</Link>
+      <Link className="btn btn-ghost header-account" href="/account">حسابي</Link>
       <button
         className="btn btn-ghost"
         disabled={busy}

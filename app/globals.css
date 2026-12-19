@@ -6,8 +6,8 @@ a{color:#0E6F7E}
 header.site{background:linear-gradient(180deg,#E2F0F1,#F4FAFA);padding:16px 0 6px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#123B42}
-.brand .name{font-family:'Baloo Bhaijaan 2',cursive;font-size:30px;font-weight:800;color:#0E6F7E;line-height:1}
-.brand .sub{font-size:13px;color:#5B6B70}
+.brand .name{display:block;font-family:'Baloo Bhaijaan 2',cursive;font-size:30px;font-weight:800;color:#0E6F7E;line-height:1}
+.brand .sub{display:block;font-size:13px;color:#5B6B70;line-height:1.35}
 nav.main{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:600}
 nav.main a{color:#123B42;text-decoration:none}
 .header-auth{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -424,13 +424,19 @@ footer.site a{color:#fff;text-decoration:none}
 .view-toggle button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:6px 14px;border-radius:999px;font-family:inherit;font-weight:700;font-size:14.5px;color:#0E6F7E;cursor:pointer;white-space:nowrap}
 .view-toggle button.sel{background:#0E6F7E;color:#fff}
 .view-toggle svg{width:16px;height:16px;flex:0 0 auto}
+/* تناسق هيدر الموبايل (معاينة معتمدة): علامة 44 على قد سطرَي الاسم
+   والقرية، جرس 44 في آخر السطر، «حسابي» من الشريط السفلي بس،
+   وزر دخول الزائر كبسولة 44 ملزوقة في الجرس. الشاشات الكبيرة زي ما هي */
 @media (max-width:860px){
-  header.site{padding:10px 0 2px}
+  header.site{padding:12px 0 10px}
+  .topbar{flex-wrap:nowrap}
   .brand{gap:10px}
-  .brand img{width:42px;height:42px}
-  .brand .name{font-size:26px}
-  .bell{width:40px;height:40px}
-  .header-auth .btn{padding:7px 16px;font-size:15px}
+  .brand img{width:44px;height:44px}
+  .brand .name{font-size:27px}
+  .brand .sub{font-size:12.5px}
+  .bell{width:44px;height:44px;margin-inline-start:auto}
+  .header-auth{display:none}
+  .header-login{height:44px;display:inline-flex;align-items:center;padding:0 18px;font-size:15.5px;border-radius:999px}
 }
 @media (max-width:420px){
   .cases-chip-grid .chip{font-size:13.5px;gap:5px}

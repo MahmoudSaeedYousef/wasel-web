@@ -77,6 +77,18 @@ try {
     "cases page missing compact filters/view toggle/brand subtitle");
   for (const label of ["عاجلة", "الكل", "كل الأنواع", "مساعدة مالية", "تبرع عيني", "حالة طبية", "غارمات", "قائمة", "شبكة", "الأحدث", "الأقرب لميعادها"])
     assert.ok(casesPage.includes(label), `cases page missing filter label ${label}`);
+  // تناسق هيدر الموبايل: علامة وجرس 44، اسم 27، «حسابي» مخفي من
+  // الهيدر (الشريط السفلي بس)، وزر دخول الزائر كبسولة 44 جنب الجرس
+  const globalsCss = readFileSync("app/globals.css", "utf8");
+  const headerAuthSrc = readFileSync("components/header-auth.tsx", "utf8");
+  assert.ok(globalsCss.includes(".brand img{width:44px;height:44px}")
+    && globalsCss.includes(".brand .name{font-size:27px}")
+    && globalsCss.includes(".bell{width:44px;height:44px;margin-inline-start:auto}")
+    && globalsCss.includes(".header-auth{display:none}")
+    && globalsCss.includes(".header-login{height:44px"),
+    "mobile header harmony rules missing");
+  assert.ok(headerAuthSrc.includes("header-login") && headerAuthSrc.includes("header-account"),
+    "header auth classes missing");
 
   // الدفعة 3: صفحة الحالة العينية ببنودها من غير نموذج مال
   const inKindId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
