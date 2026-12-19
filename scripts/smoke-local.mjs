@@ -1357,6 +1357,13 @@ try {
   assert.equal(uploads.imageMaxBytes, 1200 * 1024);
   assert.equal(uploads.documentMaxBytes, 5 * 1024 * 1024);
 
+  // لمسة 9: صف العرض والترتيب ما يتقصش على الموبايل ومفتاح العرض أصغر
+  const css9b = src9("app/globals.css");
+  for (const str of [".cases-sortrow{width:100%;min-width:0",
+                     ".cases-sortrow select{flex:1 1 auto;min-width:0",
+                     ".view-toggle button{padding:5px 9px"])
+    assert.ok(css9b.includes(str), `sortrow fit missing ${str}`);
+
   console.log("SMOKE OK");
 } finally {
   web?.kill("SIGTERM");
