@@ -24,6 +24,9 @@ type HistoryItem = {
   itemName?: string | null; purpose?: string | null; referenceCode?: string | null;
   caseId?: string | null; receiptUrl?: string | null;
   deliveryPhotoUrl?: string | null;
+  isSuspended?: boolean; suspensionReason?: string | null;
+  completionDeadlineUtc?: string | null; isSuspensionOverdue?: boolean;
+  attachmentsCompletedAtUtc?: string | null;
 };
 
 const rowStyle = {
@@ -225,13 +228,29 @@ export default function MyFlow() {
           {authStatus === "authenticated" && d.status === "Pending"
             && d.type !== "InKind" && (
             <div style={{ flexBasis: "100%", marginTop: 8 }}>
-              <p style={{ color: "#3E5A60", fontSize: 14.5, marginBottom: 8 }}>
-                {d.receiptUrl
-                  ? "الإيصال مرفوع، وتقدر تستبدله قبل ما الحكيم يراجعه."
-                  : "الإيصال لسه ما اترفعش. ارفعه عشان الحكيم يقدر يطابق التحويل."}
-              </p>
+              {d.isSuspended ? (
+                <p style={{ color: "#7A5A12", fontWeight: 600, fontSize: 14.5, marginBottom: 8 }}>
+                  عملية الدفع معلّقة لاستكمال المرفقات، والمبلغ محجوز.
+                  {d.suspensionReason ? ` الناقص: ${d.suspensionReason}` : ""}
+                  {d.isSuspensionOverdue
+                    ? " عدت مهلة الإكمال (٧٢ ساعة) والطلب رجع للحكيم يحسمه، ومفيش رفض تلقائي."
+                    : d.completionDeadlineUtc
+                      ? ` كمّل المرفق قبل ${arabicDate(d.completionDeadlineUtc)} (٧٢ ساعة من التعليق)، وهنفكرك قبلها بيوم.`
+                      : ""}
+                </p>
+              ) : (
+                <p style={{ color: "#3E5A60", fontSize: 14.5, marginBottom: 8 }}>
+                  {d.receiptUrl
+                    ? "الإيصال مرفوع، وتقدر تستبدله قبل ما الحكيم يراجعه."
+                    : "الإيصال لسه ما اترفعش. ارفعه عشان الحكيم يقدر يطابق التحويل."}
+                </p>
+              )}
               <ReceiptUpload donationId={d.id}
-                label={d.receiptUrl ? "استبدل صورة التحويل" : "ارفع صورة التحويل"}
+                label={d.isSuspended ? "ارفع المرفق الناقص"
+                  : d.receiptUrl ? "استبدل صورة التحويل" : "ارفع صورة التحويل"}
+                successText={d.isSuspended
+                  ? "اترفع المرفق الجديد ورجع طلب الدفع للحكيم يراجعه."
+                  : undefined}
                 onUploaded={() => setReloadTick((t) => t + 1)} />
             </div>
           )}

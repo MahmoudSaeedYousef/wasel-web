@@ -280,8 +280,9 @@ try {
 
   res = await fetch(`${API}/api/donations/my-pledges`);
   const pledges = (await res.json()).data;
-  assert.ok(pledges.some((x) => x.status === "Pending" && x.hoursLeftToConfirm === 46),
-    "my pledges pending with 48h window");
+  assert.ok(pledges.some((x) => x.status === "Pending"
+    && x.confirmDeadline === null),
+    "pending in-kind pledge has no auto-cancel deadline");
   assert.ok(pledges.some((x) => x.status === "Verified" && x.requiresProof),
     "my pledges accepted needs proof");
   assert.ok(pledges.some((x) => x.status === "Rejected" && x.rejectionReason),
@@ -344,6 +345,22 @@ try {
   track = (await res.json()).data;
   assert.ok(track.rejectionReason && track.canUploadReceipt === false,
     "rejected track shows reason and no re-upload");
+  res = await fetch(`${API}/api/donations/track?code=SUSPAB`);
+  track = (await res.json()).data;
+  assert.equal(track.outcome, "SuspendedAwaitingAttachments",
+    "track shows suspended outcome");
+  assert.ok(track.isSuspended && track.suspensionReason
+    && track.canUploadReceipt === true,
+    "suspended track shows missing item and allows upload");
+  const suspForm = new FormData();
+  suspForm.set("receipt", new Blob(["x"], { type: "image/png" }), "r.png");
+  res = await fetch(`${API}/api/donations/track/SUSPAB/receipt`,
+    { method: "POST", body: suspForm });
+  assert.equal(res.status, 200, "complete attachments by code while suspended");
+  res = await fetch(`${API}/api/donations/track?code=SUSPAB`);
+  track = (await res.json()).data;
+  assert.ok(track.attachmentsCompletedAtUtc && !track.isSuspended,
+    "completed suspension returns to hakim");
 
   // فائض: طلب استرداد ثم تغيير رأي وتحويل لحالة مشابهة
   res = await fetch(`${API}/api/donations/track?code=SURPAB`);
@@ -600,8 +617,8 @@ try {
   res = await fetch(`${API}/api/donations/pending-pledges`);
   let pendingPledges = (await res.json()).data;
   assert.equal(pendingPledges.length, 1, "pending pledges list");
-  assert.equal(pendingPledges[0].hoursLeftBeforeAutoCancel, 10,
-    "pledge auto-cancel hours");
+  assert.equal(pendingPledges[0].hoursLeftBeforeAutoCancel, 0,
+    "pledge auto-cancel is gone");
   res = await fetch(`${API}/api/donations/admin?page=1&pageSize=20`);
   let adminDons = await res.json();
   assert.equal(adminDons.totalCount, 5, "admin donations total");
@@ -618,12 +635,26 @@ try {
   const funds = (await res.json()).data;
   assert.equal(funds.totalBalance, 25000, "funds total balance");
   assert.equal(funds.wallets.length, 4, "funds wallets");
-  // تمديد مرة واحدة بس
+  // تعليق عملية الدفع بسبب إلزامي، والمبلغ يفضل معلّق محجوز
+  res = await fetch(`${API}/api/donations/${don1}/suspend`, { method: "PATCH" });
+  assert.equal(res.status, 400, "suspend needs a reason");
+  res = await fetch(
+    `${API}/api/donations/${don1}/suspend?reason=${encodeURIComponent("الإيصال قديم")}`,
+    { method: "PATCH" });
+  const suspendedDon = (await res.json()).data;
+  assert.equal(suspendedDon.isSuspended, true, "donation suspended");
+  assert.equal(suspendedDon.status, "Pending",
+    "suspended donation stays pending with amount reserved");
+  assert.ok(suspendedDon.completionDeadlineUtc,
+    "suspension carries 72h completion deadline");
+  // تمديد ثابت +٧٢ من لحظة التمديد ويتكرر
   res = await fetch(`${API}/api/donations/${don2}/extend`, { method: "PATCH" });
-  assert.equal((await res.json()).isSuccess, true, "extend once ok");
+  assert.equal((await res.json()).isSuccess, true, "extend ok");
   res = await fetch(`${API}/api/donations/${don2}/extend`, { method: "PATCH" });
-  assert.equal(res.status, 400, "second extend rejected");
-  // تأكيد ورفض بسبب اختياري
+  assert.equal((await res.json()).isSuccess, true, "extend repeats");
+  // رفض بسبب إلزامي، وبعده تأكيد المعلّقة
+  res = await fetch(`${API}/api/donations/${don2}/reject`, { method: "PATCH" });
+  assert.equal(res.status, 400, "donation reject needs a reason");
   res = await fetch(`${API}/api/donations/${don1}/verify`, { method: "PATCH" });
   assert.equal((await res.json()).isSuccess, true, "verify pending");
   res = await fetch(`${API}/api/donations/${don1}/verify`, { method: "PATCH" });
@@ -830,8 +861,10 @@ try {
   // الدفعة 7: عقود المصدر — تبرعات الحكيم
   const hakimDon = readFileSync("components/hakim-donations.tsx", "utf8");
   for (const str of ["تأكيدات قيد الانتظار", "تعهدات بانتظار المراجعة",
-                     "تقرير الصناديق", "مهلة التأكيد 72 ساعة",
-                     "هتتمد مهلة التأكيد ٧٢ ساعة مرة واحدة بس",
+                     "تقرير الصناديق", "مفيش مهلة على المتبرع",
+                     "تعليق لاستكمال المرفقات", "المبلغ محجوز",
+                     "٧٢ ساعة ثابتة من لحظة التمديد", "سبب الرفض إلزامي",
+                     "صاحبه حذف حسابه — محتاج حسمك", "/suspend?reason=",
                      "لن يتم توجيه مبلغه دون اختياره",
                      "إغلاق الفائض كمسترد؟", "مفيش نسبة بتتاخد من تبرعك",
                      "عرض إيصال التحويل", "لم يرفع إيصال تحويل بعد",
@@ -843,6 +876,9 @@ try {
     assert.ok(hakimDon.includes(str), `hakim-donations missing ${str}`);
   assert.ok(!hakimDon.includes("surplus/redirect"),
     "hakim must not redirect surplus instead of donor");
+  assert.ok(!hakimDon.includes("إلغاء تلقائي ٤٨")
+    && !hakimDon.includes("تم تحرير المبلغ"),
+    "no auto-expiry displays for hakim");
   const hakimDonLib = readFileSync("lib/hakim-donations.ts", "utf8");
   for (const str of ["/api/donations/pending", "/api/donations/pending-pledges",
                      "/api/donations/admin", "/api/donations/funds-report",
@@ -932,7 +968,8 @@ try {
     assert.ok(pledgeActions.includes(str), `pledge-actions missing ${str}`);
   const trackFlow = readFileSync("components/track-flow.tsx", "utf8");
   for (const str of ["/api/donations/track?code=", "نسخ", "التبرع وصل فين",
-                     "ساعة للتأكيد", "الإيصال لسه ما اترفعش",
+                     "معلّقة لاستكمال المرفقات", "الإيصال لسه ما اترفعش",
+                     "SuspendedAwaitingAttachments", "الرفض نهائي",
                      "التبرع ما اتقبلش", "تواصل مع الإدارة واتساب",
                      "مبلغ فائض", "طلب استرداد مسجل", "تم الاسترداد وإغلاق الطلب",
                      "تم التحويل بنجاح", "صاحب التبرع المسجل بس",

@@ -18,9 +18,11 @@ import { PURPOSE_LABEL, type CaseItem } from "@/lib/types";
 import { GuestGate } from "./account-shared";
 import { ProtectedImage } from "./hakim-images";
 
-// تبرعات الحكيم (الدفعة 7) بنصوص التطبيق وقرارات محمود الخمسة:
-// كبسولة وصف حسابي وشارة مجمعة وتنبيه يفتح المعلّق، تمديد بتأكيد
-// 72 ساعة مرة واحدة، قرارات تفاصيل الحالة بتأكيد وتحديث فوري،
+// تبرعات الحكيم بنصوص التطبيق وقرارات محمود 2026-12-19: الإيصال
+// إجباري من الأول ومفيش مهلة على المتبرع ولا انتهاء تلقائي أبدًا،
+// والحكيم قدامه تأكيد أو تعليق لاستكمال المرفقات (المبلغ محجوز،
+// مهلة إكمال ٧٢ ساعة وبعدها يرجع له من غير رفض تلقائي) أو رفض
+// نهائي بسبب إلزامي، وتمديد ثابت +٧٢ من لحظة التمديد ويتكرر.
 // فائض مستني قرار صاحبه والحكيم لا يحوّل بدل المتبرع، وتقرير
 // صناديق كامل. الإيصال محمي بالتوكن صورة أو PDF.
 
@@ -54,11 +56,29 @@ const transferLabel = (kind?: string | null, number?: string | null,
   [kind ? (TRANSFER_KIND_LABEL[kind] ?? kind) : null, number, recipient]
     .filter(Boolean).join(" · ");
 
-function deadlineText(hours?: number | null, expired?: boolean) {
-  if (expired || (hours != null && hours <= 0))
-    return "انتهت المهلة — تم تحرير المبلغ";
-  if (hours == null) return null;
-  return `المتبقي ${hours} ساعة`;
+type DonationLike = PendingDonation | AdminDonation;
+
+// نص حالة طلب الدفع المعلّق من غير أي وعد بإلغاء تلقائي (قرار 9):
+// التعليق له مهلة إكمال، والطلب القديم بمهلة تأكيد بيستنى حسم
+// الحكيم حتى لو عدت مهلته والمبلغ يفضل محجوز.
+function suspensionText(d: DonationLike): string | null {
+  if (!d.isSuspended) return null;
+  const deadline = d.completionDeadlineUtc
+    ? arabicDate(d.completionDeadlineUtc) : null;
+  if (d.isSuspensionOverdue)
+    return "عدت مهلة إكمال المرفقات (٧٢ ساعة) والطلب رجع لك تحسمه: "
+      + "رفض بسبب أو تمديد. المبلغ لسه محجوز ومفيش رفض تلقائي.";
+  return `معلّقة لاستكمال المرفقات، والمبلغ محجوز لحد ما تحسمها.${
+    deadline ? ` آخر موعد للإكمال ${deadline} (٧٢ ساعة من التعليق)، وبعده الطلب يرجع لك من غير رفض تلقائي.` : ""}`;
+}
+
+function legacyDeadlineText(d: PendingDonation): string | null {
+  if (d.isSuspended || !d.confirmDeadline) return null;
+  if (d.isExpired)
+    return "طلب قديم عدت مهلة تأكيده، والمبلغ لسه محجوز ومستني قرارك. "
+      + "مفيش إلغاء تلقائي.";
+  return `طلب قديم بمهلة تأكيد لحد ${arabicDate(d.confirmDeadline)}. `
+    + "مفيش إلغاء تلقائي بعدها، الحسم ليك.";
 }
 
 // إيصال محمي: صورة بتتعرض مكانها، وPDF بيفتح من نسخة محلية
@@ -108,7 +128,8 @@ function ReceiptViewer({ url, contentType }: {
 type Sheet =
   | { kind: "accept"; d: PendingDonation }
   | { kind: "reject"; d: PendingDonation }
-  | { kind: "extend"; d: PendingDonation }
+  | { kind: "suspend"; d: DonationLike }
+  | { kind: "extend"; d: DonationLike }
   | { kind: "pledgeAccept"; p: PendingPledge }
   | { kind: "pledgeReject"; p: PendingPledge }
   | { kind: "refunded"; d: PendingDonation }
@@ -145,9 +166,9 @@ function ConfirmSheet({ title, busy, error, confirmLabel, danger,
 }
 
 function RejectReasonSheet({ title, body, busy, error, confirmLabel,
-  onCancel, onConfirm }: {
+  required, onCancel, onConfirm }: {
   title: string; body: string; busy: boolean; error: string | null;
-  confirmLabel: string; onCancel: () => void;
+  confirmLabel: string; required?: boolean; onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
@@ -158,10 +179,12 @@ function RejectReasonSheet({ title, body, busy, error, confirmLabel,
         {error && <div className="notice err" role="alert">{error}</div>}
         <p style={{ color: "#3E5A60" }}>{body}</p>
         <p style={{ color: "#3E5A60", marginTop: 6 }}>
-          إذا كتبت سببا، فسيسجّل ويصل إلى صاحبه.
+          {required
+            ? "سبب الرفض إلزامي، وهيتسجل ويوصل لصاحبه. الرفض نهائي ومفيش إعادة رفع على نفس الطلب؛ لو الناقص يتصلح، علّق العملية بدل الرفض."
+            : "إذا كتبت سببا، فسيسجّل ويصل إلى صاحبه."}
         </p>
         <div className="field">
-          <label htmlFor="reject-reason">سبب الرفض</label>
+          <label htmlFor="reject-reason">سبب الرفض{required ? " *" : ""}</label>
           <textarea id="reject-reason" rows={3} value={reason}
             onChange={(e) => setReason(e.target.value)} />
         </div>
@@ -169,9 +192,51 @@ function RejectReasonSheet({ title, body, busy, error, confirmLabel,
           <button className="btn btn-ghost" disabled={busy} onClick={onCancel}>
             إلغاء
           </button>
-          <button className="btn btn-danger" disabled={busy}
+          <button className="btn btn-danger"
+            disabled={busy || (!!required && !reason.trim())}
             onClick={() => onConfirm(reason.trim())}>
             {busy ? "استنى…" : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SuspendSheet({ d, busy, error, onCancel, onConfirm }: {
+  d: DonationLike; busy: boolean; error: string | null;
+  onCancel: () => void; onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  return (
+    <div className="sheet-backdrop" role="dialog" aria-modal="true"
+      aria-label="تعليق عملية الدفع">
+      <div className="sheet">
+        <h3 style={{ fontSize: 20, marginBottom: 8 }}>تعليق عملية الدفع</h3>
+        {error && <div className="notice err" role="alert">{error}</div>}
+        <p style={{ color: "#3E5A60" }}>
+          علّق طلب {egp(d.amount)} لحد ما المتبرع يكمل المرفقات الناقصة.
+          المبلغ هيفضل محجوز طول التعليق، والمتبرع هيتبلغ بالناقص وله
+          ٧٢ ساعة يكمله، وبعدها الطلب يرجع لك ترفض بسبب أو تمدد،
+          من غير رفض تلقائي.
+        </p>
+        <div className="field">
+          <label htmlFor="suspend-reason">إيه الناقص؟ *</label>
+          <textarea id="suspend-reason" rows={3} value={reason}
+            placeholder="مثال: الإيصال قديم، ارفع إيصال التحويل بتاع المرة دي"
+            onChange={(e) => setReason(e.target.value)} />
+          <p className="field-hint">
+            النص ده هيوصل للمتبرع زي ما هو، فاكتبه بوضوح.
+          </p>
+        </div>
+        <div className="step-nav">
+          <button className="btn btn-ghost" disabled={busy} onClick={onCancel}>
+            إلغاء
+          </button>
+          <button className="btn btn-primary"
+            disabled={busy || !reason.trim()}
+            onClick={() => onConfirm(reason.trim())}>
+            {busy ? "استنى…" : "علّق العملية"}
           </button>
         </div>
       </div>
@@ -185,12 +250,17 @@ function PendingCard({ d, busy, onSheet }: {
 }) {
   const surplus = !!d.isSurplus;
   const refundRequested = d.surplusResolution === "RefundRequested";
-  const deadline = deadlineText(d.hoursLeftToConfirm, d.isExpired);
+  const suspension = suspensionText(d);
+  const legacyDeadline = legacyDeadlineText(d);
   return (
     <div className="my-case">
       <div className="badges">
         <span className="badge">{purposeLabel(d.purpose)}</span>
         {surplus && <span className="badge wait">فائض</span>}
+        {d.isSuspended && (
+          <span className="badge wait">معلّقة لاستكمال المرفقات</span>)}
+        {d.needsHakimSettlement && (
+          <span className="badge urgent">صاحبه حذف حسابه — محتاج حسمك</span>)}
         {d.isAnonymous && <span className="badge">مجهول للعامة</span>}
       </div>
       <h3 style={{ marginTop: 8 }}>
@@ -217,6 +287,20 @@ function PendingCard({ d, busy, onSheet }: {
             d.transferMethodNumber, d.transferMethodRecipientName)}
         </p>
       )}
+      {d.needsHakimSettlement && (
+        <p className="meta" style={{ marginTop: 8 }}>
+          صاحب الطلب حذف حسابه وإيصاله اتمسح، والطلب لسه معلّق والمبلغ
+          محجوز. احسمه بنفسك: تأكيد أو رفض بسبب مكتوب.
+        </p>
+      )}
+      {suspension && (
+        <p className="meta" style={{ marginTop: 8 }}>
+          {suspension}
+          {d.suspensionReason ? ` الناقص: ${d.suspensionReason}` : ""}
+          {d.attachmentsCompletedAtUtc
+            ? " المتبرع كمّل المرفقات والطلب رجع لك تراجعه." : ""}
+        </p>
+      )}
       <div style={{ marginTop: 10 }}>
         <ReceiptViewer url={d.receiptUrl} contentType={d.receiptContentType} />
       </div>
@@ -241,20 +325,25 @@ function PendingCard({ d, busy, onSheet }: {
         )
       ) : (
         <>
-          {deadline && (
-            <p className="meta" style={{ marginTop: 8,
-              color: d.isExpired ? "#B3261E" : undefined }}>{deadline}</p>
+          {legacyDeadline && (
+            <p className="meta" style={{ marginTop: 8 }}>{legacyDeadline}</p>
           )}
           <div className="hakim-actions">
             <button className="btn btn-primary" disabled={busy}
               onClick={() => onSheet({ kind: "accept", d })}>
               تأكيد الاستلام
             </button>
+            {!d.isSuspended && (
+              <button className="btn btn-ghost" disabled={busy}
+                onClick={() => onSheet({ kind: "suspend", d })}>
+                تعليق لاستكمال المرفقات
+              </button>
+            )}
             <button className="btn btn-danger" disabled={busy}
               onClick={() => onSheet({ kind: "reject", d })}>رفض</button>
-            {!d.extendedAt && (
+            {(d.isSuspended || d.confirmDeadline) && (
               <button className="btn btn-ghost" disabled={busy}
-                onClick={() => onSheet({ kind: "extend", d })}>تمديد</button>
+                onClick={() => onSheet({ kind: "extend", d })}>تمديد ٧٢ ساعة</button>
             )}
           </div>
         </>
@@ -413,8 +502,9 @@ export function HakimDonationsFlow() {
             {regular.length} من التحويلات بانتظار التأكيد لإغلاق الحالات
           </p>
           <div className="notice info">
-            مهلة التأكيد 72 ساعة. بعد انتهائها يحرّر المبلغ وتفتح
-            الحالة مجددا للتعهدات.
+            الإيصال إجباري من الأول، ومفيش مهلة على المتبرع ولا انتهاء
+            تلقائي لأي طلب. لو المرفقات ناقصة علّق العملية والمبلغ
+            يفضل محجوز لحد ما يكملها أو تحسمها.
           </div>
           {regular.length === 0 && (
             <div className="panel" style={{ textAlign: "center" }}>
@@ -446,8 +536,8 @@ export function HakimDonationsFlow() {
       {state === "ok" && tab === "pledges" && (
         <>
           <p className="section-sub">
-            تعهدات عينية معلقة بمهلة إلغاء تلقائي ٤٨ ساعة،
-            والكمية لا تُحجز إلا بالقبول.
+            تعهدات عينية بانتظار قرارك، ومفيش إلغاء تلقائي لها.
+            الكمية لا تُحجز إلا بالقبول.
           </p>
           {pledges.length === 0 && (
             <div className="panel" style={{ textAlign: "center" }}>
@@ -472,11 +562,6 @@ export function HakimDonationsFlow() {
                   ? ` · المتبقي على البند: ${p.itemRemainingAmount}` : ""}
               </p>
               <p className="meta">المتبرع: {p.donorName}</p>
-              {p.hoursLeftBeforeAutoCancel != null && (
-                <p className="meta">
-                  تبقّى {p.hoursLeftBeforeAutoCancel} ساعة قبل الإلغاء التلقائي
-                </p>
-              )}
               {p.evidencePhotoUrl && (
                 <div style={{ marginTop: 10 }}>
                   <ProtectedImage url={p.evidencePhotoUrl}
@@ -574,6 +659,10 @@ export function HakimDonationsFlow() {
                 </span>
                 <span className="badge">{purposeLabel(d.purpose)}</span>
                 {d.isSurplus && <span className="badge wait">فائض</span>}
+                {d.isSuspended && (
+                  <span className="badge wait">معلّقة لاستكمال المرفقات</span>)}
+                {d.needsHakimSettlement && (
+                  <span className="badge urgent">صاحبه حذف حسابه — محتاج حسمك</span>)}
               </div>
               <h3 style={{ marginTop: 8 }}>{egp(d.amount)}</h3>
               <p className="meta">
@@ -584,6 +673,18 @@ export function HakimDonationsFlow() {
               </p>
               {d.rejectReason && (
                 <p className="meta">سبب الرفض: {d.rejectReason}</p>
+              )}
+              {suspensionText(d) && (
+                <p className="meta">
+                  {suspensionText(d)}
+                  {d.suspensionReason ? ` الناقص: ${d.suspensionReason}` : ""}
+                </p>
+              )}
+              {d.needsHakimSettlement && (
+                <p className="meta">
+                  صاحب الطلب حذف حسابه وإيصاله اتمسح، والطلب معلّق
+                  والمبلغ محجوز لحد ما تحسمه بنفسك.
+                </p>
               )}
               <div className="hakim-actions">
                 <button className="btn btn-ghost" disabled={busy}
@@ -596,6 +697,18 @@ export function HakimDonationsFlow() {
                       onClick={() => openSheet({ kind: "adminAccept", d })}>
                       قبول التبرع
                     </button>
+                    {!d.isSuspended && (
+                      <button className="btn btn-ghost" disabled={busy}
+                        onClick={() => openSheet({ kind: "suspend", d })}>
+                        تعليق لاستكمال المرفقات
+                      </button>
+                    )}
+                    {d.isSuspended && (
+                      <button className="btn btn-ghost" disabled={busy}
+                        onClick={() => openSheet({ kind: "extend", d })}>
+                        تمديد ٧٢ ساعة
+                      </button>
+                    )}
                     <button className="btn btn-danger" disabled={busy}
                       onClick={() => openSheet({ kind: "adminReject", d })}>
                       رفض التبرع
@@ -676,7 +789,7 @@ export function HakimDonationsFlow() {
       )}
       {sheet?.kind === "reject" && (
         <RejectReasonSheet title="رفض التبرع؟" busy={busy} error={error}
-          confirmLabel="تأكيد الرفض" onCancel={() => setSheet(null)}
+          confirmLabel="تأكيد الرفض" required onCancel={() => setSheet(null)}
           body={`سيرفض تبرع ${egp(sheet.d.amount)} من ${donorLabel(sheet.d.donorName, sheet.d.isGuestDonation)} وسيبلّغ بذلك، ولن يحتسب المبلغ في أي إجمالي.`}
           onConfirm={(reason) => void run(
             `/api/donations/${sheet.d.id}/reject${
@@ -686,7 +799,7 @@ export function HakimDonationsFlow() {
       )}
       {sheet?.kind === "adminReject" && (
         <RejectReasonSheet title="رفض التبرع؟" busy={busy} error={error}
-          confirmLabel="تأكيد الرفض" onCancel={() => setSheet(null)}
+          confirmLabel="تأكيد الرفض" required onCancel={() => setSheet(null)}
           body={`سيرفض تبرع ${egp(sheet.d.amount)} من ${donorLabel(sheet.d.donorName, sheet.d.isGuest)} وسيبلّغ بذلك، ولن يحتسب المبلغ في أي إجمالي.`}
           onConfirm={(reason) => void run(
             `/api/donations/${sheet.d.id}/reject${
@@ -694,14 +807,24 @@ export function HakimDonationsFlow() {
             jsonInit("PATCH"), "تم رفض التبرع وبلّغنا صاحبه.",
             "ما قدرناش نرفض التبرع، حالته ممكن تكون اتغيرت. حدّث الصفحة.")} />
       )}
+      {sheet?.kind === "suspend" && (
+        <SuspendSheet d={sheet.d} busy={busy} error={error}
+          onCancel={() => setSheet(null)}
+          onConfirm={(reason) => void run(
+            `/api/donations/${sheet.d.id}/suspend?reason=${encodeURIComponent(reason)}`,
+            jsonInit("PATCH"),
+            "اتعلقت عملية الدفع وبلّغنا المتبرع بالناقص، والمبلغ محجوز.",
+            "ما قدرناش نعلّق عملية الدفع، حالتها ممكن تكون اتغيرت. حدّث الصفحة.")} />
+      )}
       {sheet?.kind === "extend" && (
         <ConfirmSheet title="تمديد المهلة؟" busy={busy} error={error}
-          confirmLabel="تمديد" onCancel={() => setSheet(null)}
+          confirmLabel="تمديد ٧٢ ساعة" onCancel={() => setSheet(null)}
           onConfirm={() => void run(`/api/donations/${sheet.d.id}/extend`,
-            jsonInit("PATCH"), "اتمددت مهلة التأكيد ٧٢ ساعة.",
-            "ما قدرناش نمدد المهلة، ممكن تكون اتمددت قبل كده.")}>
+            jsonInit("PATCH"), "اتمددت المهلة ٧٢ ساعة من دلوقتي.",
+            "ما قدرناش نمدد المهلة، حدّث الصفحة وجرّب تاني.")}>
           <p style={{ color: "#3E5A60" }}>
-            هتتمد مهلة التأكيد ٧٢ ساعة مرة واحدة بس، وتتضاف للمهلة الحالية.
+            المهلة هتتمد ٧٢ ساعة ثابتة من لحظة التمديد، والتذكيرات
+            هتتصفر، وتقدر تمدد تاني لو احتجت. مفيش إدخال ساعات.
           </p>
         </ConfirmSheet>
       )}
@@ -773,9 +896,17 @@ export function HakimDonationsFlow() {
                 </button>
               </p>
             )}
-            {sheet.d.expiresAt && sheet.d.status === "Pending" && (
+            {suspensionText(sheet.d) && (
               <p className="meta">
-                آخر موعد للتأكيد: {arabicDate(sheet.d.expiresAt)}
+                {suspensionText(sheet.d)}
+                {sheet.d.suspensionReason
+                  ? ` الناقص: ${sheet.d.suspensionReason}` : ""}
+              </p>
+            )}
+            {sheet.d.needsHakimSettlement && (
+              <p className="meta">
+                صاحب الطلب حذف حسابه وإيصاله اتمسح، واحسمه بنفسك
+                تأكيد أو رفض بسبب.
               </p>
             )}
             <div style={{ marginTop: 12 }}>
@@ -792,6 +923,20 @@ export function HakimDonationsFlow() {
                       { kind: "adminReject", d: sheet.d })}>
                     رفض التبرع
                   </button>
+                  {!sheet.d.isSuspended && (
+                    <button className="btn btn-ghost" disabled={busy}
+                      onClick={() => openSheet(
+                        { kind: "suspend", d: sheet.d })}>
+                      تعليق لاستكمال المرفقات
+                    </button>
+                  )}
+                  {sheet.d.isSuspended && (
+                    <button className="btn btn-ghost" disabled={busy}
+                      onClick={() => openSheet(
+                        { kind: "extend", d: sheet.d })}>
+                      تمديد ٧٢ ساعة
+                    </button>
+                  )}
                   <button className="btn btn-primary" disabled={busy}
                     onClick={() => openSheet(
                       { kind: "adminAccept", d: sheet.d })}>
@@ -915,7 +1060,7 @@ export function HakimCaseDonations({ caseId, items, onChanged }: {
       )}
       {sheet?.kind === "reject" && (
         <RejectReasonSheet title="رفض التبرع؟" busy={busy} error={error}
-          confirmLabel="تأكيد الرفض" onCancel={() => setSheet(null)}
+          confirmLabel="تأكيد الرفض" required onCancel={() => setSheet(null)}
           body={`سيرفض تبرع ${egp(sheet.d.amount)} وسيبلّغ صاحبه بذلك، ولن يحتسب المبلغ في أي إجمالي.`}
           onConfirm={(reason) => void run(
             `/api/donations/${sheet.d.id}/reject${
@@ -923,14 +1068,23 @@ export function HakimCaseDonations({ caseId, items, onChanged }: {
             "تم رفض التبرع وبلّغنا صاحبه.",
             "ما قدرناش نرفض التبرع، حالته ممكن تكون اتغيرت.")} />
       )}
+      {sheet?.kind === "suspend" && (
+        <SuspendSheet d={sheet.d} busy={busy} error={error}
+          onCancel={() => setSheet(null)}
+          onConfirm={(reason) => void run(
+            `/api/donations/${sheet.d.id}/suspend?reason=${encodeURIComponent(reason)}`,
+            "اتعلقت عملية الدفع وبلّغنا المتبرع بالناقص، والمبلغ محجوز.",
+            "ما قدرناش نعلّق عملية الدفع، حالتها ممكن تكون اتغيرت.")} />
+      )}
       {sheet?.kind === "extend" && (
         <ConfirmSheet title="تمديد المهلة؟" busy={busy} error={error}
-          confirmLabel="تمديد" onCancel={() => setSheet(null)}
+          confirmLabel="تمديد ٧٢ ساعة" onCancel={() => setSheet(null)}
           onConfirm={() => void run(`/api/donations/${sheet.d.id}/extend`,
-            "اتمددت مهلة التأكيد ٧٢ ساعة.",
-            "ما قدرناش نمدد المهلة، ممكن تكون اتمددت قبل كده.")}>
+            "اتمددت المهلة ٧٢ ساعة من دلوقتي.",
+            "ما قدرناش نمدد المهلة، حدّث الصفحة وجرّب تاني.")}>
           <p style={{ color: "#3E5A60" }}>
-            هتتمد مهلة التأكيد ٧٢ ساعة مرة واحدة بس، وتتضاف للمهلة الحالية.
+            المهلة هتتمد ٧٢ ساعة ثابتة من لحظة التمديد، والتذكيرات
+            هتتصفر، وتقدر تمدد تاني لو احتجت. مفيش إدخال ساعات.
           </p>
         </ConfirmSheet>
       )}

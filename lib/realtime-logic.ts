@@ -131,7 +131,7 @@ export function toastForEvent(
     case "PledgeAccepted": {
       if (!mine || ctx.isHakim) return null;
       return { id, icon: "✅", title: "قُبل تعهدك",
-        body: "سلّم خلال 48 ساعة حتى يحتسب تعهدك",
+        body: "سلّم وارفع صورة الإثبات خلال ٤٨ ساعة، وهنفكرك قبل ما تخلص. ولو اتأخرت الإثبات بيتقبل.",
         href: "/my", surfaceKey: str(d.pledgeId) ? `proof:${d.pledgeId}` : null };
     }
     case "PledgeRejected": {
@@ -259,12 +259,6 @@ const IN_REVIEW = new Set(["pending", "needsresearch", "researched"]);
 export const inReviewKey = (caseId: string, status: string) =>
   `request:${caseId}:${status.trim().toLowerCase()}`;
 
-function hoursText(hours: number): string {
-  if (hours <= 1) return "ساعة واحدة";
-  if (hours === 2) return "ساعتين";
-  return `${hours} ساعة`;
-}
-
 export function buildPersonalUpdates(
   pledges: PledgeLike[], history: HistoryLike[], myCases: MyCaseLike[],
   seen: Set<string>, egp: (n: number) => string,
@@ -275,10 +269,9 @@ export function buildPersonalUpdates(
       .filter(Boolean).join(" ") || null;
     if (p.status === "Pending" && p.confirmDeadline) {
       const id = `pledge:${p.id}`;
-      const hours = p.hoursLeftToConfirm ?? 0;
       items.push({ id, kind: "pledgeConfirm", date: p.confirmDeadline,
         unread: !seen.has(id),
-        text: `تعهدك في حالة «${p.caseTitle}» يحتاج التأكيد خلال ${hoursText(hours)}`,
+        text: `تعهدك في حالة «${p.caseTitle}» بانتظار مراجعة الحكيم`,
         detail: itemDetail, actionLabel: "أكمل الآن", actionHref: "/my" });
     }
     if (p.status === "Verified" && p.requiresProof) {

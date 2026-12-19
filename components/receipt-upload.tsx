@@ -5,13 +5,15 @@ import { apiErrorMessage, rateLimitRetrySeconds } from "@/lib/donation-ui";
 import ReceiptPicker from "./receipt-picker";
 import RateLimitNotice from "./rate-limit-notice";
 
-// رفع إيصال التحويل: بالكود لحامل الكود (المعلّق بلا إيصال بس، وبعد
-// الرفض مفيش إعادة رفع في الباك إند)، أو بمعرّف التبرع للمسجل من أثري
-// (رفع أو استبدال قبل المراجعة).
-export default function ReceiptUpload({ code, donationId, label, onUploaded }: {
+// رفع إيصال التحويل: بالكود لحامل الكود (بلا إيصال، أو استبدال
+// أثناء تعليق عملية الدفع بس؛ بعد الرفض مفيش إعادة رفع)، أو بمعرّف
+// التبرع للمسجل من أثري (رفع أو استبدال قبل المراجعة، وإكمال
+// المرفقات الناقصة أثناء التعليق).
+export default function ReceiptUpload({ code, donationId, label, successText, onUploaded }: {
   code?: string;
   donationId?: string;
   label: string;
+  successText?: string;
   onUploaded: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
@@ -48,7 +50,7 @@ export default function ReceiptUpload({ code, donationId, label, onUploaded }: {
     finally { submitting.current = false; setBusy(false); }
   }
 
-  if (done) return <div className="notice ok">تم رفع إيصال التحويل.</div>;
+  if (done) return <div className="notice ok">{successText ?? "تم رفع إيصال التحويل."}</div>;
   return (
     <div>
       {rateWait !== null
