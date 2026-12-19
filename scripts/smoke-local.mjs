@@ -794,8 +794,8 @@ try {
     "hakim toast must open pending donations");
   const hakimFlow7 = readFileSync("components/hakim-flow.tsx", "utf8");
   assert.ok(hakimFlow7.includes("HakimCaseDonations")
-    && hakimFlow7.includes("/hakim/donations?tab=pledges"),
-    "review capsule and case donations wired");
+    && hakimFlow7.includes("HakimPendingReview"),
+    "review axes inline and case donations wired");
 
   // الدفعة 8: عقود المصدر — إدارة الحكيم
   const hakimAdmin = readFileSync("components/hakim-admin.tsx", "utf8");
