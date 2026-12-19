@@ -68,7 +68,7 @@ export function buildCasesPath(q: CasesQuery): string {
 // صاحب الحالة بيجيبهم بجلب موثّق من المتصفح بس.
 export function sanitizePublicCase(c: WaselCase): WaselCase {
   return { ...c, beneficiaryContact: null, beneficiaryAddress: null,
-    rejectionReason: null };
+    rejectionReason: null, donations: undefined, approvedAt: null };
 }
 
 export function parseCasesPage(body: unknown, page: number): CasesPage {
