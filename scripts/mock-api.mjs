@@ -1033,6 +1033,11 @@ export function startMockApi(port = 4010) {
         return send(res, 409, { isSuccess: false,
           message: "الهوية دي مش بانتظار المراجعة." });
       const body = JSON.parse(raw || "{}");
+      if (!body.approve && !String(body.reason ?? "").trim())
+        return send(res, 400, { isSuccess: false,
+          code: "IDENTITY_REJECTION_REASON_REQUIRED",
+          errors: ["IDENTITY_REJECTION_REASON_REQUIRED"],
+          message: "سبب رفض الهوية إلزامي." });
       pendingIdentities = pendingIdentities.filter((x) => x.userId !== found.userId);
       const adminTarget = adminUsers.find((u) => u.id === found.userId);
       if (adminTarget)

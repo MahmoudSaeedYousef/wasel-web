@@ -567,6 +567,11 @@ try {
   res = await fetch(
     `${API}/api/users/identity/${pendingIds[0].userId}/review`,
     { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approve: false, reason: "" }) });
+  assert.equal(res.status, 400, "identity reject needs a reason");
+  res = await fetch(
+    `${API}/api/users/identity/${pendingIds[0].userId}/review`,
+    { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ approve: true, reason: null }) });
   assert.equal((await res.json()).data.identityStatus, "Verified",
     "identity approved");
@@ -1057,8 +1062,19 @@ try {
   for (const str of ["/api/users/identity", "identityImage", "بتتمسح فور اعتمادها",
                      "بانتظار مراجعة الحكيم", "سبب الرفض", "409"])
     assert.ok(identity.includes(str), `identity-flow missing ${str}`);
-  assert.ok(!identity.includes("createObjectURL"),
-    "identity image must never be previewed");
+  assert.ok(identity.includes("createObjectURL")
+    && identity.includes("معاينة صورة البطاقة قبل الإرسال")
+    && identity.includes("revokeObjectURL"),
+    "identity preview is local-only before upload (decision 17)");
+  const hakimAdminIdentity = readFileSync("components/hakim-admin.tsx", "utf8");
+  assert.ok(hakimAdminIdentity.includes("identityQueueError")
+    && hakimAdminIdentity.includes("زرا قبول ورفض الهوية متعطلين")
+    && hakimAdminIdentity.includes("سبب الرفض (إلزامي)"),
+    "identity buttons disabled when queue fetch fails (decision 15)");
+  const hakimFlowIdentity = readFileSync("components/hakim-flow.tsx", "utf8");
+  assert.ok(hakimFlowIdentity.includes("زرا الموافقة والرفض متعطلين")
+    && hakimFlowIdentity.includes("سبب رفض الهوية إلزامي"),
+    "case identity sheet disables buttons and requires reject reason");
   const deletion = readFileSync("components/delete-account-flow.tsx", "utf8");
   for (const str of ["/api/account/deletion-request", "إيقاف فوري",
                      "حذف نهائي بعد 30 يومًا", "مجهول الهوية", "إلغاء طلب الحذف",
