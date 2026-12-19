@@ -12,6 +12,16 @@ const waselCase = {
   defaultImageUrl: "http://127.0.0.1:4010/uploads/cases/mock.jpg",
   donorsCount: 12, isUrgent: false, isAwaitingConfirmation: false,
   village: "زاوية البقلي", governorate: null, items: [],
+  deadline: "2026-12-25T00:00:00Z", fulfilledAt: null,
+  approvedAt: "2026-12-17T12:00:00Z",
+  donations: [
+    { id: "66666666-6666-6666-6666-666666666661", donorName: "جار الخير",
+      isAnonymous: false, type: "Financial", status: "Verified",
+      amount: 500, createdAt: "2026-12-17T13:00:00Z" },
+    { id: "66666666-6666-6666-6666-666666666662", donorName: "تبرع جديد بـ",
+      isAnonymous: true, type: "Financial", status: "Pending",
+      amount: 200, createdAt: "2026-12-18T13:00:00Z" },
+  ],
 };
 const coveredId = "55555555-5555-5555-5555-555555555555";
 const coveredCase = {
@@ -507,9 +517,6 @@ export function startMockApi(port = 4010) {
     if (p === "/api/settings/public") return send(res, 200, { data: {
       supportWhatsAppNumber: "201000000000", supportWhatsAppDisplay: "0100 000 0000",
       villageName: "زاوية البقلي", committeeName: "لجنة زكاة زاوية البقلي" } });
-    if (p === "/api/settings/uploads") return send(res, 200, { data: {
-      imageTargetBytes: 300 * 1024, imageMaxBytes: 1200 * 1024,
-      documentMaxBytes: 5 * 1024 * 1024, maxFilesPerRequest: 10 } });
     if (p === "/api/settings/transfer-methods") return send(res, 200, { data: [{
       id: "33333333-3333-3333-3333-333333333333", kind: "VodafoneCash",
       number: "01000000000", recipientName: "واصل", noteInstruction: null, isEnabled: true }] });
