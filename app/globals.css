@@ -498,3 +498,19 @@ footer.site a{color:#fff;text-decoration:none}
   .cards.list .amounts .amt{font-size:11.5px}
   .cards.list .amounts .amt b{font-size:13.5px}
 }
+
+/* لمسة 9: صف العرض والترتيب داخل عرض الموبايل بلا قص، ومفتاح عرض أصغر.
+   السبب كان flex بلا انكماش: اختيار الترتيب بعرضه الطبيعي مع التسميات
+   والمفتاح الكبير عدّى عرض الشاشة فاتقص عند الحافة. */
+.cases-sortrow{width:100%;min-width:0;gap:7px;font-size:13.5px}
+.cases-sortrow>*{min-width:0}
+.cases-sortrow .sort-label{margin-inline-start:0}
+.cases-sortrow select{flex:1 1 auto;min-width:0;max-width:150px;padding:7px 12px;font-size:14px}
+.view-toggle{flex:0 0 auto;padding:2px}
+.view-toggle button{padding:5px 9px;font-size:13px;gap:4px}
+.view-toggle svg{width:14px;height:14px}
+@media (max-width:420px){
+  .cases-sortrow{gap:5px;font-size:13px}
+  .view-toggle button{padding:5px 7px;font-size:12.5px}
+  .cases-sortrow select{padding:6px 9px;font-size:13.5px}
+}
