@@ -20,6 +20,8 @@ export interface AdminUser {
   points: number;
   verifiedDeliveriesCount: number;
   createdAt: string;
+  registrationStatus?: string | null;
+  village?: string | null;
 }
 
 export interface UsersPage {

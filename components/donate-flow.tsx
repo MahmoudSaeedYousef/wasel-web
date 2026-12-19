@@ -10,7 +10,11 @@ import { useDebouncedRefresh } from "@/lib/realtime";
 import { CopyButton } from "./share-actions";
 import ReceiptPicker from "./receipt-picker";
 import RateLimitNotice from "./rate-limit-notice";
-import { rateLimitRetrySeconds, supportWhatsApp, whatsAppLink } from "@/lib/donation-ui";
+import {
+  apiErrorCode, rateLimitRetrySeconds, supportWhatsApp, whatsAppLink,
+} from "@/lib/donation-ui";
+import { useAuth } from "@/lib/auth";
+import { isRegistrationPending } from "@/lib/account";
 
 // قيم DonationPurpose الحقيقية. تشغيل المنصة للتبرع العام بس.
 const CASE_PURPOSES = ["Sadaqa", "ZakatMal", "ZakatFitr", "Feeding", "KaffaratYameen"] as const;
@@ -26,6 +30,12 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   // حالة اكتملت تعهداتها: مفيش تبرع جديد، بس اللي حوّل فعلًا يقدر يسجل
   // دفعته فائضًا بكود من نفس الصفحة — المسار ده ظاهر دايمًا.
   const covered = !!waselCase && waselCase.remainingToPledge <= 0;
+  const { user: authUser } = useAuth();
+  // المنتظر موافقة الحكيم بيتبرع كضيف (قرار 2): نفس مسار الضيف
+  // وكود المتابعة، والتبرع باسم الحساب بيفتح بعد الموافقة.
+  const [pendingGuestOverride, setPendingGuestOverride] = useState(false);
+  const registrationPending = pendingGuestOverride
+    || isRegistrationPending(authUser?.registrationStatus);
   const [amount, setAmount] = useState("");
   const [purpose, setPurpose] = useState<string>(
     initialPurpose && (GENERAL_PURPOSES as readonly string[]).includes(initialPurpose)
@@ -223,8 +233,9 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
       // بدل ما يسجل الدفعة فائض بكود.
       form.set("alreadyPaid", paidAlready ? "true" : "false");
       form.set("receipt", receipt);
-      // الضيف: /guest للحالة والعام. المسجل: / للحالة و/fund للعام.
-      const path = !getToken()
+      // الضيف والمنتظر موافقة التسجيل: /guest للحالة والعام.
+      // المسجل المعتمد: / للحالة و/fund للعام.
+      const path = !getToken() || registrationPending
         ? "/api/donations/guest"
         : waselCase ? "/api/donations" : "/api/donations/fund";
       const res = await apiFetch(path, {
@@ -256,8 +267,14 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
         });
         return;
       }
-      const errCode = body?.errors?.[0];
+      const errCode = apiErrorCode(body) ?? body?.errors?.[0];
       if (errCode === "NOT_YOUR_TURN" || errCode === "QUEUE_ENTRY_INVALID") fetchQueue();
+      if (errCode === "REGISTRATION_PENDING") {
+        setPendingGuestOverride(true);
+        setError("حسابك بانتظار موافقة الحكيم، فتبرعك هيتسجل كضيف. "
+          + "دوس تأكيد تاني وهيتسجل وتاخد كود متابعة.");
+        return;
+      }
       setError(body?.message || "حصلت مشكلة في تسجيل التبرع. المبلغ والإيصال محفوظين هنا، جرّب تاني.");
     } catch {
       setError("الاتصال قطع. المبلغ والإيصال محفوظين هنا زي ما هم، جرّب تاني.");
@@ -288,6 +305,12 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   return (
     <div className="panel" id="donate">
       <h2>{covered ? "حوّلت فعلًا؟ سجّل دفعتك" : waselCase ? "تبرع للحالة دي" : "تبرع عام"}</h2>
+      {registrationPending && (
+        <div className="notice warn">
+          حسابك بانتظار موافقة الحكيم، فتبرعك هيتسجل كضيف وتاخد كود
+          متابعة تتابعه بيه. التبرع باسم حسابك بيفتح بعد الموافقة.
+        </div>
+      )}
       {waselCase && queue?.queueRequired && !covered && (
         <div className="notice warn">
           {queueState === "active" ? (

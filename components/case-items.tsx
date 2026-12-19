@@ -3,7 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
-import { apiErrorMessage, rateLimitRetrySeconds } from "@/lib/donation-ui";
+import {
+  apiErrorCode, apiErrorMessage, rateLimitRetrySeconds,
+} from "@/lib/donation-ui";
+import {
+  isRegistrationPending, REGISTRATION_PENDING_MESSAGE,
+} from "@/lib/account";
 import RateLimitNotice from "./rate-limit-notice";
 import type { CaseItem, MyPledge, WaselCase } from "@/lib/types";
 import { CancelPledgeButton } from "./pledge-actions";
@@ -18,6 +23,8 @@ import { isStaffRole } from "@/lib/researcher";
 export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
   const { status: authStatus, user } = useAuth();
   const staff = authStatus === "authenticated" && isStaffRole(user?.role);
+  const registrationPending = authStatus === "authenticated"
+    && isRegistrationPending(user?.registrationStatus);
   const [items, setItems] = useState<CaseItem[]>(waselCase.items ?? []);
   const [myPledges, setMyPledges] = useState<MyPledge[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -109,8 +116,10 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
           + "البند قبل موافقة الحكيم.");
         loadMine();
       } else {
-        setError(apiErrorMessage(body,
-          "تعذّر إتمام التعهد بالعنصر. يرجى المحاولة مرة أخرى."));
+        setError(apiErrorCode(body) === "REGISTRATION_PENDING"
+          ? REGISTRATION_PENDING_MESSAGE
+          : apiErrorMessage(body,
+            "تعذّر إتمام التعهد بالعنصر. يرجى المحاولة مرة أخرى."));
       }
     } catch { setError("الاتصال قطع. جرّب تاني."); }
     finally { submitting.current = false; setBusy(false); }
@@ -179,7 +188,8 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
                   <CancelPledgeButton pledge={pending} onCancelled={loadMine} />
                 </div>
               </div>
-            ) : remaining > 0 && authStatus === "authenticated" && !staff && item.id ? (
+            ) : remaining > 0 && authStatus === "authenticated" && !staff
+                && !registrationPending && item.id ? (
               <button type="button" className="btn btn-primary" style={{ marginTop: 10 }}
                 onClick={() => openSheet(item)}>
                 التعهد
@@ -188,6 +198,12 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
           </div>
         );
       })}
+      {registrationPending && (
+        <p style={{ color: "#7A5A12", fontWeight: 600, marginTop: 14 }}>
+          التعهد العيني بيفتح بعد موافقة الحكيم على حسابك. لحد ما يوافق
+          تقدر تتصفح وتتبرع مالي كضيف.
+        </p>
+      )}
       {authStatus === "guest" && (
         <p style={{ color: "#5B6B70", marginTop: 14 }}>
           التعهد ببند للمسجلين بس.{" "}

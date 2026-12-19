@@ -85,6 +85,7 @@ const profile = () => ({
   identityRejectedReason: identityStatus === "Rejected" ? "الصورة مش واضحة" : null,
   totalDonationsCount: 3, badges: [], identityReviewedAt: null,
   canViewLogs: false, governorate: null, village: "زاوية البقلي",
+  registrationStatus: "Approved", registrationRejectedReason: null,
 });
 const ownerCaseId = "88888888-8888-8888-8888-888888888888";
 const ownerCase = {
@@ -396,7 +397,8 @@ let adminUsers = [
   { id: hakimCreatorId, fullName: "أم أحمد للاختبار", phoneNumber: "01044444444",
     role: "GeneralUser", identityStatus: "Pending", lastActiveAt: null,
     suspensionReason: null, isActive: true, points: 0,
-    verifiedDeliveriesCount: 0, createdAt: "2026-12-17T00:00:00Z" },
+    verifiedDeliveriesCount: 0, createdAt: "2026-12-17T00:00:00Z",
+    registrationStatus: "Approved", village: "زاوية البقلي" },
   { id: "21212121-2121-2121-2121-212121212121", fullName: "باحث القرية للاختبار",
     phoneNumber: "01055555555", role: "Researcher", identityStatus: "Verified",
     lastActiveAt: "2026-12-18T00:00:00Z", suspensionReason: null,
@@ -415,8 +417,29 @@ let adminUsers = [
   { id: "23232323-2323-2323-2323-232323232323", fullName: "مستخدم بلا هوية للاختبار",
     phoneNumber: "01077777777", role: null, identityStatus: "NotSubmitted",
     lastActiveAt: null, suspensionReason: null, isActive: true, points: 2,
-    verifiedDeliveriesCount: 0, createdAt: "2026-12-10T00:00:00Z" },
+    verifiedDeliveriesCount: 0, createdAt: "2026-12-10T00:00:00Z",
+    registrationStatus: "PendingApproval", village: "زاوية البقلي" },
 ];
+let registrationRequests = [
+  { userId: "23232323-2323-2323-2323-232323232323",
+    fullName: "مستخدم بلا هوية للاختبار", phoneNumber: "01077777777",
+    village: "زاوية البقلي", governorate: null,
+    registrationStatus: "PendingApproval", registrationRejectedReason: null,
+    createdAt: "2026-12-10T00:00:00Z" },
+  { userId: "24242424-2424-2424-2424-242424242424",
+    fullName: "طلب مرفوض للاختبار", phoneNumber: "01033333333",
+    village: "زاوية البقلي", governorate: null,
+    registrationStatus: "Rejected",
+    registrationRejectedReason: "البيانات مش كاملة للاختبار",
+    createdAt: "2026-12-09T00:00:00Z" },
+];
+let passwordResetRequests = [
+  { id: "25252525-2525-2525-2525-252525252525",
+    userId: "21212121-2121-2121-2121-212121212121",
+    fullName: "باحث القرية للاختبار", phoneNumber: "01055555555",
+    createdAt: "2026-12-19T00:00:00Z", status: "Pending" },
+];
+let resetTokenState = "unused";
 let appSettings = [
   { key: "support.whatsappNumber", value: "201000000000", type: "String",
     group: "Contact", description: null,
@@ -463,7 +486,9 @@ const paged = (items, pageNumber, pageSize) => ({
 });
 
 const authData = { token: "test-token", refreshToken: "test-refresh",
-  fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser" };
+  fullName: "مستخدم اختبار", phoneNumber: "01000000000", role: "GeneralUser",
+  registrationStatus: "Approved", registrationRejectedReason: null,
+  village: "زاوية البقلي", governorate: null };
 
 export function startMockApi(port = 4010) {
   const server = createServer(async (req, res) => {
@@ -628,7 +653,50 @@ export function startMockApi(port = 4010) {
       return send(res, 200, { isSuccess: true, data: { id: caseId,
         isAwaitingIdentity: identityStatus !== "Verified" } });
     }
-    if (p === "/api/auth/login" || p === "/api/auth/register" || p === "/api/auth/refresh")
+    if (p === "/api/auth/register" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if ("village" in body && !String(body.village ?? "").trim())
+        return send(res, 400, { isSuccess: false, code: "VILLAGE_REQUIRED",
+          errors: ["VILLAGE_REQUIRED"], message: "القرية مطلوبة." });
+      return send(res, 200, { isSuccess: true, data: { ...authData,
+        fullName: body.fullName ?? authData.fullName,
+        phoneNumber: body.phoneNumber ?? authData.phoneNumber,
+        village: body.village ?? null,
+        registrationStatus: "PendingApproval",
+        registrationRejectedReason: null },
+        message: "طلب تسجيلك وصل للحكيم." });
+    }
+    if (p === "/api/auth/password-reset/request" && req.method === "POST")
+      return send(res, 200, { isSuccess: true, data: true,
+        message: "لو الرقم مسجل، طلب الاسترداد وصل للحكيم." });
+    if (p === "/api/auth/password-reset/validate" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if (body.token === "expired-token")
+        return send(res, 200, { isSuccess: true,
+          data: { valid: false, expired: true } });
+      const valid = body.token === "mock-reset-token"
+        && resetTokenState === "unused";
+      return send(res, 200, { isSuccess: true,
+        data: { valid, expired: false } });
+    }
+    if (p === "/api/auth/password-reset/confirm" && req.method === "POST") {
+      const body = JSON.parse(raw || "{}");
+      if (body.token === "expired-token")
+        return send(res, 400, { isSuccess: false,
+          code: "RESET_LINK_EXPIRED", errors: ["RESET_LINK_EXPIRED"],
+          message: "مهلة الرابط خلصت، اعمل طلب جديد." });
+      if (body.token !== "mock-reset-token" || resetTokenState !== "unused")
+        return send(res, 400, { isSuccess: false,
+          code: "RESET_LINK_USED", errors: ["RESET_LINK_USED"],
+          message: "الرابط اتستخدم قبل كده." });
+      if (!body.newPassword || body.newPassword.length < 6)
+        return send(res, 400, { isSuccess: false,
+          code: "PASSWORD_TOO_SHORT", errors: ["PASSWORD_TOO_SHORT"],
+          message: "كلمة السر قصيرة." });
+      resetTokenState = "used";
+      return send(res, 200, { isSuccess: true, data: true });
+    }
+    if (p === "/api/auth/login" || p === "/api/auth/refresh")
       return send(res, 200, { isSuccess: true, data: authData });
     if (p === "/api/auth/change-password" && req.method === "POST") {
       const body = JSON.parse(raw || "{}");
@@ -1067,6 +1135,47 @@ export function startMockApi(port = 4010) {
       return res.end("mock-receipt");
     }
 
+    // طلبات التسجيل والاسترداد عند الحكيم (قرارا 2 و12)
+    if (p === "/api/admin/registration-requests" && req.method === "GET") {
+      const status = url.searchParams.get("status") || "PendingApproval";
+      return send(res, 200, { isSuccess: true,
+        data: registrationRequests.filter(
+          (r) => r.registrationStatus === status) });
+    }
+    const regReview = p.match(
+      /^\/api\/admin\/registration-requests\/([0-9a-f-]{36})\/review$/);
+    if (regReview && req.method === "POST") {
+      const target = registrationRequests.find((r) => r.userId === regReview[1]);
+      if (!target)
+        return send(res, 400, { isSuccess: false, message: "الطلب مش موجود." });
+      const body = JSON.parse(raw || "{}");
+      if (!body.approve && !String(body.reason ?? "").trim())
+        return send(res, 400, { isSuccess: false,
+          message: "سبب رفض التسجيل إلزامي." });
+      target.registrationStatus = body.approve ? "Approved" : "Rejected";
+      target.registrationRejectedReason = body.approve ? null : body.reason;
+      const adminTarget = adminUsers.find((u) => u.id === target.userId);
+      if (adminTarget) adminTarget.registrationStatus = target.registrationStatus;
+      return send(res, 200, { isSuccess: true, data: target });
+    }
+    if (p === "/api/admin/password-reset-requests" && req.method === "GET")
+      return send(res, 200, { isSuccess: true, data: passwordResetRequests });
+    const resetReview = p.match(
+      /^\/api\/admin\/password-reset-requests\/([0-9a-f-]{36})\/review$/);
+    if (resetReview && req.method === "POST") {
+      const idx = passwordResetRequests.findIndex((r) => r.id === resetReview[1]);
+      if (idx < 0)
+        return send(res, 400, { isSuccess: false, message: "الطلب مش موجود." });
+      const body = JSON.parse(raw || "{}");
+      passwordResetRequests.splice(idx, 1);
+      if (!body.approve)
+        return send(res, 200, { isSuccess: true, data: true });
+      resetTokenState = "unused";
+      return send(res, 200, { isSuccess: true, data: {
+        resetToken: "mock-reset-token",
+        resetPath: "/reset-password?token=mock-reset-token",
+        expiresAtUtc: new Date(Date.now() + 30 * 60000).toISOString() } });
+    }
     // الدفعة 8: إدارة الحكيم
     if (p === "/api/admin/users" && req.method === "GET") {
       const sp = url.searchParams;
@@ -1082,6 +1191,10 @@ export function startMockApi(port = 4010) {
       if (sp.get("status") === "active") list = list.filter((u) => u.isActive);
       if (sp.get("status") === "inactive")
         list = list.filter((u) => !u.isActive);
+      if (sp.get("status") === "pending-registration")
+        list = list.filter((u) => u.registrationStatus === "PendingApproval");
+      if (sp.get("status") === "rejected-registration")
+        list = list.filter((u) => u.registrationStatus === "Rejected");
       if (sp.get("identityStatus"))
         list = list.filter((u) =>
           u.identityStatus.toLowerCase()

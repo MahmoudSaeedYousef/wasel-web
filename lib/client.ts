@@ -5,6 +5,8 @@ export type AuthUser = {
   fullName?: string | null;
   phoneNumber?: string | null;
   role?: string | null;
+  registrationStatus?: string | null;
+  village?: string | null;
 };
 
 export const AUTH_CHANGED_EVENT = "wasel-auth-changed";
@@ -37,6 +39,16 @@ export function getAuthUser(): AuthUser | null {
   } catch { return null; }
 }
 export function setTokens(access: string, refresh?: string, user?: AuthUser | null) {
+  // تبديل الحساب على نفس الجهاز من غير خروج: مسودة إنشاء الحالة
+  // ومسودات البحث بتاعة الحساب اللي قبله تتمسح، ما يرثهاش اللي بعده
+  // (قرار 16). دخول الزائر لأول مرة ما يمسحش مسودته اللي ملاها
+  // قبل الدخول عشان يكمل إرسالها.
+  const prevPhone = getAuthUser()?.phoneNumber;
+  if (user?.phoneNumber && prevPhone && prevPhone !== user.phoneNumber) {
+    localStorage.removeItem(CASE_DRAFT_KEY);
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(RESEARCH_DRAFT_PREFIX)) localStorage.removeItem(key);
+  }
   localStorage.setItem(ACCESS_TOKEN_KEY, access);
   if (refresh) localStorage.setItem(REFRESH_TOKEN_KEY, refresh);
   if (user) {
@@ -47,6 +59,9 @@ export function setTokens(access: string, refresh?: string, user?: AuthUser | nu
       fullName: user.fullName ?? prev?.fullName ?? null,
       phoneNumber: user.phoneNumber ?? prev?.phoneNumber ?? null,
       role: user.role ?? prev?.role ?? null,
+      registrationStatus: user.registrationStatus
+        ?? prev?.registrationStatus ?? null,
+      village: user.village ?? prev?.village ?? null,
     }));
   }
   notifyAuthChanged();
@@ -59,6 +74,9 @@ export function updateAuthUser(user: AuthUser) {
     fullName: user.fullName ?? prev?.fullName ?? null,
     phoneNumber: user.phoneNumber ?? prev?.phoneNumber ?? null,
     role: user.role ?? prev?.role ?? null,
+    registrationStatus: user.registrationStatus
+      ?? prev?.registrationStatus ?? null,
+    village: user.village ?? prev?.village ?? null,
   };
   if (JSON.stringify(next) === JSON.stringify(prev)) return;
   localStorage.setItem(AUTH_USER_KEY, JSON.stringify(next));
@@ -115,8 +133,28 @@ async function tryRefresh(): Promise<boolean> {
   }
 }
 
+// الحساب الموقوف بيوقف التوكن الساري فورًا (قرار 18): أي طلب مصادق
+// بيرجع 403 ACCOUNT_SUSPENDED. بنخرج بأمان ونودي لصفحة الدخول
+// برسالة واضحة، بدل ما الصفحات تفضل تخبط في أخطاء غامضة.
+async function handleSuspended(res: Response): Promise<boolean> {
+  if (res.status !== 403 || !getToken()) return false;
+  try {
+    const body = await res.clone().json().catch(() => ({}));
+    const code = body?.code ?? (Array.isArray(body?.errors) ? body.errors[0] : null);
+    if (code !== "ACCOUNT_SUSPENDED") return false;
+  } catch { return false; }
+  clearTokens();
+  try {
+    sessionStorage.setItem("wasel-suspended-notice", "1");
+  } catch { /* التخزين مش متاح */ }
+  if (!window.location.pathname.startsWith("/login"))
+    window.location.replace("/login?suspended=1");
+  return true;
+}
+
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await rawFetch(path, init);
+  if (await handleSuspended(res)) return res;
   if (res.status !== 401 || path.startsWith("/api/auth/")) return res;
   if (!getRefreshToken()) {
     if (getToken()) clearTokens();

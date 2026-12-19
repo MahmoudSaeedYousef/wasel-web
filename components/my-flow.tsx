@@ -39,7 +39,9 @@ const MY_FILTERS: [MyFilter, string][] = [
 const MY_PAGE_SIZE = 10;
 
 export default function MyFlow() {
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user: authUser } = useAuth();
+  const registrationPending = authStatus === "authenticated"
+    && authUser?.registrationStatus === "PendingApproval";
   const [tab, setTab] = useState<"donations" | "requests">("donations");
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "requests")
@@ -162,6 +164,12 @@ export default function MyFlow() {
   return (
     <div className="panel wide">
       {tabs}
+      {registrationPending && (
+        <div className="notice warn">
+          حسابك بانتظار موافقة الحكيم. تبرعاتك في الفترة دي بتتسجل كضيف،
+          وتقدر تتابعها بكود المتابعة من <Link href="/track">تابع تبرعك</Link>.
+        </div>
+      )}
       {partial && (
         <div className="notice warn">
           <b>جزء من بياناتك ما اتحمّلش.</b> اللي شايفه تحت ممكن يكون ناقص،

@@ -9,6 +9,10 @@ import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
 import { isHakimRole } from "@/lib/hakim";
 import { fetchHakimQueueCounts } from "@/lib/hakim-donations";
 import { fetchPendingIdentityCount } from "@/lib/hakim-admin";
+import { fetchHakimRequestCounts } from "@/lib/hakim-requests";
+import {
+  isRegistrationPending, REGISTRATION_PENDING_MESSAGE,
+} from "@/lib/account";
 
 function Row({ href, icon, title, sub, danger, count }: {
   href: string; icon: string; title: string; sub: string; danger?: boolean;
@@ -38,6 +42,8 @@ export default function AccountFlow() {
   const [donationsCount, setDonationsCount] = useState<number | null>(null);
   const [pledgesCount, setPledgesCount] = useState<number | null>(null);
   const [identityCount, setIdentityCount] = useState<number | null>(null);
+  const [registrationCount, setRegistrationCount] = useState<number | null>(null);
+  const [resetCount, setResetCount] = useState<number | null>(null);
   const researcher = isResearcherRole(profile?.role);
   const hakim = isHakimRole(profile?.role);
   useEffect(() => {
@@ -46,6 +52,10 @@ export default function AccountFlow() {
     if (hakim) {
       void fetchPendingIdentityCount().then((n) => {
         if (n !== null) setIdentityCount(n);
+      });
+      void fetchHakimRequestCounts().then((c) => {
+        setRegistrationCount(c.registration);
+        setResetCount(c.passwordReset);
       });
       void fetchHakimQueueCounts().then((c) => {
         // «شغلي» للحكيم بيظهر بس لو فيه حاجة مستنية مراجعة فعلًا:
@@ -75,6 +85,12 @@ export default function AccountFlow() {
   return (
     <div className="account-wrap">
       <ProfileCard profile={profile} />
+      {isRegistrationPending(profile.registrationStatus) && (
+        <div className="notice warn" role="status" style={{ marginTop: 16 }}>
+          <b>حسابك بانتظار موافقة الحكيم.</b>{" "}
+          {REGISTRATION_PENDING_MESSAGE}
+        </div>
+      )}
       {((hakim && (reviewCount ?? 0) > 0)
         || (researcher && (tasksCount ?? 0) > 0)) && (
         <>
@@ -106,6 +122,16 @@ export default function AccountFlow() {
               <Row href="/hakim/donations?tab=pledges" icon="🤲"
                 title="التعهدات"
                 sub="تعهدات عينية بانتظار قرارك" count={pledgesCount} />
+            )}
+            {hakim && (
+              <Row href="/hakim/admin/registration-requests" icon="📝"
+                title="طلبات التسجيل"
+                sub="حسابات جديدة بانتظار موافقتك" count={registrationCount} />
+            )}
+            {hakim && (
+              <Row href="/hakim/admin/password-reset-requests" icon="🔑"
+                title="طلبات استرداد كلمة السر"
+                sub="موافقتك بتطلع رابط تعيين جديد لصاحبه" count={resetCount} />
             )}
             {hakim && (
               <Row href="/hakim/admin/users" icon="👥"

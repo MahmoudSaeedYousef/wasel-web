@@ -43,6 +43,14 @@ export function AdminGateNotice({ returnTo }: { returnTo: string }) {
 
 const PAGE_SIZE = 25;
 
+function registrationChip(status?: string | null) {
+  if (status === "PendingApproval")
+    return <span className="badge wait">بانتظار موافقة التسجيل</span>;
+  if (status === "Rejected")
+    return <span className="badge urgent">التسجيل مرفوض</span>;
+  return null;
+}
+
 function identityChip(status: string) {
   if (status === "Pending") return <span className="badge">مستني المراجعة</span>;
   if (status === "Verified") return <span className="badge done">موثّق</span>;
@@ -60,9 +68,10 @@ function UserCard({ user }: { user: AdminUser }) {
       <span style={{ flex: 1, minWidth: 0 }}>
         <b>{user.fullName}</b>
         <small dir="ltr" style={{ display: "block", textAlign: "right" }}>
-          {user.phoneNumber}
+          {normalizePhone(user.phoneNumber)}
         </small>
         <small>
+          {user.village ? `${user.village} · ` : ""}
           {user.points} نقطة · {user.verifiedDeliveriesCount} توصيلات مؤكدة
           {user.lastActiveAt ? ` · آخر نشاط ${arabicDate(user.lastActiveAt)}` : ""}
         </small>
@@ -75,6 +84,7 @@ function UserCard({ user }: { user: AdminUser }) {
           <span className="badge">{ROLE_LABEL[user.role] ?? user.role}</span>
         )}
         {!user.isActive && <span className="badge urgent">موقوف</span>}
+        {registrationChip(user.registrationStatus)}
         {identityChip(user.identityStatus)}
       </span>
     </Link>
@@ -179,6 +189,8 @@ export function HakimUsersFlow() {
             <option value="">الكل</option>
             <option value="active">شغال</option>
             <option value="inactive">موقوف</option>
+            <option value="pending-registration">بانتظار موافقة التسجيل</option>
+            <option value="rejected-registration">التسجيل مرفوض</option>
           </select>
         </div>
         <div className="field">
@@ -360,9 +372,10 @@ export function HakimUserDetailFlow({ userId, phone }: {
           <span style={{ flex: 1, minWidth: 0 }}>
             <b>{user.fullName}</b>
             <small dir="ltr" style={{ display: "block", textAlign: "right" }}>
-              {user.phoneNumber}
+              {normalizePhone(user.phoneNumber)}
             </small>
           </span>
+          {registrationChip(user.registrationStatus)}
           {identityChip(user.identityStatus)}
           {!user.isActive && <span className="badge urgent">موقوف</span>}
         </div>
@@ -371,6 +384,7 @@ export function HakimUserDetailFlow({ userId, phone }: {
           <span>النقاط<b>{user.points}</b></span>
           <span>توصيلات مؤكدة<b>{user.verifiedDeliveriesCount}</b></span>
           <span>تاريخ الانضمام<b>{arabicDate(user.createdAt)}</b></span>
+          {user.village && <span>القرية<b>{user.village}</b></span>}
         </div>
         {!user.isActive && user.suspensionReason && (
           <p className="reject-reason">سبب التعطيل: {user.suspensionReason}</p>
