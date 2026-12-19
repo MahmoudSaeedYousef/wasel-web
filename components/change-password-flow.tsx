@@ -21,7 +21,7 @@ export default function ChangePasswordFlow() {
     if (busy) return;
     setError(null);
     if (!current) { setError("اكتب كلمة السر الحالية."); return; }
-    if (next.length < 8) { setError("كلمة السر الجديدة لازم تكون 8 حروف على الأقل."); return; }
+    if (next.length < 6) { setError("كلمة السر الجديدة لازم تكون 6 حروف على الأقل."); return; }
     if (next !== confirm) { setError("كلمة السر الجديدة وتأكيدها مش زي بعض."); return; }
     if (next === current) { setError("كلمة السر الجديدة لازم تختلف عن الحالية."); return; }
     setBusy(true);

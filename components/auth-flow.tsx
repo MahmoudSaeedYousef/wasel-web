@@ -39,7 +39,7 @@ export default function AuthFlow({ mode, returnTo }: {
     if (!isEgyptianMobile(phone)) return "اكتب رقم موبايل صحيح بيبدأ بـ01 و11 رقم.";
     if (!password) return "اكتب كلمة السر.";
     if (mode === "register") {
-      if (password.length < 8) return "كلمة السر لازم تكون 8 حروف على الأقل.";
+      if (password.length < 6) return "كلمة السر لازم تكون 6 حروف على الأقل.";
       if (password !== confirm) return "كلمة السر وتأكيدها مش زي بعض.";
       if (!village.trim()) return "اكتب اسم القرية.";
       if (!agreed) return "لازم توافق على الخصوصية والشروط عشان تكمل.";
