@@ -193,7 +193,7 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
           {[0, 1, 2].map((i) => <div key={i} className="card skeleton-card" />)}
         </div>
       ) : items.length ? (
-        <div className={view === "list" ? "cards list" : "cards"} aria-busy={loading} style={loading ? { opacity: 0.55 } : undefined}>
+        <div className={view === "list" ? "cards list" : "cards grid-view"} aria-busy={loading} style={loading ? { opacity: 0.55 } : undefined}>
           {items.map((c) => <CaseCard key={c.id} c={c} />)}
         </div>
       ) : (

@@ -439,3 +439,62 @@ footer.site a{color:#fff;text-decoration:none}
   .cases-sortrow{gap:7px}
   .cases-sortrow select{padding:7px 10px;font-size:14px}
 }
+
+/* لمسات الويب الصغيرة: خطوات تبرع مرقمة ومعاينة إيصال وكارت قابل للدوس
+   وعرض قائمة/شبكة متميز بصريًا على الموبايل كمان */
+.donate-steps{display:flex;flex-direction:column;gap:18px;margin-top:16px}
+.donate-step{display:flex;gap:12px;align-items:flex-start}
+.donate-step .step-num{flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:#0E6F7E;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:16px;margin-top:2px}
+.donate-step .step-body{flex:1;min-width:0}
+.donate-step h3{font-size:17px;margin-bottom:8px;color:#123B42}
+.donate-step .field{margin-bottom:10px}
+.donate-remaining{background:#F4FAFA;border-radius:12px;padding:10px 14px;margin-bottom:12px;color:#3E5A60;font-size:15px}
+.donate-remaining b{color:#0E6F7E;font-size:17px}
+.donate-nopercent{color:#0E6F7E;font-weight:700;margin-top:8px}
+.receipt-preview{display:flex;gap:12px;align-items:center;background:#F4FAFA;border:1.5px solid #DCE9EA;border-radius:14px;padding:10px 12px;flex-wrap:wrap}
+.receipt-preview img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:0 0 auto}
+.receipt-pdf{width:64px;height:64px;border-radius:10px;background:#FDE8E8;color:#B3261E;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.receipt-meta{flex:1;min-width:120px;display:flex;flex-direction:column;gap:2px;word-break:break-word}
+.receipt-meta small{color:#5B6B70}
+.receipt-actions{display:flex;gap:8px;flex-wrap:wrap}
+.receipt-actions .btn{padding:7px 14px;font-size:14.5px}
+.field-hint{color:#5B6B70;font-size:14px;margin-top:8px}
+
+/* الكارت كله قابل للدوس: رابط العنوان ممتد على الكارت، وقلب المفضلة
+   وزر التبرع فوقه بيشتغلوا لوحدهم من غير ما يفتحوا الحالة */
+.card{position:relative;cursor:pointer}
+.card h3 a::after{content:"";position:absolute;inset:0;z-index:1}
+.card .fav-btn{z-index:3}
+.card .btn{position:relative;z-index:2}
+.card:focus-within{outline:2px solid #0E6F7E;outline-offset:2px}
+
+/* قائمة: كارت أفقي الصورة جنب المحتوى. شبكة: كروت عمودية،
+   وعلى الموبايل عمودين مضغوطين عشان الطريقتين يختلفوا بجد */
+.cards.list{gap:14px}
+.cards.list .card{flex-direction:row}
+.cards.list .card-media{flex:0 0 34%;max-width:300px}
+.cards.list .card .thumb{height:100%;aspect-ratio:auto;min-height:150px}
+.cards.list .card svg.thumb{height:100%}
+.cards.list .card-body{padding:14px 16px}
+.cards.list .card .story{-webkit-line-clamp:1}
+.cards.list .card .btn{width:auto;align-self:flex-start;padding-inline:26px}
+@media (max-width:860px){
+  .cards.grid-view{grid-template-columns:1fr 1fr;gap:12px}
+  .cards.grid-view .card-body{padding:10px 12px 12px;gap:6px}
+  .cards.grid-view .card h3{font-size:15px}
+  .cards.grid-view .card .story{font-size:13px}
+  .cards.grid-view .legend{display:none}
+  .cards.grid-view .amounts{gap:5px}
+  .cards.grid-view .amounts .amt{font-size:11px;padding:5px 2px}
+  .cards.grid-view .amounts .amt b{font-size:13px}
+  .cards.grid-view .badge{font-size:11.5px;padding:1px 8px}
+  .cards.grid-view .card .btn{padding:9px 8px;font-size:14.5px}
+  .cards.grid-view .fav-btn{width:34px;height:34px;font-size:18px;top:8px;inset-inline-end:8px}
+  .cards.list .card-media{flex-basis:36%}
+  .cards.list .card .thumb{min-height:120px}
+  .cards.list .card-body{padding:10px 12px;gap:5px}
+  .cards.list .card h3{font-size:16px}
+  .cards.list .legend{display:none}
+  .cards.list .amounts .amt{font-size:11.5px}
+  .cards.list .amounts .amt b{font-size:13.5px}
+}

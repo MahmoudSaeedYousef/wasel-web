@@ -1263,6 +1263,47 @@ try {
     assert.ok(src9(f).includes("protectedFilePath("),
       `${f} must fetch protected files through protectedFilePath`);
 
+  // لمسات الويب الصغيرة 1 و2 و5 و6 و7: خطوات مرقمة بلا عنوان فرعي،
+  // إيصال بمعاينة وPDF وحجم، حد محاولات معمّم، أسماء وسائل مفهومة،
+  // كارت قابل للدوس كله، وعرض قائمة/شبكة متميز على الموبايل
+  const donateT = src9("components/donate-flow.tsx");
+  for (const str of ["donate-steps", "المبلغ والتصنيف", "حوّل من تطبيقك",
+                     "ارفع الإيصال", "أكد وخد كود المتابعة", "ReceiptPicker",
+                     "مفيش وسيلة تحويل ظاهرة دلوقتي", "كلمنا واتساب"])
+    assert.ok(donateT.includes(str), `donate steps missing ${str}`);
+  assert.ok(!donateT.includes("section-sub"),
+    "donate sheet must have no subtitle");
+  const pickerT = src9("components/receipt-picker.tsx");
+  for (const str of ["application/pdf", "receiptFileError", "معاينة الإيصال",
+                     "غيّر الصورة", "احذف", "fetchUploadLimits"])
+    assert.ok(pickerT.includes(str), `receipt picker missing ${str}`);
+  const uiT = src9("lib/donation-ui.ts");
+  for (const str of ["/api/settings/uploads", "rateLimitRetrySeconds",
+                     "استنى شوية قبل ما تحاول تاني"])
+    assert.ok(uiT.includes(str), `donation-ui missing ${str}`);
+  for (const f of ["components/create-case-flow.tsx", "components/track-flow.tsx",
+                   "components/case-items.tsx", "components/receipt-upload.tsx"])
+    assert.ok(src9(f).includes("rateLimitRetrySeconds"),
+      `${f} must distinguish 429 calmly`);
+  const fmtT = src9("lib/format.ts");
+  assert.ok(fmtT.includes("محفظة إلكترونية") && fmtT.includes("وسيلة تحويل"),
+    "transfer method labels must be understandable, never raw");
+  for (const f of ["components/donate-flow.tsx", "components/track-flow.tsx",
+                   "app/how-it-works/page.tsx"])
+    assert.ok(src9(f).includes("transferMethodLabel"),
+      `${f} must use understandable transfer labels`);
+  const cssT = src9("app/globals.css");
+  for (const str of [".card h3 a::after", ".cards.grid-view",
+                     "grid-template-columns:1fr 1fr", ".cards.list .card{flex-direction:row}"])
+    assert.ok(cssT.includes(str), `globals missing ${str}`);
+  assert.ok(src9("components/favorite-button.tsx").includes("stopPropagation"),
+    "favorite heart must not open the case");
+  const uploadsRes = await fetch(`${API}/api/settings/uploads`);
+  assert.equal(uploadsRes.status, 200, "upload limits endpoint");
+  const uploads = (await uploadsRes.json()).data;
+  assert.equal(uploads.imageMaxBytes, 1200 * 1024);
+  assert.equal(uploads.documentMaxBytes, 5 * 1024 * 1024);
+
   console.log("SMOKE OK");
 } finally {
   web?.kill("SIGTERM");

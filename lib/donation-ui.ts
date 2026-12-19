@@ -53,3 +53,73 @@ export function hoursFromDeadline(deadline?: string | null): number | null {
   const ms = new Date(deadline).getTime() - Date.now();
   return Number.isFinite(ms) ? Math.max(0, Math.ceil(ms / 3600000)) : null;
 }
+
+// حدود رفع الإيصال من السيرفر نفسه (GET /api/settings/uploads)،
+// والافتراضي نفس قيم الباك إند لو الجلب فشل: صورة ١٫٢ ميجا وPDF ٥ ميجا.
+export interface UploadLimits { imageMaxBytes: number; documentMaxBytes: number }
+export const DEFAULT_UPLOAD_LIMITS: UploadLimits = {
+  imageMaxBytes: 1200 * 1024,
+  documentMaxBytes: 5 * 1024 * 1024,
+};
+let uploadLimitsCache: UploadLimits | null = null;
+export async function fetchUploadLimits(): Promise<UploadLimits> {
+  if (uploadLimitsCache) return uploadLimitsCache;
+  try {
+    const res = await apiFetch("/api/settings/uploads");
+    const body = await res.json().catch(() => ({}));
+    const d = body?.data ?? {};
+    uploadLimitsCache = {
+      imageMaxBytes: typeof d.imageMaxBytes === "number" && d.imageMaxBytes > 0
+        ? d.imageMaxBytes : DEFAULT_UPLOAD_LIMITS.imageMaxBytes,
+      documentMaxBytes: typeof d.documentMaxBytes === "number" && d.documentMaxBytes > 0
+        ? d.documentMaxBytes : DEFAULT_UPLOAD_LIMITS.documentMaxBytes,
+    };
+  } catch { uploadLimitsCache = DEFAULT_UPLOAD_LIMITS; }
+  return uploadLimitsCache;
+}
+
+export const isReceiptPdf = (f: File) =>
+  f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+export const isReceiptImage = (f: File) =>
+  f.type === "image/jpeg" || f.type === "image/png"
+  || /\.(jpe?g|png)$/i.test(f.name);
+
+const mbText = (bytes: number) => {
+  const mb = bytes / (1024 * 1024);
+  return `${new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 1 }).format(mb)} ميجا`;
+};
+export function fileSizeText(bytes: number): string {
+  if (bytes < 1024 * 1024)
+    return `${new Intl.NumberFormat("ar-EG").format(Math.max(1, Math.round(bytes / 1024)))} كيلوبايت`;
+  return mbText(bytes);
+}
+
+// تحقق الإيصال على الجهاز قبل الإرسال بحدود السيرفر نفسها،
+// فالرفض بيبان قبل ما المتبرع يبعت مش بعده.
+export function receiptFileError(f: File, limits: UploadLimits): string | null {
+  if (isReceiptPdf(f)) {
+    return f.size > limits.documentMaxBytes
+      ? `ملف الـPDF ده أكبر من ${mbText(limits.documentMaxBytes)}. اختار ملف أصغر، أو ارفع الإيصال صورة لحد ${mbText(limits.imageMaxBytes)}.`
+      : null;
+  }
+  if (isReceiptImage(f)) {
+    return f.size > limits.imageMaxBytes
+      ? `الصورة دي أكبر من ${mbText(limits.imageMaxBytes)}. اختار صورة أصغر، أو ارفع الإيصال PDF لحد ${mbText(limits.documentMaxBytes)}.`
+      : null;
+  }
+  return "الإيصال لازم يكون صورة JPG أو PNG أو ملف PDF.";
+}
+
+// حد المحاولات 429: رسالة هادية واحدة لكل التدفقات، واللي اتكتب
+// أو اتختار يفضل محفوظ زي ما هو لحد ما يحاول تاني.
+export function rateLimitRetrySeconds(res: Response, body: unknown): number | null {
+  if (res.status !== 429) return null;
+  const b = body as { retryAfterSeconds?: unknown } | null;
+  const retry = Number(res.headers.get("Retry-After") ?? b?.retryAfterSeconds ?? 0);
+  return retry > 0 ? retry : 0;
+}
+export const rateLimitText = (retrySeconds: number | null, savedText: string) =>
+  "استنى شوية قبل ما تحاول تاني. وصلنا لعدد المحاولات المسموح بيه في وقت قصير، "
+  + `وده إجراء حماية. ${savedText}`
+  + (retrySeconds ? ` تقدر تحاول تاني بعد حوالي ${Math.ceil(retrySeconds / 60)} دقيقة.` : "")
+  + " محتاج مساعدة؟ كلمنا واتساب وهنساعدك على طول.";

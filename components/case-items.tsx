@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
-import { apiErrorMessage } from "@/lib/donation-ui";
+import { apiErrorMessage, rateLimitRetrySeconds } from "@/lib/donation-ui";
+import RateLimitNotice from "./rate-limit-notice";
 import type { CaseItem, MyPledge, WaselCase } from "@/lib/types";
 import { CancelPledgeButton } from "./pledge-actions";
 import { StaffDonateNotice } from "./staff-gate";
@@ -26,6 +27,7 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [rateWait, setRateWait] = useState<number | null>(null);
   const submitting = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
 
@@ -67,6 +69,7 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
     setHideName(false);
     setError(null);
     setSuccess(null);
+    setRateWait(null);
   }
 
   async function submitPledge() {
@@ -95,6 +98,8 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
         }),
       });
       const body = await res.json().catch(() => ({}));
+      const retry = rateLimitRetrySeconds(res, body);
+      if (retry !== null) { setRateWait(retry); return; }
       if (res.ok && body?.isSuccess !== false) {
         idempotencyKey.current = null;
         setSheetItem(null);
@@ -220,7 +225,9 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
                 </small>
               </span>
             </label>
-            {error && <div className="notice err">{error}</div>}
+            {rateWait !== null
+          ? <RateLimitNotice retrySeconds={rateWait} savedText="اختيارك محفوظ هنا زي ما هو." />
+          : error && <div className="notice err">{error}</div>}
             <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
               <button type="button" className="btn btn-ghost" style={{ flex: 1 }}
                 disabled={busy} onClick={() => setSheetItem(null)}>

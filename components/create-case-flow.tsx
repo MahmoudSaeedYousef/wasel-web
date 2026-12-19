@@ -4,6 +4,7 @@ import Link from "next/link";
 import { apiFetch, CASE_DRAFT_KEY, getToken } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { isEgyptianMobile, normalizePhone } from "@/lib/account";
+import { rateLimitRetrySeconds, rateLimitText } from "@/lib/donation-ui";
 
 // إنشاء حالة بأربع خطوات زي التطبيق: البيانات الأساسية، الاحتياجات،
 // بيانات المستفيد، المرفقات. صور العرض منفصلة عن مستندات الإثبات،
@@ -253,6 +254,14 @@ export default function CreateCaseFlow() {
         headers: { "Idempotency-Key": idempotencyKey.current },
       });
       const data = await res.json().catch(() => ({}));
+      const retry = rateLimitRetrySeconds(res, data);
+      if (retry !== null) {
+        setMsg({ kind: "warn", text: rateLimitText(retry,
+          "اللي كتبته محفوظ هنا زي ما هو.") });
+        requestAnimationFrame(() =>
+          msgRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+        return;
+      }
       if (!res.ok || data?.isSuccess === false) {
         const text = data?.message || "ما قدرناش نبعت الطلب، راجع البيانات وجرّب تاني.";
         if (res.status === 403) {

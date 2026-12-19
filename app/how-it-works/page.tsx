@@ -3,13 +3,9 @@ import Link from "next/link";
 import { fetchSettings, fetchTransferMethods } from "@/lib/api";
 import { TEXTS } from "@/lib/site-texts";
 import { CopyButton } from "@/components/share-actions";
+import { transferMethodLabel } from "@/lib/format";
 
 export const metadata: Metadata = { title: "كيف يعمل واصل؟" };
-
-const KIND_LABEL: Record<string, string> = {
-  InstaPay: "إنستاباي", VodafoneCash: "فودافون كاش",
-  OrangeCash: "أورانج كاش", EtisalatCash: "اتصالات كاش", BankTransfer: "تحويل بنكي",
-};
 
 // «كيف يعمل» كاملة بنصوص التطبيق: خمس مراحل، كيف يصل تبرعك بطرق
 // التحويل الرسمية ونسخ الرقم، كرامة وبيانات، وأسئلة ثمانية.
@@ -67,7 +63,7 @@ export default async function HowItWorksPage() {
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b dir="ltr">{m.number}</b>
                   <small>
-                    {KIND_LABEL[m.kind] ?? m.kind}
+                    {transferMethodLabel(m.kind)}
                     {m.recipientName ? ` · باسم ${m.recipientName}` : ""}
                     {m.noteInstruction ? ` · ${m.noteInstruction}` : ""}
                   </small>
