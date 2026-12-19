@@ -9,10 +9,11 @@ import { arabicDate } from "@/lib/account";
 import { apiErrorMessage } from "@/lib/donation-ui";
 import { hakimAction, isHakimRole, jsonInit } from "@/lib/hakim";
 import {
-  fetchAdminDonations, fetchFundsReport, fetchPendingDonations,
-  fetchPendingPledges, TRANSFER_KIND_LABEL, WALLET_LABEL,
-  type AdminDonation, type AdminDonationsPage, type FundsReport,
-  type PendingDonation, type PendingPledge,
+  fetchAdminDonations, fetchAdminPledges, fetchFundsReport,
+  fetchPendingDonations, fetchPendingPledges,
+  TRANSFER_KIND_LABEL, WALLET_LABEL,
+  type AdminDonation, type AdminDonationsPage, type AdminPledge,
+  type FundsReport, type PendingDonation,
 } from "@/lib/hakim-donations";
 import { PURPOSE_LABEL, type CaseItem } from "@/lib/types";
 import { GuestGate } from "./account-shared";
@@ -130,8 +131,8 @@ type Sheet =
   | { kind: "reject"; d: PendingDonation }
   | { kind: "suspend"; d: DonationLike }
   | { kind: "extend"; d: DonationLike }
-  | { kind: "pledgeAccept"; p: PendingPledge }
-  | { kind: "pledgeReject"; p: PendingPledge }
+  | { kind: "pledgeAccept"; p: AdminPledge }
+  | { kind: "pledgeReject"; p: AdminPledge }
   | { kind: "refunded"; d: PendingDonation }
   | { kind: "details"; d: AdminDonation }
   | { kind: "adminAccept"; d: AdminDonation }
@@ -352,9 +353,21 @@ function PendingCard({ d, busy, onSheet }: {
   );
 }
 
+// حالة التعهد بكلام بسيط قدام كل تعهد في الإدارة (قرار محمود
+// 2026-12-19)، والقبول/الرفض للمنتظر بس.
+const PLEDGE_STATUS: Record<string, { label: string; cls: string }> = {
+  Pending: { label: "بانتظار المراجعة", cls: "badge wait" },
+  Verified: { label: "مقبول بانتظار التسليم", cls: "badge review" },
+  Delivered: { label: "تم التسليم", cls: "badge done" },
+  Rejected: { label: "مرفوض", cls: "badge rejected" },
+  Cancelled: { label: "ملغي", cls: "badge" },
+};
+const pledgeStatus = (s: string) =>
+  PLEDGE_STATUS[s] ?? { label: s, cls: "badge" };
+
 const TABS = [
   { key: "pending", label: "تأكيدات قيد الانتظار" },
-  { key: "pledges", label: "تعهدات بانتظار المراجعة" },
+  { key: "pledges", label: "التعهدات" },
   { key: "all", label: "التبرعات" },
   { key: "funds", label: "تقرير الصناديق" },
 ] as const;
@@ -365,7 +378,10 @@ export function HakimDonationsFlow() {
   const { subscribe } = useRealtime();
   const [tab, setTab] = useState<TabKey>("pending");
   const [pending, setPending] = useState<PendingDonation[]>([]);
-  const [pledges, setPledges] = useState<PendingPledge[]>([]);
+  const [pledges, setPledges] = useState<AdminPledge[]>([]);
+  // عدّاد التبويب بعدد المنتظر بس، مهما كان فلتر الحالة المعروض.
+  const [pendingPledgeCount, setPendingPledgeCount] = useState(0);
+  const [pledgeStatusFilter, setPledgeStatusFilter] = useState("");
   const [admin, setAdmin] = useState<AdminDonationsPage | null>(null);
   const [funds, setFunds] = useState<FundsReport | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
@@ -381,8 +397,14 @@ export function HakimDonationsFlow() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("tab");
     if (t === "pledges" || t === "all" || t === "funds") setTab(t);
+    // كبسولة المراجعة وتنبيه التعهد الجديد بييجوا بـstatus=Pending
+    // عشان يفضلوا على المنتظر بس، والإدارة من غير فلتر تعرض الكل.
+    const s = params.get("status");
+    if (t === "pledges" && s && s in PLEDGE_STATUS)
+      setPledgeStatusFilter(s);
   }, []);
 
   const loadPending = useCallback(async (silent = false) => {
@@ -390,9 +412,23 @@ export function HakimDonationsFlow() {
     try {
       const [d, p] = await Promise.all([
         fetchPendingDonations(), fetchPendingPledges()]);
-      setPending(d); setPledges(p); setState("ok");
+      setPending(d); setPendingPledgeCount(p.length); setState("ok");
     } catch { if (!silent) setState("error"); }
   }, []);
+
+  // تبويب التعهدات في الإدارة: الكل الأحدث أولًا من admin-pledges
+  // (بفلتر حالة اختياري)، والعدّاد من قائمة المنتظر نفسها.
+  const loadPledges = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
+    try {
+      const [all, pendingList] = await Promise.all([
+        fetchAdminPledges(pledgeStatusFilter || undefined),
+        fetchPendingPledges()]);
+      setPledges(all);
+      setPendingPledgeCount(pendingList.length);
+      setState("ok");
+    } catch { if (!silent) setState("error"); }
+  }, [pledgeStatusFilter]);
 
   const loadAdmin = useCallback(async (page = 1, append = false) => {
     if (!append) setState("loading");
@@ -416,7 +452,8 @@ export function HakimDonationsFlow() {
 
   useEffect(() => {
     if (!allowed) return;
-    if (tab === "pending" || tab === "pledges") void loadPending();
+    if (tab === "pending") void loadPending();
+    else if (tab === "pledges") void loadPledges();
     else if (tab === "all") void loadAdmin(1);
     else void loadFunds();
     // البحث والفلاتر بتتطبق بزر صريح، مش مع كل حرف.
@@ -433,11 +470,12 @@ export function HakimDonationsFlow() {
         return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
-        if (tab === "pending" || tab === "pledges") void loadPending(true);
+        if (tab === "pending") void loadPending(true);
+        else if (tab === "pledges") void loadPledges(true);
         else if (tab === "all") void loadAdmin(1);
       }, 600);
     });
-  }, [allowed, subscribe, tab, loadPending, loadAdmin]);
+  }, [allowed, subscribe, tab, loadPending, loadPledges, loadAdmin]);
 
   async function run(path: string, init: RequestInit,
                      success: string, fallback: string) {
@@ -449,6 +487,7 @@ export function HakimDonationsFlow() {
       if (r.ok) {
         setDone(success); setSheet(null);
         if (tab === "all") await loadAdmin(1);
+        else if (tab === "pledges") await loadPledges(true);
         else await loadPending(true);
       } else setError(r.message);
     } finally { submitting.current = false; setBusy(false); }
@@ -475,8 +514,8 @@ export function HakimDonationsFlow() {
             {t.label}
             {t.key === "pending" && regular.length > 0 && (
               <span className="stage-count">{regular.length}</span>)}
-            {t.key === "pledges" && pledges.length > 0 && (
-              <span className="stage-count">{pledges.length}</span>)}
+            {t.key === "pledges" && pendingPledgeCount > 0 && (
+              <span className="stage-count">{pendingPledgeCount}</span>)}
           </button>
         ))}
       </div>
@@ -491,6 +530,7 @@ export function HakimDonationsFlow() {
             onClick={() => {
               if (tab === "all") void loadAdmin(1);
               else if (tab === "funds") void loadFunds();
+              else if (tab === "pledges") void loadPledges();
               else void loadPending();
             }}>حاول مرة أخرى</button>
         </div>
@@ -536,21 +576,46 @@ export function HakimDonationsFlow() {
       {state === "ok" && tab === "pledges" && (
         <>
           <p className="section-sub">
-            تعهدات عينية بانتظار قرارك، ومفيش إلغاء تلقائي لها.
-            الكمية لا تُحجز إلا بالقبول.
+            كل التعهدات العينية الأحدث أولًا، وحالة كل تعهد قدامه.
+            المنتظر قرارك تقدر تقبله أو ترفضه من هنا، ومفيش إلغاء
+            تلقائي لها، والكمية لا تُحجز إلا بالقبول.
           </p>
+          <div className="filters">
+            <div className="field">
+              <label htmlFor="pledge-status">الحالة</label>
+              <select id="pledge-status" value={pledgeStatusFilter}
+                onChange={(e) => setPledgeStatusFilter(e.target.value)}>
+                <option value="">الكل</option>
+                {Object.entries(PLEDGE_STATUS).map(([k, v]) => (
+                  <option key={k} value={k}>{v.label}</option>
+                ))}
+              </select>
+            </div>
+            <button className="btn btn-primary" disabled={busy}
+              onClick={() => void loadPledges()}>بحث</button>
+          </div>
+          <p className="section-sub">{pledges.length} تعهد</p>
           {pledges.length === 0 && (
             <div className="panel" style={{ textAlign: "center" }}>
               <div className="identity-icon ok" aria-hidden="true">✓</div>
-              <h3 style={{ fontSize: 20 }}>لا توجد تعهدات بانتظار المراجعة</h3>
+              <h3 style={{ fontSize: 20 }}>
+                {pledgeStatusFilter
+                  ? "مفيش تعهدات بالحالة دي"
+                  : "لا توجد تعهدات بعد"}
+              </h3>
               <p style={{ color: "#3E5A60", marginTop: 6 }}>
-                سيظهر هنا أي تعهد عيني جديد فور وصوله.
+                {pledgeStatusFilter
+                  ? "جرّب حالة تانية أو اختر الكل."
+                  : "سيظهر هنا أي تعهد عيني جديد فور وصوله."}
               </p>
             </div>
           )}
           {pledges.map((p) => (
             <div className="my-case" key={p.id}>
               <div className="badges">
+                <span className={pledgeStatus(p.status).cls}>
+                  {pledgeStatus(p.status).label}
+                </span>
                 <span className="badge">{p.condition === "Used" ? "مستعمل" : "جديد"}</span>
                 {p.isAnonymous && <span className="badge">مجهول للعامة</span>}
               </div>
@@ -558,26 +623,47 @@ export function HakimDonationsFlow() {
               <p className="meta">{p.caseTitle}</p>
               <p className="meta">
                 الكمية المتعهد بها: {p.quantity}
-                {p.itemRemainingAmount != null
-                  ? ` · المتبقي على البند: ${p.itemRemainingAmount}` : ""}
+                {" · "}المتبرع: {p.donorName}
+                {p.referenceCode ? ` · كود ${p.referenceCode}` : ""}
+                {" · "}{arabicDate(p.createdAt)}
               </p>
-              <p className="meta">المتبرع: {p.donorName}</p>
+              {p.rejectionReason && (
+                <p className="meta">سبب الرفض: {p.rejectionReason}</p>
+              )}
+              {p.status === "Verified" && p.proofDeadline && (
+                <p className="meta">
+                  آخر موعد لرفع إثبات التسليم: {arabicDate(p.proofDeadline)}
+                </p>
+              )}
+              {p.proofSubmittedAt && (
+                <p className="meta">
+                  إثبات التسليم اترفع {arabicDate(p.proofSubmittedAt)}
+                </p>
+              )}
               {p.evidencePhotoUrl && (
                 <div style={{ marginTop: 10 }}>
                   <ProtectedImage url={p.evidencePhotoUrl}
                     alt="صورة إثبات التعهد" className="proof-img" />
                 </div>
               )}
-              <div className="hakim-actions">
-                <button className="btn btn-primary" disabled={busy}
-                  onClick={() => openSheet({ kind: "pledgeAccept", p })}>
-                  قبول التعهد
-                </button>
-                <button className="btn btn-danger" disabled={busy}
-                  onClick={() => openSheet({ kind: "pledgeReject", p })}>
-                  رفض التعهد
-                </button>
-              </div>
+              {p.proofPhotoUrl && (
+                <div style={{ marginTop: 10 }}>
+                  <ProtectedImage url={p.proofPhotoUrl}
+                    alt="صورة إثبات التسليم" className="proof-img" />
+                </div>
+              )}
+              {p.status === "Pending" && (
+                <div className="hakim-actions">
+                  <button className="btn btn-primary" disabled={busy}
+                    onClick={() => openSheet({ kind: "pledgeAccept", p })}>
+                    قبول التعهد
+                  </button>
+                  <button className="btn btn-danger" disabled={busy}
+                    onClick={() => openSheet({ kind: "pledgeReject", p })}>
+                    رفض التعهد
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </>

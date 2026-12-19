@@ -126,7 +126,7 @@ export function toastForEvent(
       return { id, icon: "🎁", title: "تعهد عيني جديد بانتظار مراجعتك",
         body: [item, qty ? `× ${qty}` : null].filter(Boolean).join(" ")
           || "تعهد جديد مستني موافقتك",
-        href: "/hakim/donations?tab=pledges", surfaceKey: null, hakimQueue: true };
+        href: "/hakim/donations?tab=pledges&status=Pending", surfaceKey: null, hakimQueue: true };
     }
     case "PledgeAccepted": {
       if (!mine || ctx.isHakim) return null;

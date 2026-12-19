@@ -65,6 +65,30 @@ export interface PendingPledge {
   hoursLeftBeforeAutoCancel?: number;
 }
 
+// كل التعهدات عند الحكيم (قرار محمود 2026-12-19): الإدارة تعرض
+// الكل بحالة كل تعهد زي صفحة التبرعات، والمنتظر بس مكانه المراجعة.
+// العقد: GET /api/donations/admin-pledges?status= اختياري، الأحدث أولًا.
+export interface AdminPledge {
+  id: string;
+  referenceCode?: string | null;
+  caseId: string;
+  caseItemId: string;
+  caseTitle: string;
+  itemName: string;
+  quantity: number;
+  condition?: string | null;
+  evidencePhotoUrl?: string | null;
+  donorId?: string | null;
+  donorName: string;
+  isAnonymous?: boolean;
+  status: string; // Pending/Verified/Delivered/Rejected/Cancelled
+  rejectionReason?: string | null;
+  proofPhotoUrl?: string | null;
+  proofSubmittedAt?: string | null;
+  proofDeadline?: string | null;
+  createdAt: string;
+}
+
 export interface AdminDonation {
   id: string;
   amount: number;
@@ -156,6 +180,22 @@ export const fetchPendingDonations = () =>
   getList<PendingDonation>("/api/donations/pending");
 export const fetchPendingPledges = () =>
   getList<PendingPledge>("/api/donations/pending-pledges");
+
+// كل التعهدات الأحدث أولًا، وفلتر حالة اختياري من الباك إند نفسه.
+// الرد ممكن ييجي مغلّف Result زي المعلّقة أو قائمة مباشرة، فبنقبل
+// الشكلين ونفشل بصوت عالٍ لو مفيش قائمة أصلًا.
+export async function fetchAdminPledges(
+  status?: string): Promise<AdminPledge[]> {
+  const q = status ? `?status=${encodeURIComponent(status)}` : "";
+  const res = await apiFetch(`/api/donations/admin-pledges${q}`);
+  const body = await res.json().catch(() => ({}));
+  const list = Array.isArray(body) ? body
+    : Array.isArray(body?.data) ? body.data
+    : Array.isArray(body?.items) ? body.items : null;
+  if (!res.ok || body?.isSuccess === false || !list)
+    throw new Error("load-failed");
+  return list as AdminPledge[];
+}
 
 export async function fetchAdminDonations(params: {
   status?: string; purpose?: string; generalOnly?: boolean;
