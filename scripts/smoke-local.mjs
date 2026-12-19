@@ -1426,10 +1426,10 @@ try {
     "hakim progress bar must use hakim-progress class");
   assert.ok(!hakimLayout.includes('className="hakim-bar"'),
     "hakim progress bar must not reuse hakim-bar strip class");
-  const ownerGate = src9("components/owner-case-gate.tsx");
-  assert.ok(ownerGate.includes("OwnerStripSlot"),
+  const ownerGateSrc = src9("components/owner-case-gate.tsx");
+  assert.ok(ownerGateSrc.includes("OwnerStripSlot"),
     "owner strip slot missing");
-  assert.ok(ownerGate.includes("if (owner) return null;"),
+  assert.ok(ownerGateSrc.includes("if (owner) return null;"),
     "owner gate must hide donate form without strip in side column");
   const cssHakim = src9("app/globals.css");
   for (const str of [".hakim-case-grid{display:grid;grid-template-columns:1.55fr 1fr",
