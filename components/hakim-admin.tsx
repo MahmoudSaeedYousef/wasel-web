@@ -276,6 +276,7 @@ export function HakimUserDetailFlow({ userId, phone }: {
   const { allowed } = useAdminGate();
   const [user, setUser] = useState<AdminUser | null>(null);
   const [pending, setPending] = useState<PendingIdentity | null>(null);
+  const [identityQueueError, setIdentityQueueError] = useState(false);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   const [name, setName] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
@@ -294,7 +295,14 @@ export function HakimUserDetailFlow({ userId, phone }: {
         fetchAdminUsers({
           pageNumber: 1, pageSize: 100, search: phone ?? "",
         }),
-        fetchPendingIdentities().catch(() => [] as PendingIdentity[]),
+        // فشل جلب قائمة الهويات ما يتبلعش: زرا القبول والرفض
+        // بيتعطلوا مع تنبيه واضح لحد ما القائمة تتحمل (قرار 15).
+        fetchPendingIdentities()
+          .then((list) => { setIdentityQueueError(false); return list; })
+          .catch(() => {
+            setIdentityQueueError(true);
+            return [] as PendingIdentity[];
+          }),
       ]);
       const found = page.items.find((u) => u.id === userId) ?? null;
       if (!found) { setState("error"); return; }
@@ -409,12 +417,32 @@ export function HakimUserDetailFlow({ userId, phone }: {
               اتقدّمت في {arabicDate(pending.submittedAt)}
             </p>
           )}
+          {identityQueueError && (
+            <div className="notice err" role="alert">
+              ما قدرناش نحمّل قائمة الهويات، فمش شايفين صورة البطاقة.
+              زرا قبول ورفض الهوية متعطلين لحد ما القائمة تتحمل، عشان
+              ما تحكمش من غير ما تشوف البطاقة.{" "}
+              <button type="button" className="btn btn-ghost"
+                style={{ padding: "4px 14px" }} disabled={busy}
+                onClick={() => void load()}>
+                حاول تاني
+              </button>
+            </div>
+          )}
+          {!identityQueueError && !pending && (
+            <div className="notice warn" role="alert">
+              صاحب الحساب مش في قائمة الهويات المعلّقة دلوقتي، فزرا
+              قبول ورفض الهوية متعطلين لحد ما صورته تظهر في القائمة.
+            </div>
+          )}
           <div className="step-nav">
-            <button className="btn btn-danger" disabled={busy}
+            <button className="btn btn-danger"
+              disabled={busy || identityQueueError || !pending}
               onClick={() => { setError(null); setSheet({ kind: "reject-identity" }); }}>
               رفض الهوية
             </button>
-            <button className="btn btn-primary" disabled={busy}
+            <button className="btn btn-primary"
+              disabled={busy || identityQueueError || !pending}
               onClick={() => { setError(null); setSheet({ kind: "accept-identity" }); }}>
               قبول الهوية
             </button>
@@ -507,13 +535,13 @@ export function HakimUserDetailFlow({ userId, phone }: {
       {sheet?.kind === "reject-identity" && (
         <ReasonSheet title="رفض الهوية" busy={busy} error={error}
           reason={reason} setReason={setReason}
-          placeholder="سبب الرفض (اختياري)"
-          confirmLabel="رفض" danger
+          placeholder="سبب الرفض (إلزامي) — هيوصل لصاحبها"
+          confirmLabel="رفض" danger required
           onCancel={() => setSheet(null)}
           onConfirm={() => void run(
             () => hakimAction(`/api/users/identity/${user.id}/review`,
               jsonInit("POST", {
-                approve: false, reason: reason.trim() || null,
+                approve: false, reason: reason.trim(),
               }),
               "ما قدرناش نسجل رفض الهوية، ممكن تكون اتراجعت قبل كده. حدّث الصفحة."),
             "اترفضت صورة الهوية، وصاحبها يقدر يرفع صورة جديدة.")} />
@@ -588,10 +616,11 @@ export function ConfirmSheet({ title, busy, error, confirmLabel, danger,
 }
 
 function ReasonSheet({ title, busy, error, reason, setReason, placeholder,
-  confirmLabel, danger, intro, onCancel, onConfirm }: {
+  confirmLabel, danger, intro, required, onCancel, onConfirm }: {
   title: string; busy: boolean; error: string | null;
   reason: string; setReason: (v: string) => void; placeholder: string;
   confirmLabel: string; danger?: boolean; intro?: string;
+  required?: boolean;
   onCancel: () => void; onConfirm: () => void;
 }) {
   return (
@@ -611,7 +640,8 @@ function ReasonSheet({ title, busy, error, reason, setReason, placeholder,
             إلغاء
           </button>
           <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
-            disabled={busy} onClick={onConfirm}>
+            disabled={busy || (!!required && !reason.trim())}
+            onClick={onConfirm}>
             {busy ? "استنى…" : confirmLabel}
           </button>
         </div>
