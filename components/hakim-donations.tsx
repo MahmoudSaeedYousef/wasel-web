@@ -1037,3 +1037,244 @@ function DeliverSheet({ item, onCancel, onDone }: {
     </div>
   );
 }
+
+// محورا التبرعات والتعهدات جوه صفحة المراجعة نفسها (تحسين فلاتر،
+// قرار محمود 2026-12-19): المنتظر مراجعة بس، بنفس الكروت والشيتات
+// والقرارات، مش روابط للصفحات الكاملة.
+export function HakimPendingReview({ axis, onChanged }: {
+  axis: "donations" | "pledges";
+  onChanged?: () => void;
+}) {
+  const { subscribe } = useRealtime();
+  const [pending, setPending] = useState<PendingDonation[]>([]);
+  const [pledges, setPledges] = useState<PendingPledge[]>([]);
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
+    try {
+      const [d, p] = await Promise.all([
+        fetchPendingDonations(), fetchPendingPledges()]);
+      setPending(d); setPledges(p); setState("ok");
+    } catch { if (!silent) setState("error"); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => subscribe((e) => {
+    if (!["DonationPendingCreated", "DonationVerified",
+          "DonationRejected", "PledgeCreated", "PledgeAccepted",
+          "PledgeRejected", "PledgeCancelled"].includes(e.eventType))
+      return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void load(true);
+      onChanged?.();
+    }, 600);
+  }), [subscribe, load, onChanged]);
+
+  async function run(path: string, init: RequestInit,
+                     success: string, fallback: string) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true); setError(null);
+    try {
+      const r = await hakimAction(path, init, fallback);
+      if (r.ok) {
+        setDone(success); setSheet(null);
+        await load(true);
+        onChanged?.();
+      } else setError(r.message);
+    } finally { submitting.current = false; setBusy(false); }
+  }
+
+  const regular = pending.filter((d) => !d.isSurplus);
+  const surplus = pending.filter((d) => d.isSurplus);
+  const openSheet = (s: Sheet) => { setError(null); setSheet(s); };
+
+  return (
+    <>
+      {done && <div className="notice ok" role="status">✓ {done}</div>}
+      {error && !sheet && <div className="notice err" role="alert">{error}</div>}
+      {state === "loading" && <div className="panel">بنحمّل…</div>}
+      {state === "error" && (
+        <div className="panel">
+          <div className="notice err">
+            تعذّر التحميل حاليا. دي مش معناها إن مفيش حاجة مستنية.
+          </div>
+          <button className="btn btn-primary" style={{ width: "100%" }}
+            onClick={() => void load()}>حاول مرة أخرى</button>
+        </div>
+      )}
+
+      {state === "ok" && axis === "donations" && (
+        <>
+          <p className="section-sub">
+            {regular.length} من التحويلات بانتظار التأكيد لإغلاق الحالات
+          </p>
+          <div className="notice info">
+            مهلة التأكيد 72 ساعة. بعد انتهائها يحرّر المبلغ وتفتح
+            الحالة مجددا للتعهدات.
+          </div>
+          {regular.length === 0 && (
+            <div className="panel" style={{ textAlign: "center" }}>
+              <div className="identity-icon ok" aria-hidden="true">✓</div>
+              <h3 style={{ fontSize: 20 }}>لا توجد تبرعات بانتظار المراجعة</h3>
+              <p style={{ color: "#3E5A60", marginTop: 6 }}>
+                تمت مراجعة جميع التبرعات. سيظهر هنا أي تبرع جديد فور وصوله.
+              </p>
+            </div>
+          )}
+          {regular.map((d) => (
+            <PendingCard key={d.id} d={d} busy={busy} onSheet={openSheet} />
+          ))}
+          {surplus.length > 0 && (
+            <>
+              <h3 style={{ fontSize: 20, marginTop: 22 }}>الفائض</h3>
+              <p className="section-sub">
+                الفائض مال اتحوّل فعلًا ومستني اختيار صاحبه. لن يتم
+                توجيه مبلغه دون اختياره، ومفيش مهلة لحسمه.
+              </p>
+              {surplus.map((d) => (
+                <PendingCard key={d.id} d={d} busy={busy}
+                  onSheet={openSheet} />
+              ))}
+            </>
+          )}
+        </>
+      )}
+
+      {state === "ok" && axis === "pledges" && (
+        <>
+          <p className="section-sub">
+            تعهدات عينية معلقة بمهلة إلغاء تلقائي ٤٨ ساعة،
+            والكمية لا تُحجز إلا بالقبول.
+          </p>
+          {pledges.length === 0 && (
+            <div className="panel" style={{ textAlign: "center" }}>
+              <div className="identity-icon ok" aria-hidden="true">✓</div>
+              <h3 style={{ fontSize: 20 }}>لا توجد تعهدات بانتظار المراجعة</h3>
+              <p style={{ color: "#3E5A60", marginTop: 6 }}>
+                سيظهر هنا أي تعهد عيني جديد فور وصوله.
+              </p>
+            </div>
+          )}
+          {pledges.map((p) => (
+            <div className="my-case" key={p.id}>
+              <div className="badges">
+                <span className="badge">{p.condition === "Used" ? "مستعمل" : "جديد"}</span>
+                {p.isAnonymous && <span className="badge">مجهول للعامة</span>}
+              </div>
+              <h3 style={{ marginTop: 8 }}>{p.itemName}</h3>
+              <p className="meta">{p.caseTitle}</p>
+              <p className="meta">
+                الكمية المتعهد بها: {p.quantity}
+                {p.itemRemainingAmount != null
+                  ? ` · المتبقي على البند: ${p.itemRemainingAmount}` : ""}
+              </p>
+              <p className="meta">المتبرع: {p.donorName}</p>
+              {p.hoursLeftBeforeAutoCancel != null && (
+                <p className="meta">
+                  تبقّى {p.hoursLeftBeforeAutoCancel} ساعة قبل الإلغاء التلقائي
+                </p>
+              )}
+              {p.evidencePhotoUrl && (
+                <div style={{ marginTop: 10 }}>
+                  <ProtectedImage url={p.evidencePhotoUrl}
+                    alt="صورة إثبات التعهد" className="proof-img" />
+                </div>
+              )}
+              <div className="hakim-actions">
+                <button className="btn btn-primary" disabled={busy}
+                  onClick={() => openSheet({ kind: "pledgeAccept", p })}>
+                  قبول التعهد
+                </button>
+                <button className="btn btn-danger" disabled={busy}
+                  onClick={() => openSheet({ kind: "pledgeReject", p })}>
+                  رفض التعهد
+                </button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      {sheet?.kind === "accept" && (
+        <ConfirmSheet title="قبول التبرع؟" busy={busy} error={error}
+          confirmLabel="قبول التبرع" onCancel={() => setSheet(null)}
+          onConfirm={() => void run(`/api/donations/${sheet.d.id}/verify`,
+            jsonInit("PATCH"), "تم تأكيد التبرع وبلّغنا المتبرع.",
+            "ما قدرناش نأكد التبرع، حالته ممكن تكون اتغيرت. حدّث الصفحة.")}>
+          <p style={{ color: "#3E5A60" }}>
+            سيعتمد تبرع {egp(sheet.d.amount)} من{" "}
+            {donorLabel(sheet.d.donorName, sheet.d.isGuestDonation)} ويضاف
+            إلى إجمالي الحالة أو الصندوق، وسيبلّغ المتبرع بالقبول.
+          </p>
+        </ConfirmSheet>
+      )}
+      {sheet?.kind === "reject" && (
+        <RejectReasonSheet title="رفض التبرع؟" busy={busy} error={error}
+          confirmLabel="تأكيد الرفض" onCancel={() => setSheet(null)}
+          body={`سيرفض تبرع ${egp(sheet.d.amount)} من ${donorLabel(sheet.d.donorName, sheet.d.isGuestDonation)} وسيبلّغ بذلك، ولن يحتسب المبلغ في أي إجمالي.`}
+          onConfirm={(reason) => void run(
+            `/api/donations/${sheet.d.id}/reject${
+              reason ? `?reason=${encodeURIComponent(reason)}` : ""}`,
+            jsonInit("PATCH"), "تم رفض التبرع وبلّغنا صاحبه.",
+            "ما قدرناش نرفض التبرع، حالته ممكن تكون اتغيرت. حدّث الصفحة.")} />
+      )}
+      {sheet?.kind === "extend" && (
+        <ConfirmSheet title="تمديد المهلة؟" busy={busy} error={error}
+          confirmLabel="تمديد" onCancel={() => setSheet(null)}
+          onConfirm={() => void run(`/api/donations/${sheet.d.id}/extend`,
+            jsonInit("PATCH"), "اتمددت مهلة التأكيد ٧٢ ساعة.",
+            "ما قدرناش نمدد المهلة، ممكن تكون اتمددت قبل كده.")}>
+          <p style={{ color: "#3E5A60" }}>
+            هتتمد مهلة التأكيد ٧٢ ساعة مرة واحدة بس، وتتضاف للمهلة الحالية.
+          </p>
+        </ConfirmSheet>
+      )}
+      {sheet?.kind === "pledgeAccept" && (
+        <ConfirmSheet title="قبول التعهد؟" busy={busy} error={error}
+          confirmLabel="قبول التعهد" onCancel={() => setSheet(null)}
+          onConfirm={() => void run(
+            `/api/donations/pledges/${sheet.p.id}/accept`,
+            jsonInit("PATCH"), "تم قبول التعهد وحجز الكمية.",
+            "ما قدرناش نقبل التعهد، حالته ممكن تكون اتغيرت. حدّث الصفحة.")}>
+          <p style={{ color: "#3E5A60" }}>
+            سيحجز {sheet.p.quantity} من {sheet.p.itemName} في البند باسم{" "}
+            {sheet.p.donorName}، وسيبلّغ بالقبول.
+          </p>
+        </ConfirmSheet>
+      )}
+      {sheet?.kind === "pledgeReject" && (
+        <RejectReasonSheet title="رفض التعهد؟" busy={busy} error={error}
+          confirmLabel="تأكيد الرفض" onCancel={() => setSheet(null)}
+          body={`سيرفض تعهد ${sheet.p.quantity} من ${sheet.p.itemName} وسيبلّغ ${sheet.p.donorName} بذلك، ولن تُحجز أي كمية.`}
+          onConfirm={(reason) => void run(
+            `/api/donations/pledges/${sheet.p.id}/reject${
+              reason ? `?reason=${encodeURIComponent(reason)}` : ""}`,
+            jsonInit("PATCH"), "تم رفض التعهد وبلّغنا صاحبه.",
+            "ما قدرناش نرفض التعهد، حالته ممكن تكون اتغيرت. حدّث الصفحة.")} />
+      )}
+      {sheet?.kind === "refunded" && (
+        <ConfirmSheet title="إغلاق الفائض كمسترد؟" busy={busy} error={error}
+          confirmLabel="أيوه، تم الاسترداد" onCancel={() => setSheet(null)}
+          onConfirm={() => void run(
+            `/api/donations/${sheet.d.id}/surplus/refunded`,
+            jsonInit("PATCH"), "اتقفل الفائض كمسترد.",
+            "ما قدرناش نقفل الفائض، حالته ممكن تكون اتغيرت. حدّث الصفحة.")}>
+          <p style={{ color: "#3E5A60" }}>
+            اعمل كده بس بعد ما المبلغ يرجع لصاحبه فعلًا خارج التطبيق.
+            هيتقفل الطلب ومش هيدخل أي صندوق.
+          </p>
+        </ConfirmSheet>
+      )}
+    </>
+  );
+}

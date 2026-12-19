@@ -794,8 +794,8 @@ try {
     "hakim toast must open pending donations");
   const hakimFlow7 = readFileSync("components/hakim-flow.tsx", "utf8");
   assert.ok(hakimFlow7.includes("HakimCaseDonations")
-    && hakimFlow7.includes("/hakim/donations?tab=pledges"),
-    "review capsule and case donations wired");
+    && hakimFlow7.includes("HakimPendingReview"),
+    "review axes inline and case donations wired");
 
   // الدفعة 8: عقود المصدر — إدارة الحكيم
   const hakimAdmin = readFileSync("components/hakim-admin.tsx", "utf8");
@@ -1236,6 +1236,16 @@ try {
     assert.ok(hakimFlow.includes(str), `hakim-flow missing ${str}`);
   assert.ok(!hakimFlow.includes("حذف الحالة"),
     "case delete button stays hidden until server setting opens");
+  // محاور المراجعة الثلاثة جوه الصفحة (تحسين فلاتر، قرار محمود 2026-12-19)
+  for (const str of ["محاور المراجعة", "الحالات", "التبرعات", "التعهدات",
+                     "HakimPendingReview"])
+    assert.ok(hakimFlow.includes(str), `review axes missing ${str}`);
+  assert.ok(!hakimFlow.includes('href="/hakim/donations?tab='),
+    "review axes must open inline, not link out");
+  const hakimDonationsSrc = readFileSync(
+    "components/hakim-donations.tsx", "utf8");
+  assert.ok(hakimDonationsSrc.includes("export function HakimPendingReview"),
+    "pending review component exported");
   const hakimImages = readFileSync("components/hakim-images.tsx", "utf8");
   for (const str of ["صور العرض", "مستندات الإثبات — للمراجعة بس",
                      "لا تظهر للزوار أبدًا، ولا تستخدم صورة غلاف للحالة.",
