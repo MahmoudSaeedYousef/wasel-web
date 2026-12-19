@@ -34,6 +34,16 @@ export interface PendingDonation {
   paymentCode?: string | null;
   surplusResolution?: string | null;
   needsDonorChoice?: boolean;
+  // تعليق عملية الدفع (قرار 5): الحالة بتفضل Pending والمبلغ محجوز
+  isSuspended?: boolean;
+  suspensionReason?: string | null;
+  suspendedAtUtc?: string | null;
+  completionDeadlineUtc?: string | null;
+  isSuspensionOverdue?: boolean;
+  attachmentsCompletedAtUtc?: string | null;
+  // طلب دفع معلّق صاحبه حذف حسابه (قرار 18): الحكيم يحسمه بنفسه
+  needsHakimSettlement?: boolean;
+  donorDeletedAtUtc?: string | null;
 }
 
 export interface PendingPledge {
@@ -51,6 +61,7 @@ export interface PendingPledge {
   itemPledgedAmount?: number;
   itemRemainingAmount?: number;
   createdAt: string;
+  // مهمل في الباك إند ودايمًا 0: مفيش إلغاء تلقائي للتعهد العيني
   hoursLeftBeforeAutoCancel?: number;
 }
 
@@ -79,6 +90,14 @@ export interface AdminDonation {
   paymentCode?: string | null;
   surplusResolution?: string | null;
   needsDonorChoice?: boolean;
+  isSuspended?: boolean;
+  suspensionReason?: string | null;
+  suspendedAtUtc?: string | null;
+  completionDeadlineUtc?: string | null;
+  isSuspensionOverdue?: boolean;
+  attachmentsCompletedAtUtc?: string | null;
+  needsHakimSettlement?: boolean;
+  donorDeletedAtUtc?: string | null;
 }
 
 export interface PurposeSummary {

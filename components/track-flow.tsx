@@ -8,7 +8,7 @@ import { imageUrl } from "@/lib/api";
 import { egp, transferMethodLabel } from "@/lib/format";
 import { PURPOSE_LABEL } from "@/lib/types";
 import {
-  apiErrorMessage, hoursFromDeadline, rateLimitRetrySeconds,
+  apiErrorMessage, rateLimitRetrySeconds,
   supportWhatsApp, whatsAppLink,
 } from "@/lib/donation-ui";
 import RateLimitNotice from "./rate-limit-notice";
@@ -18,9 +18,11 @@ import { TRACKING_EVENTS } from "@/lib/realtime-logic";
 import ReceiptUpload from "./receipt-upload";
 
 // DonationTrackingDto من GET /api/donations/track?code=
-// مهلة ٧٢ ساعة هي مهلة تأكيد التحويل المالي، و٤٨ ساعة لمراجعة
-// التعهد العيني. الفائض مالوش مهلة حسم. إعادة رفع الإيصال للمعلّق
-// بلا إيصال بس، وإثبات التسليم لصاحب التبرع المسجل بس.
+// الإيصال إجباري من الأول ومفيش مهلة على المتبرع ولا انتهاء
+// تلقائي. التعليق لاستكمال المرفقات له مهلة إكمال ٧٢ ساعة وبعدها
+// الطلب يرجع للحكيم من غير رفض تلقائي، والرفع بالكود أثناء
+// التعليق بيستبدل الإيصال الموجود. الفائض مالوش مهلة حسم، وإثبات
+// التسليم لصاحب التبرع المسجل بس.
 type Track = {
   referenceCode: string; donationId: string; status: string; type: string;
   amount: number; quantity?: number | null; itemName?: string | null;
@@ -33,6 +35,9 @@ type Track = {
   needsDonorChoice?: boolean; reasonCode?: string | null;
   surplusIntendedCaseTitle?: string | null; transferMethodKind?: string | null;
   outcome?: string;
+  isSuspended?: boolean; suspensionReason?: string | null;
+  suspendedAtUtc?: string | null; completionDeadlineUtc?: string | null;
+  isSuspensionOverdue?: boolean; attachmentsCompletedAtUtc?: string | null;
 };
 
 function Steps({ labels, doneCount, currentNote }: {
@@ -150,7 +155,8 @@ export default function TrackFlow() {
   const refundRequested = !!data && resolution === "RefundRequested";
   const refunded = resolution === "Refunded";
   const redirected = resolution === "Redirected";
-  const hours = data?.hoursLeftToConfirm ?? hoursFromDeadline(data?.confirmDeadline);
+  const suspended = !!data && (data.isSuspended === true
+    || data.outcome === "SuspendedAwaitingAttachments");
   const adminWhatsApp = data && whatsApp
     ? whatsAppLink(whatsApp,
         `السلام عليكم، أتابع تبرعي بكود التتبع ${data.referenceCode} وأحتاج مساعدة.`)
@@ -161,6 +167,7 @@ export default function TrackFlow() {
     : refundRequested ? "طلب استرداد مسجل"
     : refunded ? "مسترد"
     : redirected ? "اتحوّل لحالة تانية"
+    : suspended ? "معلّقة لاستكمال المرفقات"
     : data.status === "Pending" ? (isInKind ? "قيد المراجعة" : "تبرع مالي")
     : data.status === "Verified" ? "تم التأكيد"
     : data.status === "Delivered" ? "تم التسليم"
@@ -173,11 +180,13 @@ export default function TrackFlow() {
     : data.status === "Verified" ? 3
     : 1;
   const currentNote = !data ? null
-    : data.status === "Pending" && hours !== null
-      ? `فاضل ${hours} ساعة للتأكيد`
-      : data.status === "Verified" && !isInKind
-        ? "الحكيم أكّد وصول التحويل."
-        : null;
+    : suspended
+      ? "مستنية تكمّل المرفقات الناقصة، والمبلغ محجوز."
+      : data.status === "Pending"
+        ? (isInKind ? "الحكيم بيراجع التعهد." : "الحكيم بيراجع الإيصال.")
+        : data.status === "Verified" && !isInKind
+          ? "الحكيم أكّد وصول التحويل."
+          : null;
 
   return (
     <div className="panel">
@@ -319,7 +328,8 @@ export default function TrackFlow() {
               {!isInKind && (
                 <>
                   <p style={{ color: "#3E5A60" }}>
-                    لو التحويل حصل فعلًا، تواصل مع الإدارة بالكود وهي تراجع معاك.
+                    الرفض نهائي ومفيش إعادة رفع على نفس الطلب. لو التحويل
+                    حصل فعلًا، تواصل مع الإدارة بالكود وهي تراجع معاك.
                   </p>
                   {adminWhatsApp && (
                     <p style={{ marginTop: 10 }}>
@@ -352,10 +362,33 @@ export default function TrackFlow() {
             />
           )}
 
-          {!isInKind && data.status === "Pending" && !awaitingChoice && !refundRequested && (
+          {suspended && data.status === "Pending" && (
+            <div style={{ marginTop: 12 }}>
+              <div className="notice warn">
+                <b>عملية الدفع معلّقة لاستكمال المرفقات</b>
+                {data.suspensionReason && <><br />الناقص: {data.suspensionReason}</>}
+                <br />
+                {data.isSuspensionOverdue
+                  ? "عدت مهلة الإكمال (٧٢ ساعة) والطلب رجع للحكيم يحسمه: رفض بسبب أو تمديد. المبلغ لسه محجوز ومفيش رفض تلقائي."
+                  : data.completionDeadlineUtc
+                    ? `كمّل المرفق الناقص قبل ${new Date(data.completionDeadlineUtc).toLocaleDateString("ar-EG")} (٧٢ ساعة من التعليق). المبلغ محجوز طول التعليق، ولو عدت المهلة الطلب يرجع للحكيم من غير رفض تلقائي.`
+                    : "المبلغ محجوز طول التعليق لحد ما الحكيم يحسم الطلب."}
+              </div>
+              {data.canUploadReceipt && (
+                <div style={{ marginTop: 8 }}>
+                  <ReceiptUpload code={data.referenceCode}
+                    label="ارفع المرفق الناقص"
+                    successText="اترفع المرفق الجديد ورجع طلب الدفع للحكيم يراجعه."
+                    onUploaded={() => lookup(data.referenceCode, true)} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {!isInKind && data.status === "Pending" && !suspended && !awaitingChoice && !refundRequested && (
             data.hasReceipt ? (
               <p style={{ color: "#14532D", fontWeight: 600, marginTop: 10 }}>
-                الإيصال: مرفوع
+                الإيصال: مرفوع، والحكيم بيراجعه. مفيش مهلة عليك ولا إلغاء تلقائي.
               </p>
             ) : data.canUploadReceipt ? (
               <div style={{ marginTop: 12 }}>

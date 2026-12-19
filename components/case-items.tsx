@@ -111,9 +111,9 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
         idempotencyKey.current = null;
         setSheetItem(null);
         setSuccess("تم تسجيل تعهدك، وهو بانتظار موافقة الحكيم. "
-          + "الحكيم بيراجع التعهد خلال ٤٨ ساعة، ولو ما اتأكدش في المهلة "
-          + "بيتلغي تلقائيًا وترجع الكمية متاحة. الكمية ما بتتحسبش على "
-          + "البند قبل موافقة الحكيم.");
+          + "مفيش إلغاء تلقائي لتعهدك، والكمية ما بتتحسبش على البند "
+          + "قبل موافقة الحكيم. بعد القبول ارفع صورة الإثبات خلال "
+          + "٤٨ ساعة، ولو اتأخرت الإثبات بيتقبل.");
         loadMine();
       } else {
         setError(apiErrorCode(body) === "REGISTRATION_PENDING"
