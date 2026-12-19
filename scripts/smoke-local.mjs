@@ -864,7 +864,8 @@ try {
   const layout = readFileSync("app/layout.tsx", "utf8");
   assert.ok(layout.includes("AuthProvider") && layout.includes("HeaderAuth"),
     "layout missing unified auth");
-  for (const path of ["components/donate-flow.tsx", "components/create-case-flow.tsx",
+  // شيت التبرع ما عادش يحتاج حالة الدخول بعد حذف سطر الضيف من الخطوة ١
+  for (const path of ["components/create-case-flow.tsx",
                       "components/my-flow.tsx", "components/auth-flow.tsx"]) {
     assert.ok(readFileSync(path, "utf8").includes("useAuth"), `${path} missing useAuth`);
   }
@@ -1298,6 +1299,18 @@ try {
     assert.ok(cssT.includes(str), `globals missing ${str}`);
   assert.ok(src9("components/favorite-button.tsx").includes("stopPropagation"),
     "favorite heart must not open the case");
+  // شيت أهدى (معاينة خامسة): غرض رابط وسهم على الموبايل وكبسولات على
+  // الكبيرة، بلا جملة عدم خصم في الخطوة، وخطوة تانية بلا سطر مكرر
+  for (const str of ["الغرض من التبرع", "purpose-link", "purpose-chips",
+                     "اختر طريقة الدفع", 'aria-haspopup="listbox"'])
+    assert.ok(donateT.includes(str), `calm donate sheet missing ${str}`);
+  assert.ok(!donateT.includes("مفيش نسبة بتتاخد من تبرعك"),
+    "no-percentage sentence removed from donate step 1");
+  assert.ok(!donateT.includes('<label htmlFor="method">'),
+    "step 2 duplicated line removed");
+  for (const str of [".purpose-link", ".purpose-menu", ".purpose-row{display:none}",
+                     "justify-content:space-between"])
+    assert.ok(cssT.includes(str), `globals missing ${str}`);
   const uploadsRes = await fetch(`${API}/api/settings/uploads`);
   assert.equal(uploadsRes.status, 200, "upload limits endpoint");
   const uploads = (await uploadsRes.json()).data;
