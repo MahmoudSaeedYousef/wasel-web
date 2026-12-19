@@ -333,7 +333,7 @@ export default function TrackFlow() {
               )}
             </div>
           )}
-          {data.status === "Cancelled" && (
+          {data.status === "Cancelled" && !refunded && (
             <div className="notice warn" style={{ marginTop: 12 }}>
               <b>التبرع اتلغى</b>
               <br />
