@@ -21,7 +21,17 @@ const OWNER_STATUS_TEXT: Record<string, string> = {
   Rejected: "طلبك اترفض، وسبب الرفض ظاهر لك تحت. تقدر تقدم طلب جديد بمستندات أوضح.",
 };
 
-async function fetchOwnerCase(caseId: string): Promise<WaselCase | null> {
+const ownerCache = new Map<string, Promise<WaselCase | null>>();
+
+function fetchOwnerCase(caseId: string): Promise<WaselCase | null> {
+  const hit = ownerCache.get(caseId);
+  if (hit) return hit;
+  const pending = fetchOwnerCaseUncached(caseId);
+  ownerCache.set(caseId, pending);
+  return pending;
+}
+
+async function fetchOwnerCaseUncached(caseId: string): Promise<WaselCase | null> {
   try {
     const [profileRes, caseRes] = await Promise.all([
       apiFetch("/api/users/profile"),
@@ -83,9 +93,27 @@ export function OwnerStrip({ waselCase }: { waselCase: WaselCase }) {
   );
 }
 
+// شريط «طلبك» في مكانه المتناسق تحت عنوان الحالة وأزرارها، بعرض
+// الصفحة، بدل ما يتحشر في العمود الجانبي مكان نموذج التبرع.
+// لا يظهر إلا لصاحب الحالة، والبيانات الخاصة له وحده كما هي.
+export function OwnerStripSlot({ caseId }: { caseId: string }) {
+  const [owner, setOwner] = useState<WaselCase | null>(null);
+  useEffect(() => {
+    if (!getToken()) return;
+    let cancelled = false;
+    void fetchOwnerCase(caseId).then((c) => {
+      if (!cancelled) setOwner(c);
+    });
+    return () => { cancelled = true; };
+  }, [caseId]);
+  if (!owner) return null;
+  return <OwnerStrip waselCase={owner} />;
+}
+
 // بيغلّف قسم التبرع: الزائر والمتبرع يشوفوه زي ما هو، وصاحب الحالة
-// يشوف شريط «طلبك» مكانه. أثناء التحقق للمسجل بنستنى لحظة بدل ما
-// نموذج التبرع يظهر لصاحب الحالة ويختفي.
+// ما يشوفش نموذج تبرع لحالته (شريطه في OwnerStripSlot فوق).
+// أثناء التحقق للمسجل بنستنى لحظة بدل ما نموذج التبرع يظهر
+// لصاحب الحالة ويختفي.
 export default function OwnerCaseGate({ caseId, children }: {
   caseId: string; children: React.ReactNode;
 }) {
@@ -104,7 +132,7 @@ export default function OwnerCaseGate({ caseId, children }: {
     return () => { cancelled = true; };
   }, [caseId]);
 
-  if (owner) return <OwnerStrip waselCase={owner} />;
+  if (owner) return null;
   if (checking) return <div className="panel wide" style={{ margin: "20px 0" }}>بنحمّل…</div>;
   return <>{children}</>;
 }
@@ -158,3 +186,4 @@ export function OwnerCaseFallback({ caseId }: { caseId: string }) {
     </div>
   );
 }
+
