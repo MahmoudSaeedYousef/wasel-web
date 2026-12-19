@@ -41,6 +41,9 @@ try {
                       "/hakim/admin/settings/transfer-methods",
                       "/hakim/admin/settings/test-exemptions",
                       "/hakim/admin/logs", "/how-it-works", "/legal", "/favorites", "/settings",
+                      "/reset-password?token=mock-reset-token",
+                      "/hakim/admin/registration-requests",
+                      "/hakim/admin/password-reset-requests",
                       "/manifest.webmanifest"]) {
     const res = await fetch(WEB + path);
     assert.equal(res.status, 200, `${path} -> ${res.status}`);
@@ -210,7 +213,12 @@ try {
     body: JSON.stringify({ fullName: "مستخدم اختبار", phoneNumber: "01000000000",
       password: "old-password-1", village: "زاوية البقلي" }) });
   assert.equal(res.status, 200);
-  assert.ok((await res.json()).data.token, "register returns token without OTP");
+  const registerBody = await res.json();
+  assert.ok(registerBody.data.token, "register returns token without OTP");
+  assert.equal(registerBody.data.registrationStatus, "PendingApproval",
+    "new registration waits for hakim approval");
+  assert.equal(registerBody.data.village, "زاوية البقلي",
+    "registration village is saved and returned");
 
   res = await fetch(`${API}/api/users/profile`);
   const prof = (await res.json()).data;
@@ -763,6 +771,60 @@ try {
   res = await fetch(`${API}/api/admin/logs?search=donations`);
   assert.equal((await res.json()).totalCount, 1, "log path search");
 
+  // قرارات 2026-12-19: طلبات التسجيل والاسترداد على المحاكاة
+  console.log("== logic decisions registration/reset contracts ==");
+  res = await fetch(`${API}/api/admin/registration-requests?status=PendingApproval`);
+  let regRequests = (await res.json()).data;
+  assert.equal(regRequests.length, 1, "pending registration requests");
+  assert.equal(regRequests[0].village, "زاوية البقلي",
+    "registration request carries village");
+  res = await fetch(
+    `${API}/api/admin/registration-requests/${regRequests[0].userId}/review`,
+    { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approve: false, reason: "" }) });
+  assert.equal(res.status, 400, "registration reject needs a reason");
+  res = await fetch(
+    `${API}/api/admin/registration-requests/${regRequests[0].userId}/review`,
+    { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approve: true, reason: null }) });
+  assert.equal((await res.json()).data.registrationStatus, "Approved",
+    "hakim approves registration");
+  res = await fetch(`${API}/api/admin/users?status=pending-registration`);
+  assert.equal((await res.json()).totalCount, 0,
+    "approved registration leaves pending filter");
+  res = await fetch(`${API}/api/auth/password-reset/request`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phoneNumber: "01099999999" }) });
+  assert.equal(res.status, 200, "reset request answer is generic");
+  res = await fetch(`${API}/api/admin/password-reset-requests`);
+  const resetRequests = (await res.json()).data;
+  assert.equal(resetRequests.length, 1, "pending password reset requests");
+  res = await fetch(
+    `${API}/api/admin/password-reset-requests/${resetRequests[0].id}/review`,
+    { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ approve: true, reason: null }) });
+  const resetApproval = (await res.json()).data;
+  assert.ok(resetApproval.resetPath.startsWith("/reset-password?token="),
+    "reset approval returns the one-time link path");
+  res = await fetch(`${API}/api/auth/password-reset/validate`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: "mock-reset-token" }) });
+  assert.equal((await res.json()).data.valid, true, "reset link validates");
+  res = await fetch(`${API}/api/auth/password-reset/validate`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: "expired-token" }) });
+  assert.equal((await res.json()).data.expired, true, "expired reset link");
+  res = await fetch(`${API}/api/auth/password-reset/confirm`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: "mock-reset-token",
+      newPassword: "new-password-2" }) });
+  assert.equal((await res.json()).isSuccess, true, "reset confirm works once");
+  res = await fetch(`${API}/api/auth/password-reset/confirm`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: "mock-reset-token",
+      newPassword: "new-password-3" }) });
+  assert.equal(res.status, 400, "reset link cannot be reused");
+
   console.log("== source contract assertions ==");
 
   // الدفعة 7: عقود المصدر — تبرعات الحكيم
@@ -983,7 +1045,36 @@ try {
   assert.ok(authFlow.includes("password.length < 6") && authFlow.includes("6 حروف على الأقل"),
     "register minimum must be 6");
   assert.ok(!authFlow.includes("8 حروف"), "register must not require 8");
+  for (const str of ["طلب تسجيلك وصل للحكيم", "بانتظار موافقة الحكيم",
+                     "/api/auth/password-reset/request",
+                     "ابعت طلب الاسترداد للحكيم", "٣٠ دقيقة"])
+    assert.ok(authFlow.includes(str), `auth-flow missing ${str}`);
+  const resetFlow = readFileSync("components/reset-password-flow.tsx", "utf8");
+  for (const str of ["/api/auth/password-reset/validate",
+                     "/api/auth/password-reset/confirm",
+                     "مهلة الرابط خلصت", "اعمل طلب جديد"])
+    assert.ok(resetFlow.includes(str), `reset-password-flow missing ${str}`);
+  const hakimRequests = readFileSync("components/hakim-requests.tsx", "utf8");
+  for (const str of ["طلبات التسجيل", "طلبات استرداد كلمة السر",
+                     "سبب الرفض", "ابعته واتساب لصاحبه",
+                     "بيظهر مرة واحدة بس"])
+    assert.ok(hakimRequests.includes(str), `hakim-requests missing ${str}`);
+  const hakimRequestsLib = readFileSync("lib/hakim-requests.ts", "utf8");
+  for (const str of ["/api/admin/registration-requests",
+                     "/api/admin/password-reset-requests"])
+    assert.ok(hakimRequestsLib.includes(str), `hakim-requests lib missing ${str}`);
+  const clientLogic = readFileSync("lib/client.ts", "utf8");
+  assert.ok(clientLogic.includes("ACCOUNT_SUSPENDED")
+    && clientLogic.includes("wasel-suspended-notice"),
+    "suspended account must exit safely with a clear notice");
+  const donateLogic = readFileSync("components/donate-flow.tsx", "utf8");
+  assert.ok(donateLogic.includes("registrationPending")
+    && donateLogic.includes("هيتسجل كضيف"),
+    "pending registration donates as guest");
   const accountLib = readFileSync("lib/account.ts", "utf8");
+  for (const str of ['startsWith("+20")', 'startsWith("0020")',
+                     "REGISTRATION_PENDING_MESSAGE"])
+    assert.ok(accountLib.includes(str), `account lib missing ${str}`);
   assert.ok(accountLib.includes('startsWith("//")'),
     "safeReturnTo must reject protocol-relative URLs");
   const bottomNavSrc = readFileSync("components/bottom-nav.tsx", "utf8");

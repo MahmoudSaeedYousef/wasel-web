@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { apiFetch, CASE_DRAFT_KEY, getToken } from "@/lib/client";
+import { apiFetch, CASE_DRAFT_KEY, getAuthUser, getToken } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
-import { isEgyptianMobile, normalizePhone } from "@/lib/account";
+import {
+  isEgyptianMobile, isRegistrationPending, normalizePhone,
+  REGISTRATION_PENDING_MESSAGE,
+} from "@/lib/account";
 import { rateLimitRetrySeconds, rateLimitText } from "@/lib/donation-ui";
 
 // إنشاء حالة بأربع خطوات زي التطبيق: البيانات الأساسية، الاحتياجات،
@@ -51,7 +54,10 @@ export default function CreateCaseFlow() {
   const [sheet, setSheet] = useState<"guest" | "identity-rejected" | null>(null);
   const [identityReason, setIdentityReason] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ awaitingIdentity: boolean } | null>(null);
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user: authUser } = useAuth();
+  const registrationPending = authStatus === "authenticated"
+    && isRegistrationPending(authUser?.registrationStatus);
+  const draftOwner = useRef<string | null>(null);
   const idempotencyKey = useRef<string | null>(null);
   const msgRef = useRef<HTMLDivElement>(null);
 
@@ -61,12 +67,17 @@ export default function CreateCaseFlow() {
       if (!raw) return;
       const parsed = JSON.parse(raw);
       // مسودة بلا تاريخ حفظ (الصيغة القديمة الدائمة) بتتمسح: بيانات
-      // حساسة ما تفضلش على الجهاز من غير انتهاء.
+      // حساسة ما تفضلش على الجهاز من غير انتهاء. ومسودة مربوطة
+      // بحساب ما تظهرش لحساب تاني ولا لزائر على نفس الجهاز
+      // (قرار 16)؛ مسودة الزائر يقدر يكملها بعد ما يدخل.
+      const currentOwner = getAuthUser()?.phoneNumber ?? null;
       if (!parsed?.savedAt || !parsed?.form
-          || Date.now() - parsed.savedAt > DRAFT_TTL_MS) {
+          || Date.now() - parsed.savedAt > DRAFT_TTL_MS
+          || (parsed.owner && parsed.owner !== currentOwner)) {
         localStorage.removeItem(CASE_DRAFT_KEY);
         return;
       }
+      draftOwner.current = parsed.owner ?? currentOwner;
       const draft = { ...EMPTY, ...parsed.form };
       if (draft.caseType === "InKind") draft.caseType = "PhysicalItem";
       if (!Array.isArray(draft.items) || draft.items.length === 0)
@@ -78,8 +89,10 @@ export default function CreateCaseFlow() {
   const persist = (next: Form) => {
     setForm(next);
     try {
+      const owner = getAuthUser()?.phoneNumber ?? draftOwner.current;
+      draftOwner.current = owner;
       localStorage.setItem(CASE_DRAFT_KEY,
-        JSON.stringify({ savedAt: Date.now(), form: next }));
+        JSON.stringify({ savedAt: Date.now(), owner, form: next }));
     } catch { /* المسودة مش أساسية لو التخزين مليان */ }
   };
   const set = (k: keyof Form, v: string | boolean) => persist({ ...form, [k]: v });
@@ -203,12 +216,24 @@ export default function CreateCaseFlow() {
     }
     // بوابة الزائر عند الإرسال بس: يملأ كل حاجة الأول، ومسودته محفوظة.
     if (!getToken()) { setSheet("guest"); return; }
+    // المنتظر موافقة الحكيم ما يقدرش ينشئ حالة لحد الموافقة
+    // (الباك إند بيفرض REGISTRATION_PENDING، والرسالة هنا أوضح).
+    if (registrationPending) {
+      setMsg({ kind: "warn", text: REGISTRATION_PENDING_MESSAGE });
+      requestAnimationFrame(() =>
+        msgRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      return;
+    }
     setBusy(true); setMsg(null); setErrors({});
     try {
       // الهوية المرفوضة بس هي اللي تمنع الإرسال؛ قيد المراجعة أو لسه
       // ما اتقدمتش الحالة بتتحفظ مخفية بانتظار تأكيد الهوية زي التطبيق.
       const profileRes = await apiFetch("/api/users/profile");
       const profile = (await profileRes.json().catch(() => ({})))?.data;
+      if (isRegistrationPending(profile?.registrationStatus)) {
+        setMsg({ kind: "warn", text: REGISTRATION_PENDING_MESSAGE });
+        return;
+      }
       if (profile?.identityStatus === "Rejected") {
         setIdentityReason(profile.identityRejectedReason ?? null);
         setSheet("identity-rejected");
@@ -330,6 +355,12 @@ export default function CreateCaseFlow() {
           </div>
         ))}
       </div>
+      {registrationPending && (
+        <div className="notice warn" role="status">
+          <b>إنشاء الحالات بيفتح بعد موافقة الحكيم على حسابك.</b>{" "}
+          {REGISTRATION_PENDING_MESSAGE}
+        </div>
+      )}
       {msg && <div ref={msgRef} className={`notice ${msg.kind}`}>{msg.text}</div>}
 
       {step === 1 && (

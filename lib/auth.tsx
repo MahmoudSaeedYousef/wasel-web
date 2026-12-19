@@ -42,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         && current.user?.fullName === next.user?.fullName
         && current.user?.phoneNumber === next.user?.phoneNumber
         && current.user?.role === next.user?.role
+        && current.user?.registrationStatus === next.user?.registrationStatus
         ? current
         : next;
     });
@@ -83,6 +84,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (alive && b?.data) updateAuthUser({
           fullName: b.data.fullName, phoneNumber: b.data.phoneNumber,
           role: b.data.role,
+          registrationStatus: b.data.registrationStatus,
+          village: b.data.village,
         });
       })
       .catch(() => {});

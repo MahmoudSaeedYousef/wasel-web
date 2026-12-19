@@ -3,8 +3,52 @@ import { apiFetch } from "./client";
 
 // رسالة خطأ عربية من جسم رد الباك إند: message أو errors (مصفوفة أو
 // أكواد). الكود الخام ما يوصلش للمستخدم أبدًا.
+// أكواد أخطاء ثابتة من الباك إند (عقد قرارات 2026-12-19) بتتترجم
+// هنا لرسالة عربية بسيطة، والكود الخام ما يوصلش للمستخدم أبدًا.
+export const API_ERROR_CODE_MESSAGE: Record<string, string> = {
+  REGISTRATION_PENDING:
+    "حسابك بانتظار موافقة الحكيم. تقدر تتصفح وتتبرع كضيف لحد ما يوافق.",
+  REGISTRATION_REJECTED:
+    "طلب تسجيلك اترفض. تواصل مع إدارة واصل لو محتاج مساعدة.",
+  PHONE_ALREADY_REGISTERED:
+    "رقم الموبايل ده مسجل قبل كده. سجّل دخولك بيه، أو جرّب رقم تاني.",
+  VILLAGE_REQUIRED: "اكتب اسم القرية، هي مطلوبة عشان نعرف مكانك.",
+  RECEIPT_REQUIRED: "إيصال التحويل مطلوب مع طلب الدفع.",
+  SUSPENSION_REASON_REQUIRED: "اكتب إيه الناقص عشان المتبرع يكمله.",
+  DONATION_NOT_PENDING: "طلب الدفع ده مش قيد المراجعة دلوقتي، حدّث الصفحة.",
+  REJECTION_REASON_REQUIRED: "سبب الرفض مطلوب، اكتبه قبل ما تأكد.",
+  IDENTITY_REJECTION_REASON_REQUIRED: "سبب رفض الهوية مطلوب، اكتبه قبل ما تأكد.",
+  ACCOUNT_SUSPENDED:
+    "الحساب موقوف حاليًا. تواصل مع إدارة واصل لو محتاج مساعدة.",
+  RESET_LINK_INVALID: "رابط تعيين كلمة السر ده مش صالح. اعمل طلب جديد من صفحة الدخول.",
+  RESET_LINK_EXPIRED:
+    "مهلة الرابط خلصت (٣٠ دقيقة). اعمل طلب جديد من صفحة الدخول وهنبعتلك رابط جديد.",
+  RESET_LINK_USED: "الرابط ده اتستخدم قبل كده. اعمل طلب جديد من صفحة الدخول.",
+  PASSWORD_TOO_SHORT: "كلمة السر لازم تكون 6 حروف على الأقل.",
+};
+
+export function apiErrorCode(body: unknown): string | null {
+  const b = body as { code?: unknown; errors?: unknown } | null;
+  if (typeof b?.code === "string" && b.code.trim()) return b.code.trim();
+  if (Array.isArray(b?.errors)) {
+    const first = b.errors.find(
+      (e): e is string => typeof e === "string"
+        && /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(e.trim()));
+    if (first) return first.trim();
+  }
+  return null;
+}
+
 export function apiErrorMessage(body: unknown, fallback: string): string {
   const b = body as { message?: unknown; errors?: unknown } | null;
+  const code = apiErrorCode(body);
+  // رسالة السيرفر العربية أوضح لما فيها تفصيل (زي سبب رفض التسجيل)،
+  // فالكود بيترجم بس لو مفيش رسالة عربية جاهزة.
+  const serverMessage = typeof b?.message === "string" && b.message.trim()
+    && !/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(b.message.trim())
+    ? b.message : null;
+  if (code && API_ERROR_CODE_MESSAGE[code] && !serverMessage)
+    return API_ERROR_CODE_MESSAGE[code];
   const looksLikeCode = (s: string) => /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(s.trim());
   if (typeof b?.message === "string" && b.message.trim() && !looksLikeCode(b.message))
     return b.message;

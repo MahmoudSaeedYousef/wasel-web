@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
-import { memberSince, type UserProfile } from "@/lib/account";
+import {
+  isRegistrationPending, memberSince, type UserProfile,
+} from "@/lib/account";
 
 // جلب البروفايل مرة واحدة لكل صفحة حسابي، مع حالات تحميل وخطأ صريحة.
 export function useProfile() {
@@ -50,6 +52,9 @@ export function ProfileCard({ profile }: { profile: UserProfile }) {
         <div className="account-meta">
           {profile.title && <span className="badge">{profile.title}</span>}
           {profile.badges?.map((b) => <span key={b} className="badge">{b}</span>)}
+          {isRegistrationPending(profile.registrationStatus) && (
+            <span className="badge wait">بانتظار موافقة الحكيم</span>
+          )}
           {profile.identityStatus === "Verified"
             ? <span className="badge done">✓ الهوية موثّقة</span>
             : profile.identityStatus === "Pending"

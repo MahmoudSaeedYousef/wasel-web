@@ -17,7 +17,19 @@ export interface UserProfile {
   canViewLogs: boolean;
   governorate: string | null;
   village: string | null;
+  // حالة موافقة التسجيل (قرار 2026-12-19): المنتظر يتصفح ويتبرع
+  // كضيف فقط لحد ما الحكيم يوافق.
+  registrationStatus?: "Approved" | "PendingApproval" | "Rejected" | string | null;
+  registrationRejectedReason?: string | null;
 }
+
+export const REGISTRATION_PENDING_MESSAGE =
+  "حسابك بانتظار موافقة الحكيم. تقدر تتصفح وتتبرع كضيف لحد ما يوافق، "
+  + "وإنشاء الحالات والتعهد العيني والتبرع باسم حسابك بيفتحوا بعد الموافقة.";
+
+export const isRegistrationPending = (
+  status?: string | null,
+) => status === "PendingApproval";
 
 export interface AccountDeletionStatus {
   status: string;
@@ -38,12 +50,18 @@ export function safeReturnTo(value: string | null | undefined): string {
   return path;
 }
 
-// أرقام عربية (٠١٢٣) وفارسية تتحول لإنجليزية قبل الفحص والإرسال.
+// تطبيع الهاتف لصيغة واحدة 01xxxxxxxxx قبل الفحص والإرسال والعرض
+// (قرار 11): أرقام عربية وفارسية، و+20 و0020 و20 في الأول، ومسافات
+// وشرطات وأقواس بتتشال، زي الباك إند بالظبط.
 export function normalizePhone(value: string): string {
-  return value
+  let v = value
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[\s-]/g, "");
+    .replace(/[\s\-()]/g, "");
+  if (v.startsWith("+20")) v = `0${v.slice(3)}`;
+  else if (v.startsWith("0020")) v = `0${v.slice(4)}`;
+  else if (/^20\d{10}$/.test(v)) v = `0${v.slice(2)}`;
+  return v;
 }
 
 export function isEgyptianMobile(value: string): boolean {
