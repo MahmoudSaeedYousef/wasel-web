@@ -56,68 +56,77 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   return (
     <div className="wrap">
       <LiveCase caseId={c.id} />
-      <section>
-        <p><Link href="/cases">← كل الحالات</Link></p>
-        <HakimCaseBar caseId={c.id} />
-        <div className="badges" style={{ margin: "10px 0" }}>
-          {c.isUrgent && <span className="badge urgent">عاجلة</span>}
-          <span className="badge">{CASE_TYPE_LABEL[c.caseType] ?? "مساعدة مالية"}</span>
-          {covered && <span className="badge done">اكتملت التعهدات</span>}
+      <section className="case-page">
+        <p className="case-back"><Link href="/cases">← كل الحالات</Link></p>
+        <div className="case-hakim"><HakimCaseBar caseId={c.id} /></div>
+        <div className="case-head">
+          <div className="badges" style={{ margin: "10px 0" }}>
+            {c.isUrgent && <span className="badge urgent">عاجلة</span>}
+            <span className="badge">{CASE_TYPE_LABEL[c.caseType] ?? "مساعدة مالية"}</span>
+            {covered && <span className="badge done">اكتملت التعهدات</span>}
+          </div>
+          <h2 className="case-title">{c.title}</h2>
+          <div className="case-dates">
+            <span>اتفتحت الحالة <b>{arabicDate(c.createdAt)}</b></span>
+            {c.deadline && <span>موعدها <b>{arabicDate(c.deadline)}</b></span>}
+            {c.fulfilledAt && <span>اكتملت <b>{arabicDate(c.fulfilledAt)}</b></span>}
+          </div>
         </div>
-        <h2 style={{ fontSize: 32 }}>{c.title}</h2>
-        <div className="case-dates">
-          <span>اتفتحت الحالة <b>{arabicDate(c.createdAt)}</b></span>
-          {c.deadline && <span>موعدها <b>{arabicDate(c.deadline)}</b></span>}
-          {c.fulfilledAt && <span>اكتملت <b>{arabicDate(c.fulfilledAt)}</b></span>}
+        <div className="case-media">
+          {gallery.length ? (
+            <ImageGallery images={gallery} />
+          ) : img ? (
+            <ImageGallery images={[img]} />
+          ) : (
+            <VillageSun className="case-hero" />
+          )}
         </div>
-        {gallery.length ? (
-          <ImageGallery images={gallery} />
-        ) : img ? (
-          <ImageGallery images={[img]} />
-        ) : (
-          <VillageSun className="case-hero" />
-        )}
         <div className="case-actions">
           <ShareCase caseId={c.id} title={c.title} />
           <FavoriteButton caseId={c.id} withLabel />
         </div>
-        <div className="prose" style={{ marginTop: 20 }}>
+        <div className="case-story prose">
           <p>{c.description}</p>
           <p>الحالة اتحققت ميدانيًا من باحث اللجنة واعتمدها الحكيم قبل النشر، والتسليم بيتم بإثبات من غير ما تظهر هوية الأسرة.</p>
         </div>
-        {!isInKind && (
-          <div className="panel wide" style={{ margin: "20px 0" }}>
-            <CaseAmounts c={c} />
-            <p style={{ marginTop: 10, color: "#3E5A60", fontSize: 15 }}>
-              الهدف <b>{egp(c.targetAmount)}</b> · {c.donorsCount} متبرع
+        <aside className="case-side">
+          {!isInKind && (
+            <div className="panel wide case-amounts">
+              <CaseAmounts c={c} />
+              <p className="case-goal">
+                <span>الهدف <b>{egp(c.targetAmount)}</b></span>
+                <span>{c.donorsCount} متبرع</span>
+              </p>
+            </div>
+          )}
+          <OwnerCaseGate caseId={c.id}>
+          {isInKind ? (
+            <CaseItems waselCase={c} />
+          ) : (
+          <>
+          {covered && (
+            <div className="notice ok">
+              الحالة دي اكتملت تعهداتها ومستنية تأكيد الحكيم، فمش مفتوحة لتبرع جديد دلوقتي.
+              لو تعهد اترفض هتفتح تاني. ولو كنت حوّلت فعلًا قبل ما تكتمل، سجّل دفعتك من تحت
+              بالإيصال وهتاخد كود متابعة.
+            </div>
+          )}
+          <StaffGate><DonateFlow waselCase={c} methods={transfer.methods} methodsError={transfer.error} /></StaffGate>
+          {covered && (
+            <p style={{ marginTop: 14, color: "#3E5A60" }}>
+              لسه ما حوّلتش؟ شوف <Link href="/cases">حالات تانية محتاجة</Link> أو اعمل <Link href="/donate">تبرع عام</Link>.
             </p>
-          </div>
-        )}
-        <OwnerCaseGate caseId={c.id}>
-        {isInKind ? (
-          <CaseItems waselCase={c} />
-        ) : (
-        <>
-        {covered && (
-          <div className="notice ok">
-            الحالة دي اكتملت تعهداتها ومستنية تأكيد الحكيم، فمش مفتوحة لتبرع جديد دلوقتي.
-            لو تعهد اترفض هتفتح تاني. ولو كنت حوّلت فعلًا قبل ما تكتمل، سجّل دفعتك من تحت
-            بالإيصال وهتاخد كود متابعة.
-          </div>
-        )}
-        <StaffGate><DonateFlow waselCase={c} methods={transfer.methods} methodsError={transfer.error} /></StaffGate>
-        {covered && (
-          <p style={{ marginTop: 14, color: "#3E5A60" }}>
-            لسه ما حوّلتش؟ شوف <Link href="/cases">حالات تانية محتاجة</Link> أو اعمل <Link href="/donate">تبرع عام</Link>.
-          </p>
-        )}
-        </>
-        )}
-        </OwnerCaseGate>
-        <CaseContributions caseId={c.id} />
-        <div className="panel wide" style={{ margin: "20px 0", textAlign: "center" }}>
-          <p style={{ margin: "0 0 12px" }}>تقدر تتبرع من هنا على طول، أو تنزّل تطبيق واصل وتتابع تبرعك منه.</p>
-          <a className="btn btn-ghost" href="/download/wasel.apk">نزّل تطبيق واصل</a>
+          )}
+          </>
+          )}
+          </OwnerCaseGate>
+        </aside>
+        <div className="case-contrib">
+          <CaseContributions caseId={c.id} />
+        </div>
+        <div className="panel wide case-download">
+          <p>تقدر تتبرع من هنا على طول، أو تنزّل تطبيق واصل وتتابع تبرعك منه.</p>
+          <a className="btn btn-ghost case-download-btn" href="/download/wasel.apk">نزّل تطبيق واصل</a>
         </div>
       </section>
     </div>

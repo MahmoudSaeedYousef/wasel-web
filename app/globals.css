@@ -378,6 +378,42 @@ footer.site a{color:#fff;text-decoration:none}
 .share-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .share-note{color:#0E6F7E;font-weight:700;font-size:14px}
 .case-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
+/* تناسق تفاصيل الحالة: الموبايل كما هو، والشاشة الكبيرة عمود رئيسي
+   وعمود جانبي ثابت للأرقام والتبرع (معاينة معتمدة 19 ديسمبر) */
+.case-title{font-size:32px}
+.case-story{margin-top:20px}
+.case-amounts{margin:20px 0}
+.case-goal{margin-top:10px;color:#3E5A60;font-size:15px}
+.case-goal span+span::before{content:" · "}
+.case-download{margin:20px 0;text-align:center}
+.case-download p{margin:0 0 12px}
+@media (min-width:861px){
+  .case-page{display:grid;grid-template-columns:1.55fr 1fr;column-gap:22px;align-items:start;
+    grid-template-areas:"back back" "hakim hakim" "head actions" "media side" "story side" "contrib side" "download download"}
+  .case-back{grid-area:back}
+  .case-hakim{grid-area:hakim}
+  .case-head{grid-area:head;min-width:0}
+  .case-title{font-size:36px;line-height:1.35}
+  .case-page .case-actions{grid-area:actions;margin:0;align-self:end;justify-content:flex-end}
+  .case-media{grid-area:media;min-width:0;margin-top:18px}
+  .case-story{grid-area:story;background:#fff;border-radius:20px;box-shadow:0 6px 20px rgba(18,59,66,.07);padding:24px;margin-top:18px}
+  .case-story p:last-child{margin-bottom:0}
+  .case-side{grid-area:side;position:sticky;top:20px;display:grid;gap:16px;margin-top:18px;min-width:0}
+  .case-side .panel{max-width:none;width:100%;margin:0!important}
+  .case-side .notice,.case-side .staff-lock{margin:0}
+  .case-amounts{padding:22px}
+  .case-amounts .legend{font-size:13.5px;margin-top:8px}
+  .case-amounts .amounts{gap:12px;margin-top:12px}
+  .case-amounts .amt{padding:14px 8px;font-size:13px}
+  .case-amounts .amt b{font-size:23px}
+  .case-goal{display:flex;justify-content:space-between;gap:16px;margin-top:14px}
+  .case-goal span+span::before{content:none}
+  .case-contrib{grid-area:contrib;min-width:0;margin-top:18px}
+  .case-contrib .panel{max-width:none;margin:0!important}
+  .case-download{grid-area:download;max-width:none;margin:20px 0 0;display:flex;justify-content:space-between;align-items:center;gap:24px;text-align:start;padding:20px 24px}
+  .case-download p{margin:0;color:#3E5A60}
+  .case-download-btn{background:linear-gradient(180deg,#12879A,#0E6F7E);color:#fff;box-shadow:0 4px 14px rgba(14,111,126,.18);flex:0 0 auto}
+}
 .type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .type-tile{background:#fff;border:1.5px solid #DCE9EA;border-radius:18px;padding:20px 14px;text-align:center;color:#0E6F7E;display:flex;flex-direction:column;gap:8px;font-size:17px}
 .type-tile span{font-size:30px}

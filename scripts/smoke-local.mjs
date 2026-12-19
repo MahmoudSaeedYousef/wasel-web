@@ -53,6 +53,18 @@ try {
     "case page missing app download link");
   assert.ok(casePage.includes("نزّل تطبيق واصل"),
     "case page missing app download button");
+  // تناسق تفاصيل الحالة على الشاشة الكبيرة: عمود جانبي ثابت للأرقام،
+  // عنوان ومشاركة في صف، تحميل شريط أفقي، والموبايل عمود واحد كما هو
+  for (const cls of ["case-page", "case-head", "case-media", "case-story",
+                     "case-side", "case-amounts", "case-goal", "case-download"])
+    assert.ok(casePage.includes(cls), `case page missing layout class ${cls}`);
+  const caseCss = readFileSync("app/globals.css", "utf8");
+  for (const str of ["grid-template-columns:1.55fr 1fr",
+                     '"media side" "story side" "contrib side"',
+                     ".case-side{grid-area:side;position:sticky;top:20px",
+                     ".case-amounts .amt b{font-size:23px}",
+                     ".case-download{grid-area:download;max-width:none"])
+    assert.ok(caseCss.includes(str), `case desktop layout missing ${str}`);
   const home = await (await fetch(WEB)).text();
   assert.ok(home.includes("حالة اختبار محلية"), "home renders mock case");
   assert.ok(home.includes("مفيش نسبة"), "home shows no-percentage promise");
