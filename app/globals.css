@@ -691,7 +691,7 @@ footer.site a{color:#fff;text-decoration:none}
   .hero-cta{display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
   .hero-cta .btn{padding:14px 10px}
   .hero-cta .btn-primary{padding-inline:10px}
-  .hero-art{margin-top:24px}
+  .hero-art{display:none}
   .home-sec h2{font-size:22px}
   .home-sec .section-sub{font-size:15px;margin-bottom:16px}
   .home-sec-tight{padding:30px 0 6px}
