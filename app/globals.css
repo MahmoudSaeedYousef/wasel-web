@@ -317,8 +317,43 @@ footer.site a{color:#fff;text-decoration:none}
 /* الحكيم (الدفعة 6): مراجعة وصور وملاحظات وسجل أحداث */
 .stage-count{background:#FFF3D6;color:#7A5A12;border-radius:999px;padding:0 9px;margin-inline-start:7px;font-size:13px;font-weight:800}
 .my-tabs button.sel .stage-count{background:#E2F0F1;color:#0E6F7E}
-.hakim-actions{display:flex;flex-direction:column;gap:10px;margin:20px 0}
+.hakim-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 0}
 .hakim-actions .btn{width:100%}
+.hakim-actions .btn:last-child:nth-child(odd){grid-column:1/-1}
+/* تناسق صفحة الحكيم بالحجمين: عمود جانبي ثابت على الكبير،
+   وأرقام في كارت واحد وأزرار عمودين على الموبايل بنفس الترتيب */
+.hakim-case{max-width:1080px;margin:0 auto}
+.hakim-case-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start;margin-top:18px}
+.hakim-case-main{display:grid;gap:18px;min-width:0}
+.hakim-case-side{position:sticky;top:18px;display:grid;gap:16px;min-width:0}
+.hakim-card{background:#fff;border-radius:20px;box-shadow:0 6px 20px rgba(18,59,66,.07);padding:22px}
+.hakim-card h3{font-size:19px;margin-bottom:10px}
+.hakim-case .panel{max-width:none;margin:0!important}
+.hakim-case-side .amounts{gap:10px}
+.hakim-case-side .amt{padding:14px 6px;font-size:13px}
+.hakim-case-side .amt b{font-size:22px}
+.hakim-bar{height:10px;background:#E6EFEF;border-radius:99px;overflow:hidden;display:flex;direction:ltr;margin-top:14px}
+.hakim-bar i{display:block;height:100%}
+.hakim-bar .confirmed{background:#0E6F7E}
+.hakim-bar .pledge{background:repeating-linear-gradient(45deg,#E3B95C 0 6px,#F0D08A 6px 12px)}
+.hakim-legend{display:flex;gap:14px;font-size:12.5px;color:#3E5A60;margin-top:8px;flex-wrap:wrap}
+.hakim-legend i{display:inline-block;width:14px;height:9px;border-radius:99px;vertical-align:middle;margin-left:5px}
+.hakim-legend .confirmed{background:#0E6F7E}
+.hakim-legend .pledge{background:repeating-linear-gradient(45deg,#E3B95C 0 4px,#F0D08A 4px 8px)}
+@media (max-width:860px){
+.hakim-case-grid{display:flex;flex-direction:column;gap:16px}
+.hakim-case-main,.hakim-case-side{display:contents}
+.hakim-order-story{order:1}
+.hakim-order-numbers{order:2}
+.hakim-order-extra{order:3}
+.hakim-order-attachments{order:4}
+.hakim-order-donations{order:5}
+.hakim-order-warn{order:6}
+.hakim-order-actions{order:7}
+.hakim-card{padding:18px}
+.hakim-case-side .amt{padding:12px 4px}
+.hakim-case-side .amt b{font-size:19px}
+}
 .attach-head{font-size:17px;margin:18px 0 4px}
 .attach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:12px 0}
 .attach-tile{position:relative;border:1.5px solid #E6EFEF;background:#F4FAFA;border-radius:14px;padding:0;cursor:pointer;font-family:inherit;overflow:hidden;display:flex;flex-direction:column;min-height:104px}

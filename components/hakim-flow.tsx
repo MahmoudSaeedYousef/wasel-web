@@ -317,11 +317,16 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
         .filter(Boolean).join(" — ")
     : null;
   const reports = c.verificationReports ?? [];
+  const target = c.targetAmount || 0;
+  const confirmedPct = target > 0
+    ? Math.min(100, (c.collectedAmount / target) * 100) : 0;
+  const pledgePct = target > 0
+    ? Math.min(100 - confirmedPct, ((c.pledgedAmount ?? 0) / target) * 100) : 0;
 
   const openSheet = (kind: SheetKind) => { setError(null); setSheet(kind); };
 
   return (
-    <div>
+    <div className="hakim-case">
       <p><Link href="/hakim/cases">← المراجعة</Link></p>
       <div className="badges" style={{ margin: "10px 0" }}>
         <span className="badge review">
@@ -354,38 +359,20 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
         )}
       </div>
 
-      <div className="prose" style={{ marginTop: 16 }}>
-        <h2>قصة الحالة</h2>
+      <div className="hakim-case-grid">
+      <div className="hakim-case-main">
+      <div className="hakim-card hakim-order-story">
+        <h3>قصة الحالة</h3>
         <p>{c.description}</p>
       </div>
-      {c.caseType !== "PhysicalItem" ? (
-        <div className="amounts" style={{ margin: "16px 0" }}>
-          <div className="amt"><b>{egp(c.targetAmount)}</b>المستهدف</div>
-          <div className="amt"><b>{egp(c.collectedAmount)}</b>وصل مؤكد</div>
-          <div className="amt pledge">
-            <b>{egp(c.pledgedAmount ?? 0)}</b>تعهدات قيد التأكيد
-          </div>
-        </div>
-      ) : (
-        <div className="panel wide" style={{ margin: "16px 0" }}>
-          <b>بنود الحالة</b>
-          {(c.items ?? []).map((item, i) => (
-            <p key={item.id ?? i} style={{ marginTop: 6 }}>
-              {item.name}: مطلوب {item.targetAmount ?? 0}
-              {" · "}محجوز {item.pledgedAmount ?? 0}
-              {" · "}اتسلّم {item.fulfilledAmount ?? 0}
-            </p>
-          ))}
-        </div>
-      )}
       {(invoice || extra.CreditorName) && (
-        <div className="panel wide" style={{ margin: "16px 0" }}>
+        <div className="panel wide hakim-order-extra" style={{ margin: "16px 0" }}>
           {invoice && <p>بيانات الفاتورة: {invoice}</p>}
           {extra.CreditorName && <p>جهة الدين: {extra.CreditorName}</p>}
         </div>
       )}
       {reports.length > 0 && (
-        <div className="panel wide" style={{ margin: "16px 0" }}>
+        <div className="panel wide hakim-order-extra" style={{ margin: "16px 0" }}>
           <h3 style={{ fontSize: 20 }}>تقرير البحث الميداني</h3>
           {reports.map((r) => (
             <div key={r.id} style={{ marginTop: 10 }}>
@@ -405,20 +392,61 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
         </div>
       )}
 
-      <HakimAttachments caseId={c.id} attachments={c.attachments ?? []}
-        onChanged={() => void load(true)}
-        notify={(msg) => setDone(msg)} />
+      <div className="hakim-order-attachments">
+        <HakimAttachments caseId={c.id} attachments={c.attachments ?? []}
+          onChanged={() => void load(true)}
+          notify={(msg) => setDone(msg)} />
+      </div>
 
-      <HakimCaseDonations caseId={c.id} items={c.items}
-        onChanged={() => void load(true)} />
+      <div className="hakim-order-donations">
+        <HakimCaseDonations caseId={c.id} items={c.items}
+          onChanged={() => void load(true)} />
+      </div>
 
       {identityPending && inReview && (
-        <div className="notice warn">
+        <div className="notice warn hakim-order-warn">
           صاحب الحالة بانتظار تأكيد الهوية — لو اعتمدتها دلوقتي هتفضل
           مخفية عن العامة لحد تأكيد هويته.
         </div>
       )}
 
+      </div>
+      <aside className="hakim-case-side">
+      <div className="hakim-card hakim-order-numbers">
+        {c.caseType !== "PhysicalItem" ? (
+          <>
+            <h3>أرقام الحالة</h3>
+            <div className="amounts">
+              <div className="amt"><b>{egp(c.targetAmount)}</b>المستهدف</div>
+              <div className="amt"><b>{egp(c.collectedAmount)}</b>وصل مؤكد</div>
+              <div className="amt pledge">
+                <b>{egp(c.pledgedAmount ?? 0)}</b>تعهدات قيد التأكيد
+              </div>
+            </div>
+            <div className="hakim-bar" aria-hidden="true">
+              <i className="confirmed" style={{ width: `${confirmedPct}%` }} />
+              <i className="pledge" style={{ width: `${pledgePct}%` }} />
+            </div>
+            <div className="hakim-legend">
+              <span><i className="confirmed" />مؤكد وصل فعلًا</span>
+              <span><i className="pledge" />تعهدات مستنية تأكيد الحكيم</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <h3>بنود الحالة</h3>
+            {(c.items ?? []).map((item, i) => (
+              <p key={item.id ?? i} style={{ marginTop: 6 }}>
+                {item.name}: مطلوب {item.targetAmount ?? 0}
+                {" · "}محجوز {item.pledgedAmount ?? 0}
+                {" · "}اتسلّم {item.fulfilledAmount ?? 0}
+              </p>
+            ))}
+          </>
+        )}
+      </div>
+      <div className="hakim-card hakim-order-actions">
+      <h3>إجراءات الحكيم</h3>
       <div className="hakim-actions">
         {inReview && (
           <>
@@ -450,6 +478,9 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
           onClick={() => openSheet("note")}>إضافة ملاحظة</button>
         <button className="btn btn-ghost" disabled={busy}
           onClick={() => openSheet("timeline")}>سجل الأحداث</button>
+      </div>
+      </div>
+      </aside>
       </div>
 
       {sheet === "approve" && (
