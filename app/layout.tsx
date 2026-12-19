@@ -54,6 +54,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/my">أثري</Link>
             </nav>
             <div className="header-actions">
+              {/* مدخل التتبع في هيدر الموبايل جنب الجرس (زي التطبيق):
+                  الضيف صاحب الكود يوصله من غير ما ينزل للفوتر.
+                  على الشاشات الكبيرة الرابط موجود في التنقل الرئيسي */}
+              <Link className="bell track-link" href="/track" aria-label="تابع تبرعك">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                  aria-hidden="true">
+                  <path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21Z" />
+                  <path d="M9 8h6M9 12h6" />
+                </svg>
+              </Link>
               <NotificationBell />
               <HeaderAuth />
             </div>

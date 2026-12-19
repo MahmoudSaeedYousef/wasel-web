@@ -8,7 +8,13 @@ import { egp } from "@/lib/format";
 import type { VillageStats } from "@/lib/types";
 import { useRealtime } from "@/lib/realtime";
 
-export default function LiveStats({ initial }: { initial: VillageStats }) {
+export default function LiveStats({ initial, runningCount, urgentCount }: {
+  initial: VillageStats;
+  /** حالات منشورة شغالة دلوقتي وحالات عاجلة (زي رئيسية التطبيق)؛
+      null عند عطل الجلب فيختفي الرقم بدل صفر كاذب */
+  runningCount?: number | null;
+  urgentCount?: number | null;
+}) {
   const { subscribe } = useRealtime();
   const [stats, setStats] = useState(initial);
   const [flash, setFlash] = useState(false);
@@ -32,15 +38,26 @@ export default function LiveStats({ initial }: { initial: VillageStats }) {
     setTimeout(() => setFlash(false), 1600);
   }), [subscribe]);
 
+  const runningText = runningCount == null ? null
+    : runningCount === 0 ? "مفيش حالات شغالة دلوقتي"
+    : runningCount === 1 ? "حالة واحدة شغالة دلوقتي"
+    : runningCount === 2 ? "حالتين شغالين دلوقتي"
+    : `${runningCount} حالات شغالة دلوقتي`;
   return (
-    <div className="stats">
-      <div className="stat">
-        <b className={flash ? "live-flash" : ""}>{egp(stats.totalDonationAmount)}</b>
-        إجمالي التبرعات اللي وصلت
-        {flash && <small className="live-note">▲ اتحدثت دلوقتي</small>}
+    <>
+      {runningText && <span className="stats-chip">{runningText}</span>}
+      <div className={`stats${urgentCount != null ? " stats-4" : ""}`}>
+        <div className="stat">
+          <b className={flash ? "live-flash" : ""}>{egp(stats.totalDonationAmount)}</b>
+          إجمالي التبرعات اللي وصلت
+          {flash && <small className="live-note">▲ اتحدثت دلوقتي</small>}
+        </div>
+        <div className="stat"><b>{stats.totalClosedCases}</b>حالة اكتملت واتسلمت</div>
+        <div className="stat"><b>{stats.totalDeliveredItems}</b>مساعدة عينية اتسلمت</div>
+        {urgentCount != null && (
+          <div className="stat stat-urgent"><b>{urgentCount}</b>حالات عاجلة</div>
+        )}
       </div>
-      <div className="stat"><b>{stats.totalClosedCases}</b>حالة اكتملت واتسلمت</div>
-      <div className="stat"><b>{stats.totalDeliveredItems}</b>مساعدة عينية اتسلمت</div>
-    </div>
+    </>
   );
 }

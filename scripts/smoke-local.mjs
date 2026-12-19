@@ -83,6 +83,26 @@ try {
   assert.ok(home.includes("مؤكد وصل") && home.includes("تعهدات قيد التأكيد"),
     "case card must split confirmed from pledged");
   assert.ok(!home.includes("اتجمع"), "case card must not say اتجمع");
+  // الأربعة من رئيسية الموبايل: حملة الأسبوع بأهم عاجلة مفتوحة،
+  // تتبع في الهيدر، أرقام شغالة/عاجلة، وسطر أثرك للمسجل بس
+  for (const str of ["حملة الأسبوع", "home-featured", "حالة عاجلة للاختبار",
+                     "اكتمل 60٪ من الهدف", "track-link", 'aria-label="تابع تبرعك"',
+                     "5 حالات شغالة دلوقتي", "stats-chip", "stats-4",
+                     "stat-urgent", "حالات عاجلة"])
+    assert.ok(home.includes(str), `home missing mobile-parity element: ${str}`);
+  const homePageSrc = readFileSync("app/page.tsx", "utf8");
+  assert.ok(homePageSrc.includes("كن أول من يتبرع")
+    && homePageSrc.includes("c.id !== featured?.id")
+    && homePageSrc.includes("urgent: true"),
+    "featured urgent: first-donor text, grid dedupe, urgent filter");
+  const impactSrc = readFileSync("components/home-impact.tsx", "utf8");
+  for (const str of ["لم تساهم بعد. ابدأ بحالة واحدة", "شوف أثرك",
+                     '"Verified"', '"Delivered"', 'status !== "authenticated"'])
+    assert.ok(impactSrc.includes(str), `home-impact missing ${str}`);
+  const homeCss = readFileSync("app/globals.css", "utf8");
+  assert.ok(homeCss.includes(".track-link{display:none}")
+    && homeCss.includes(".home-featured{grid-template-columns:1fr}"),
+    "track icon mobile-only, featured stacks on mobile");
   const coveredId = "55555555-5555-5555-5555-555555555555";
   const coveredPage = await (await fetch(`${WEB}/cases/${coveredId}`)).text();
   assert.ok(coveredPage.includes("حوّلت فعلًا؟ سجّل دفعتك"),
