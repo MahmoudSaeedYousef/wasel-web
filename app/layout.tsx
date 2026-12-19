@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="wrap topbar">
             <Link className="brand" href="/">
               <Logo />
-              <span><span className="name">واصل</span><br /><span className="sub">{settings?.villageName ?? "زاوية البقلي"}</span></span>
+              <span><span className="name">واصل</span><span className="sub">{settings?.villageName ?? "زاوية البقلي"}</span></span>
             </Link>
             <nav className="main">
               <Link href="/cases">الحالات</Link>

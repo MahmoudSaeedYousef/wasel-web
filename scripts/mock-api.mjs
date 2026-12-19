@@ -514,6 +514,9 @@ export function startMockApi(port = 4010) {
     if (p === `/api/cases/${similarCase.id}` && req.method === "GET")
       return send(res, 200, { data: similarCase });
     if (p === `/api/cases/${coveredId}` && req.method === "GET") return send(res, 200, { data: coveredCase });
+    if (p === "/api/settings/uploads") return send(res, 200, { data: {
+      imageTargetBytes: 300 * 1024, imageMaxBytes: 1200 * 1024,
+      documentMaxBytes: 5 * 1024 * 1024, maxFilesPerRequest: 10 } });
     if (p === "/api/settings/public") return send(res, 200, { data: {
       supportWhatsAppNumber: "201000000000", supportWhatsAppDisplay: "0100 000 0000",
       villageName: "زاوية البقلي", committeeName: "لجنة زكاة زاوية البقلي" } });
