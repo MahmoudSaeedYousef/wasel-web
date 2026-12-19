@@ -41,7 +41,6 @@ function FeaturedUrgent({ c }: { c: WaselCase }) {
   const noDonationsYet = c.donorsCount <= 0 && c.collectedAmount <= 0 && c.pledgedAmount <= 0;
   return (
     <section className="home-sec home-featured-sec">
-      <h2>حملة الأسبوع</h2>
       <article className="home-featured">
         <div className="home-featured-media">
           {img ? (
@@ -50,7 +49,11 @@ function FeaturedUrgent({ c }: { c: WaselCase }) {
           ) : (
             <VillageSun className="thumb" />
           )}
-          <span className="badge urgent home-featured-tag">⚡ عاجلة</span>
+          {/* زي التطبيق: «حملة الأسبوع» شيب جوه البانر نفسه، مش عنوان فوقه */}
+          <div className="home-featured-tags">
+            <span className="badge home-featured-chip">⚡ حملة الأسبوع</span>
+            <span className="badge urgent home-featured-urgent">عاجلة</span>
+          </div>
         </div>
         <div className="home-featured-body">
           <h3><Link href={`/cases/${c.id}`}>{c.title}</Link></h3>

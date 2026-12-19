@@ -103,6 +103,15 @@ try {
   assert.ok(homeCss.includes(".track-link{display:none}")
     && homeCss.includes(".home-featured{grid-template-columns:1fr}"),
     "track icon mobile-only, featured stacks on mobile");
+  // حملة الأسبوع شيب جوه البانر مش عنوان فوقه، والكارت كله قابل
+  // للدوس وزر التبرع فوق الرابط الممتد بيشتغل لوحده
+  assert.ok(!homePageSrc.includes("<h2>حملة الأسبوع</h2>")
+    && homePageSrc.includes("home-featured-chip")
+    && home.includes("⚡ حملة الأسبوع"),
+    "campaign of week is a chip inside the banner, not a heading");
+  assert.ok(homeCss.includes(".home-featured h3 a::after")
+    && homeCss.includes(".home-featured .btn{position:relative;z-index:2}"),
+    "whole featured card clickable, donate button stays separate");
   const coveredId = "55555555-5555-5555-5555-555555555555";
   const coveredPage = await (await fetch(`${WEB}/cases/${coveredId}`)).text();
   assert.ok(coveredPage.includes("حوّلت فعلًا؟ سجّل دفعتك"),
