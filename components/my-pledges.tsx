@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { imageUrl } from "@/lib/api";
-import { hoursFromDeadline, hoursLeftText } from "@/lib/donation-ui";
+import { hoursFromDeadline } from "@/lib/donation-ui";
 import { PLEDGE_STATUS_LABEL, type MyPledge } from "@/lib/types";
 import { CancelPledgeButton, PledgeProofUpload } from "./pledge-actions";
 
-// تعهداتي العينية في أثري: الإلغاء للمعلّق بس، والإثبات بعد قبول
-// الحكيم خلال ٤٨ ساعة والمتأخر مقبول، وصورة الإثبات لصاحب التعهد
-// بس ومن غير كشف هوية الأسرة.
+// تعهداتي العينية في أثري: الإلغاء للمعلّق بس، ومفيش إلغاء تلقائي
+// لأي تعهد. الإثبات بعد قبول الحكيم خلال ٤٨ ساعة مع تذكير واحد
+// قبل ما تخلص، والمتأخر مقبول، وصورة الإثبات لصاحب التعهد بس
+// ومن غير كشف هوية الأسرة.
 export default function MyPledges({ pledges, onChanged }: {
   pledges: MyPledge[]; onChanged: () => void;
 }) {
@@ -16,8 +17,9 @@ export default function MyPledges({ pledges, onChanged }: {
     <>
       <h3 style={{ marginTop: 22 }}>تعهداتي العينية</h3>
       {pledges.map((p) => {
-        const hours = p.hoursLeftToConfirm ?? hoursFromDeadline(p.confirmDeadline);
         const proofHours = hoursFromDeadline(p.proofDeadline);
+        const proofOverdue = !!p.proofDeadline
+          && new Date(p.proofDeadline).getTime() < Date.now();
         const proofImg = imageUrl(p.proofPhotoUrl);
         return (
           <div key={p.id} className="my-case">
@@ -40,11 +42,9 @@ export default function MyPledges({ pledges, onChanged }: {
 
             {p.status === "Pending" && (
               <>
-                {hours !== null && (
-                  <p style={{ color: "#7A5A12", fontWeight: 600, marginTop: 6 }}>
-                    {hoursLeftText(hours)} لو الحكيم ما أكّدش
-                  </p>
-                )}
+                <p style={{ color: "#7A5A12", fontWeight: 600, marginTop: 6 }}>
+                  بانتظار مراجعة الحكيم، ومفيش إلغاء تلقائي لتعهدك.
+                </p>
                 <div style={{ marginTop: 10 }}>
                   <CancelPledgeButton pledge={p} onCancelled={onChanged} />
                 </div>
@@ -56,9 +56,14 @@ export default function MyPledges({ pledges, onChanged }: {
                 <p style={{ fontWeight: 600 }}>
                   ارفع صورة الإثبات الخاصة بتعهدك في حالة {p.caseTitle}
                 </p>
-                {proofHours !== null && proofHours > 0 && (
+                {proofOverdue ? (
                   <p style={{ color: "#7A5A12", fontWeight: 600 }}>
-                    ارفع الإثبات خلال {proofHours} ساعة
+                    عدت مهلة الإثبات (٤٨ ساعة)، ولسه تقدر ترفعه وهيتقبل.
+                  </p>
+                ) : proofHours !== null && proofHours > 0 && (
+                  <p style={{ color: "#7A5A12", fontWeight: 600 }}>
+                    ارفع الإثبات خلال {proofHours} ساعة، وهنفكرك قبل ما
+                    تخلص. ولو اتأخرت، الإثبات بيتقبل برضه.
                   </p>
                 )}
                 <div style={{ marginTop: 8 }}>

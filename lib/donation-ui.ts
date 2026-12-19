@@ -83,15 +83,9 @@ export function whatsAppLink(number: string, message: string): string {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
-// الساعات الباقية بصياغة التطبيق: ساعة/ساعتان/ساعات/ساعة.
-export function hoursLeftText(hours: number): string {
-  if (hours <= 0) return "سيلغى في أي لحظة";
-  if (hours === 1) return "تبقّى ساعة واحدة قبل الإلغاء التلقائي";
-  if (hours === 2) return "تبقّى ساعتان قبل الإلغاء التلقائي";
-  if (hours <= 10) return `تبقّى ${hours} ساعات قبل الإلغاء التلقائي`;
-  return `تبقّى ${hours} ساعة قبل الإلغاء التلقائي`;
-}
-
+// مفيش انتهاء ولا إلغاء تلقائي لأي تبرع أو تعهد (قرار 9)، فمفيش
+// نص عدّاد إلغاء في الواجهة. مهلة إكمال التعليق ومهلة إثبات العيني
+// بس اللي بيتعرضوا، ومن غير تهديد بإلغاء.
 export function hoursFromDeadline(deadline?: string | null): number | null {
   if (!deadline) return null;
   const ms = new Date(deadline).getTime() - Date.now();

@@ -1,11 +1,13 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { apiFetch } from "@/lib/client";
 import { GuestGate, useProfile } from "./account-shared";
 
-// توثيق الهوية بأربع حالات. صورة البطاقة لا تُعرض أبدًا في أي حالة،
-// ولا حتى معاينة محلية قبل الإرسال: اسم الملف بس.
+// توثيق الهوية بأربع حالات. قبل الإرسال معاينة محلية أوضح على
+// جهاز صاحبها بس عشان يتأكد إن الصورة واضحة (قرار 17)، وبتتمسح
+// من الذاكرة أول ما يبدلها أو يبعتها؛ الصورة المرفوعة ما بتتعرضش
+// هنا أبدًا بعد الإرسال.
 export default function IdentityFlow() {
   const { status } = useAuth();
   const { profile, state, reload } = useProfile();
@@ -13,7 +15,17 @@ export default function IdentityFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  function chooseFile(f: File | null) {
+    setFile(f);
+    setPreviewUrl(f ? URL.createObjectURL(f) : null);
+  }
 
   if (status === "loading") return <div className="panel">بنحمّل حسابك…</div>;
   if (status === "guest") return <GuestGate returnTo="/account/identity" />;
@@ -46,7 +58,7 @@ export default function IdentityFlow() {
         return;
       }
       setDone(true);
-      setFile(null);
+      chooseFile(null);
       await reload();
     } catch { setError("الاتصال قطع، جرّب تاني."); }
     finally { setBusy(false); }
@@ -59,17 +71,33 @@ export default function IdentityFlow() {
           const f = e.target.files?.[0] ?? null;
           setError(null);
           if (f && !/image\/(jpeg|png)/.test(f.type) && !/\.(jpe?g|png)$/i.test(f.name)) {
-            setFile(null);
+            chooseFile(null);
             setError("الصورة لازم تكون JPG أو PNG.");
             return;
           }
-          setFile(f);
+          chooseFile(f);
         }} />
       <button type="button" className="upload-box" disabled={busy}
         onClick={() => inputRef.current?.click()}>
         📷 {file ? file.name : label}
         <small>صورة واضحة للوجه الأمامي — JPG أو PNG</small>
       </button>
+      {previewUrl && file && (
+        <div style={{ margin: "12px 0" }}>
+          {/* معاينة محلية على الجهاز قبل الإرسال بس */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="proof-img" src={previewUrl}
+            alt="معاينة صورة البطاقة قبل الإرسال" />
+          <p className="field-hint">
+            دي معاينة على جهازك بس قبل الإرسال. اتأكد إن الصورة واضحة
+            والبيانات مقروءة، ولو مش واضحة اختار صورة تانية.
+          </p>
+          <button type="button" className="btn btn-ghost" disabled={busy}
+            onClick={() => { chooseFile(null); setError(null); }}>
+            شيل الصورة واختار غيرها
+          </button>
+        </div>
+      )}
       <div className="notice info">
         🔒 صورة بطاقتك بيشوفها الحكيم بس عشان يراجعها، وبتتمسح فور اعتمادها، ومش بتظهر لأي حد تاني أبدًا.
       </div>

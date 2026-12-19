@@ -113,8 +113,8 @@ let myPledges = [
   { id: "a1111111-1111-1111-1111-111111111111", caseId: inKindId, caseItemId: item3,
     caseTitle: inKindCase.title, itemName: "حذاء شتوي", quantity: 2, amount: null,
     status: "Pending", createdAt: "2026-12-18T00:00:00Z",
-    confirmDeadline: new Date(Date.now() + 46 * 3600000).toISOString(),
-    hoursLeftToConfirm: 46, rejectionReason: null, requiresProof: false,
+    confirmDeadline: null, hoursLeftToConfirm: null,
+    rejectionReason: null, requiresProof: false,
     proofDeadline: null, proofSubmitted: false, proofPhotoUrl: null },
   { id: "a2222222-2222-2222-2222-222222222222", caseId: inKindId, caseItemId: item1,
     caseTitle: "شنط مدرسية لأيتام القرية للاختبار", itemName: "شنطة مدرسية",
@@ -141,6 +141,7 @@ let myPledges = [
 ];
 let surplusResolution = "PendingDecision";
 let trackReceipt = false;
+let suspendedCompleted = false;
 const trackByCode = (code) => {
   const base = { referenceCode: code, donationId: "44444444-4444-4444-4444-444444444444",
     status: "Pending", type: "Financial", amount: 500, quantity: null,
@@ -166,6 +167,18 @@ const trackByCode = (code) => {
     hasReceipt: true, canUploadReceipt: false,
     outcome: surplusResolution === "Redirected" ? "PendingHakimConfirmation"
       : surplusResolution === "Refunded" ? "Refunded" : "AwaitingDonorChoice" };
+  if (code === "SUSPAB") return { ...base, hasReceipt: true,
+    canUploadReceipt: !suspendedCompleted,
+    confirmDeadline: null, hoursLeftToConfirm: null,
+    isSuspended: !suspendedCompleted,
+    suspensionReason: "الإيصال قديم، ارفع إيصال التحويل بتاع المرة دي",
+    suspendedAtUtc: "2026-12-19T00:00:00Z",
+    completionDeadlineUtc: new Date(Date.now() + 72 * 3600000).toISOString(),
+    isSuspensionOverdue: false,
+    attachmentsCompletedAtUtc: suspendedCompleted
+      ? new Date().toISOString() : null,
+    outcome: suspendedCompleted ? "PendingHakimConfirmation"
+      : "SuspendedAwaitingAttachments" };
   if (code === "DONEAB") return { ...base, status: "Delivered",
     amount: 1000, purpose: "ZakatMal", hasReceipt: true,
     canUploadReceipt: false, confirmDeadline: null, hoursLeftToConfirm: null,
@@ -268,6 +281,8 @@ let hakimDonations = [
     transferMethodKind: "InstaPay", transferMethodNumber: "wasel@instapay",
     transferMethodRecipientName: "لجنة زكاة زاوية البقلي",
     isSurplus: false, surplusResolution: null, needsDonorChoice: false,
+    needsHakimSettlement: true,
+    donorDeletedAtUtc: "2026-12-18T00:00:00Z",
     status: "Pending" },
   { id: donSurplus1, donorId: "e1111111-1111-1111-1111-111111111111",
     donorName: "متبرع اختبار", isGuestDonation: false,
@@ -317,7 +332,7 @@ let hakimPledges = [
     evidencePhotoUrl: null, donorId: "e1111111-1111-1111-1111-111111111111",
     donorName: "متبرع اختبار", isAnonymous: false,
     itemTargetAmount: 10, itemPledgedAmount: 6, itemRemainingAmount: 4,
-    createdAt: "2026-12-17T00:00:00Z", hoursLeftBeforeAutoCancel: 10 },
+    createdAt: "2026-12-17T00:00:00Z", hoursLeftBeforeAutoCancel: 0 },
 ];
 
 // حالة الدفعة 6: مراجعة حكيم وقرارات وصور وملاحظات وهوية صاحب حالة
@@ -633,6 +648,16 @@ export function startMockApi(port = 4010) {
     }
     const trackReceiptMatch = p.match(/^\/api\/donations\/track\/([^/]+)\/receipt$/);
     if (trackReceiptMatch && req.method === "POST") {
+      // أثناء التعليق الرفع بالكود بيستبدل الإيصال الموجود
+      if (trackReceiptMatch[1].toUpperCase() === "SUSPAB") {
+        if (suspendedCompleted)
+          return send(res, 409, { isSuccess: false,
+            errors: ["RECEIPT_ALREADY_UPLOADED"], message: "الإيصال اترفع قبل كده." });
+        suspendedCompleted = true;
+        return send(res, 200, { isSuccess: true,
+          data: "/uploads/receipts/mock.jpg",
+          message: "اترفع المرفق الجديد ورجع طلب الدفع للحكيم يراجعه." });
+      }
       if (trackReceipt)
         return send(res, 409, { isSuccess: false,
           errors: ["RECEIPT_ALREADY_UPLOADED"], message: "الإيصال اترفع قبل كده." });
@@ -1008,6 +1033,11 @@ export function startMockApi(port = 4010) {
         return send(res, 409, { isSuccess: false,
           message: "الهوية دي مش بانتظار المراجعة." });
       const body = JSON.parse(raw || "{}");
+      if (!body.approve && !String(body.reason ?? "").trim())
+        return send(res, 400, { isSuccess: false,
+          code: "IDENTITY_REJECTION_REASON_REQUIRED",
+          errors: ["IDENTITY_REJECTION_REASON_REQUIRED"],
+          message: "سبب رفض الهوية إلزامي." });
       pendingIdentities = pendingIdentities.filter((x) => x.userId !== found.userId);
       const adminTarget = adminUsers.find((u) => u.id === found.userId);
       if (adminTarget)
@@ -1088,22 +1118,48 @@ export function startMockApi(port = 4010) {
           { purpose: "Sadaqa", count: 9, total: 12000, pendingCount: 2, pendingTotal: 800 },
         ] } });
     const donAction = p.match(
-      /^\/api\/donations\/([0-9a-f-]{36})\/(verify|reject|extend)$/);
+      /^\/api\/donations\/([0-9a-f-]{36})\/(verify|reject|extend|suspend)$/);
     if (donAction && req.method === "PATCH") {
       const d = hakimDonations.find((x) => x.id === donAction[1]);
       if (!d || d.status !== "Pending")
         return send(res, 200, { isSuccess: false,
           message: "التبرع ده مش بانتظار التأكيد." });
       if (donAction[2] === "verify") d.status = "Verified";
+      if (donAction[2] === "suspend") {
+        const reason = url.searchParams.get("reason");
+        if (!reason?.trim())
+          return send(res, 400, { isSuccess: false,
+            code: "SUSPENSION_REASON_REQUIRED",
+            errors: ["SUSPENSION_REASON_REQUIRED"],
+            message: "سبب التعليق إلزامي." });
+        d.isSuspended = true;
+        d.suspensionReason = reason;
+        d.suspendedAtUtc = new Date().toISOString();
+        d.completionDeadlineUtc =
+          new Date(Date.now() + 72 * 3600000).toISOString();
+        d.isSuspensionOverdue = false;
+      }
       if (donAction[2] === "reject") {
+        const reason = url.searchParams.get("reason");
+        if (!reason?.trim())
+          return send(res, 400, { isSuccess: false,
+            code: "REJECTION_REASON_REQUIRED",
+            errors: ["REJECTION_REASON_REQUIRED"],
+            message: "سبب الرفض إلزامي." });
         d.status = "Rejected";
-        d.rejectReason = url.searchParams.get("reason");
+        d.rejectReason = reason;
+        d.needsHakimSettlement = false;
       }
       if (donAction[2] === "extend") {
-        if (d.extendedAt)
-          return send(res, 400, ["المهلة اتمددت قبل كده مرة واحدة بس."]);
+        // تمديد ثابت +٧٢ من لحظة التمديد ويتكرر
         d.extendedAt = new Date().toISOString();
-        d.hoursLeftToConfirm += 72; d.isExpired = false;
+        const base = Date.now();
+        if (d.isSuspended)
+          d.completionDeadlineUtc =
+            new Date(base + 72 * 3600000).toISOString();
+        d.confirmDeadline = new Date(base + 72 * 3600000).toISOString();
+        d.hoursLeftToConfirm = 72; d.isExpired = false;
+        d.isSuspensionOverdue = false;
       }
       return send(res, 200, { isSuccess: true, data: d });
     }

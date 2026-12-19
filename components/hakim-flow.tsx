@@ -905,6 +905,10 @@ function IdentitySheet({ creatorId, creatorName, onCancel, onDone }: {
 
   async function review(approve: boolean) {
     if (submitting.current || !pending) return;
+    if (!approve && !reason.trim()) {
+      setError("سبب رفض الهوية إلزامي، اكتبه قبل ما تأكد.");
+      return;
+    }
     submitting.current = true;
     setBusy(true); setError(null);
     try {
@@ -932,15 +936,30 @@ function IdentitySheet({ creatorId, creatorName, onCancel, onDone }: {
         {error && <div className="notice err" role="alert">{error}</div>}
         {state === "loading" && <p>بنحمّل صورة البطاقة…</p>}
         {state === "error" && (
-          <div className="notice err">
-            حصلت مشكلة في تحميل طابور الهويات. اقفل وحاول تاني.
-          </div>
+          <>
+            <div className="notice err" role="alert">
+              حصلت مشكلة في تحميل قائمة الهويات، فمش شايف صورة البطاقة.
+              زرا الموافقة والرفض متعطلين لحد ما القائمة تتحمل، عشان
+              ما تحكمش من غير ما تشوف البطاقة. اقفل وحاول تاني.
+            </div>
+            <div className="step-nav">
+              <button className="btn btn-danger" disabled>رفض</button>
+              <button className="btn btn-primary" disabled>موافقة</button>
+            </div>
+          </>
         )}
         {state === "none" && (
-          <p style={{ color: "#3E5A60" }}>
-            صاحب الحالة مش في طابور الهويات المعلّقة دلوقتي، ممكن تكون
-            هويته اتراجعت أو لسه ما رفعش صورة البطاقة.
-          </p>
+          <>
+            <p style={{ color: "#3E5A60" }}>
+              صاحب الحالة مش في قائمة الهويات المعلّقة دلوقتي، ممكن تكون
+              هويته اتراجعت أو لسه ما رفعش صورة البطاقة. زرا الموافقة
+              والرفض متعطلين لحد ما صورته تظهر في القائمة.
+            </p>
+            <div className="step-nav">
+              <button className="btn btn-danger" disabled>رفض</button>
+              <button className="btn btn-primary" disabled>موافقة</button>
+            </div>
+          </>
         )}
         {state === "ok" && pending && (
           <>
@@ -956,13 +975,14 @@ function IdentitySheet({ creatorId, creatorName, onCancel, onDone }: {
             </p>
             <div className="field" style={{ marginTop: 12 }}>
               <label htmlFor="identity-reason">
-                سبب رفض الهوية (اختياري)
+                سبب رفض الهوية (إلزامي لو هترفض) — هيوصل لصاحبها
               </label>
               <input id="identity-reason" value={reason} disabled={busy}
                 onChange={(e) => setReason(e.target.value)} />
             </div>
             <div className="step-nav">
-              <button className="btn btn-danger" disabled={busy}
+              <button className="btn btn-danger"
+                disabled={busy || !reason.trim()}
                 onClick={() => void review(false)}>
                 {busy ? "استنى…" : "رفض"}
               </button>
