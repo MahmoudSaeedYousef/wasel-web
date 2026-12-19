@@ -21,8 +21,7 @@ export default async function Home() {
       <div className="hero">
         <div>
           <h1>تبرعك يوصل لأسرة في القرية، <span className="gold">وتشوف إثبات وصوله</span></h1>
-          <p>كل حالة بيتحقق منها باحث من اللجنة بنفسه، وبيعتمدها الحكيم قبل ما تتنشر. تبرع من المتصفح على طول، من غير ما تنزّل تطبيق.</p>
-          <div className="trust"><span className="check">✓</span> مفيش نسبة بتتاخد من تبرعك</div>
+          <p>كل حالة بيتحقق منها باحث من اللجنة بنفسه، وبيعتمدها الحكيم قبل ما تتنشر.</p>
           <div className="hero-cta">
             <Link className="btn btn-primary" href="/cases">شوف الحالات واتبرع</Link>
             <Link className="btn btn-ghost" href="/how-it-works">كيف يعمل واصل؟</Link>
@@ -77,7 +76,6 @@ export default async function Home() {
 
       <section id="how">
         <h2>إزاي بيشتغل؟</h2>
-        <p className="section-sub">نفس خطوات التطبيق بالظبط، من المتصفح. <Link href="/how-it-works">كيف يعمل واصل؟ بالكامل</Link></p>
         <div className="steps">
           <div className="step"><div className="num">1</div><h3>اختار الحالة والمبلغ</h3><p>تصفح من غير حساب، واختار تصنيف تبرعك: صدقة، زكاة مال، أو غيره.</p></div>
           <div className="step"><div className="num">2</div><h3>حوّل بره الموقع</h3><p>اختار وسيلة التحويل زي إنستاباي أو فودافون كاش، وحوّل من تطبيقك.</p></div>
