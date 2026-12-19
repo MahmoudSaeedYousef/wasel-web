@@ -13,7 +13,12 @@ jobs:
     name: Build image and deploy to server
     runs-on: ubuntu-latest
     steps:
+      # فرع نشر الويبسايت هو main (مفيش develop في الريبو ده).
+      # السحب مثبّت عليه، فتشغيل الورك فلو زي ما هو بينشر main
+      # مهما كان الفرع المختار في شاشة Run workflow.
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
