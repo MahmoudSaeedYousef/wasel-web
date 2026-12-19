@@ -1393,6 +1393,22 @@ try {
                      ".view-toggle button{padding:5px 9px"])
     assert.ok(css9b.includes(str), `sortrow fit missing ${str}`);
 
+  // تناسق صفحة الحكيم بالحجمين: عمود جانبي ثابت وأرقام وإجراءات
+  // مجمعة على الكبير، وأرقام في كارت وأزرار عمودين على الموبايل
+  const hakimLayout = src9("components/hakim-flow.tsx");
+  for (const str of ["hakim-case", "hakim-case-grid", "hakim-case-main",
+                     "hakim-case-side", "hakim-order-numbers",
+                     "hakim-order-actions", "أرقام الحالة", "إجراءات الحكيم",
+                     "مؤكد وصل فعلًا", "تعهدات مستنية تأكيد الحكيم"])
+    assert.ok(hakimLayout.includes(str), `hakim layout missing ${str}`);
+  const cssHakim = src9("app/globals.css");
+  for (const str of [".hakim-case-grid{display:grid;grid-template-columns:1.55fr 1fr",
+                     ".hakim-case-side{position:sticky;top:18px",
+                     ".hakim-actions{display:grid;grid-template-columns:1fr 1fr",
+                     ".hakim-order-numbers{order:2}",
+                     ".hakim-order-actions{order:7}"])
+    assert.ok(cssHakim.includes(str), `hakim layout css missing ${str}`);
+
   console.log("SMOKE OK");
 } finally {
   web?.kill("SIGTERM");
