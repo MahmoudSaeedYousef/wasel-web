@@ -1282,8 +1282,8 @@ try {
   const caseMeta9 = await (await fetch(`${WEB}/cases/${caseId}`)).text();
   assert.ok(!caseMeta9.includes('property="og:image" content="http://'),
     "og:image must be https");
-  assert.ok(caseMeta9.includes("مشاركة الحالة") && caseMeta9.includes("نسخ الرابط"),
-    "case share actions for everyone");
+  assert.ok(!caseMeta9.includes("نسخ الرابط") && !caseMeta9.includes("شارك عبر واتساب"),
+    "top share buttons removed by Mahmoud decision");
   const favLogic = await import("../lib/favorites.ts");
   assert.deepEqual(favLogic.parseFavorites('["a","a","b",3]'), ["a", "b"],
     "favorites parse dedupes");
@@ -1431,6 +1431,12 @@ try {
     "owner strip slot missing");
   assert.ok(ownerGateSrc.includes("if (owner) return null;"),
     "owner gate must hide donate form without strip in side column");
+  assert.ok(!src9("app/cases/[id]/page.tsx").includes("ShareCase"),
+    "top share buttons must be removed, bottom share stays");
+  assert.ok(ownerGateSrc.includes("مشاركة الحالة") && ownerGateSrc.includes("حالاتي"),
+    "bottom share beside my-cases must stay");
+  assert.ok(src9("app/globals.css").includes(".case-download{grid-area:download;max-width:none;margin:20px 0 0;display:flex;justify-content:center"),
+    "download banner must center on desktop");
   const cssHakim = src9("app/globals.css");
   for (const str of [".hakim-case-grid{display:grid;grid-template-columns:1.55fr 1fr",
                      ".hakim-case-side{position:sticky;top:18px",
