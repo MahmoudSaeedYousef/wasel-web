@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { fetchCasesPage, fetchSettings, fetchStats } from "@/lib/api";
 import { scanOpenCases } from "@/lib/cases-scan";
-import CaseCard from "@/components/case-card";
+import CaseCard, { CaseAmounts } from "@/components/case-card";
 import { VillageSun } from "@/components/brand";
 import HomeBanner from "@/components/home-banner";
+import HomeImpact from "@/components/home-impact";
 import LiveStats from "@/components/live-stats";
+import { imageUrl } from "@/lib/api";
+import { confirmedShare } from "@/lib/format";
+import type { WaselCase } from "@/lib/types";
 
 // أيقونات خطية بنفس السمك واللون (روح Lucide) بدل الإيموجي،
 // بمسارات المعاينة المعتمدة حرفيًا ومن غير أي مكتبة إضافية.
@@ -29,17 +33,62 @@ const DONATION_TYPES = [
     <svg key="i" {...iconProps}><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" /></svg>],
 ] as const;
 
+// «حملة الأسبوع» (زي رئيسية التطبيق): أهم حالة عاجلة مفتوحة
+// في كارت كبير، والقسم يختفي خالص لو مفيش عاجلة مفتوحة.
+function FeaturedUrgent({ c }: { c: WaselCase }) {
+  const img = imageUrl(c.defaultImageUrl);
+  const pct = Math.round(confirmedShare(c));
+  const noDonationsYet = c.donorsCount <= 0 && c.collectedAmount <= 0 && c.pledgedAmount <= 0;
+  return (
+    <section className="home-sec home-featured-sec">
+      <h2>حملة الأسبوع</h2>
+      <article className="home-featured">
+        <div className="home-featured-media">
+          {img ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="thumb" src={img} alt="" loading="lazy" />
+          ) : (
+            <VillageSun className="thumb" />
+          )}
+          <span className="badge urgent home-featured-tag">⚡ عاجلة</span>
+        </div>
+        <div className="home-featured-body">
+          <h3><Link href={`/cases/${c.id}`}>{c.title}</Link></h3>
+          <p className="home-featured-pct">
+            {noDonationsYet ? "كن أول من يتبرع" : `اكتمل ${pct}٪ من الهدف`}
+          </p>
+          <CaseAmounts c={c} />
+          <Link className="btn btn-primary" href={`/cases/${c.id}#donate`}>تبرع الآن</Link>
+        </div>
+      </article>
+    </section>
+  );
+}
+
 export default async function Home() {
-  const [scan, stats, settings] = await Promise.all([
+  const [scan, urgentScan, publishedPage, urgentPage, stats, settings] = await Promise.all([
+    // سبعة عشان الحالة المميزة تتشال من الشبكة ويفضل ستة بلا تكرار
     scanOpenCases(
       (page, pageSize) => fetchCasesPage({ statuses: "Published", page, pageSize }),
-      { page: 1, skip: 0 }, 6),
+      { page: 1, skip: 0 }, 7),
+    scanOpenCases(
+      (page, pageSize) => fetchCasesPage({ statuses: "Published", urgent: true, page, pageSize }),
+      { page: 1, skip: 0 }, 1),
+    fetchCasesPage({ statuses: "Published", page: 1, pageSize: 1 }),
+    fetchCasesPage({ statuses: "Published", urgent: true, page: 1, pageSize: 1 }),
     fetchStats(),
     // نفس طلب الإعدادات اللي الـlayout بيجيبه ومُخزن 60 ثانية، من غير طلب إضافي فعلي
     fetchSettings(),
   ]);
-  // المفتوحة للتبرع الأول دايمًا؛ المكتملة تعهداتها بديل بس لو مفيش مفتوحة
-  const shown = scan.items.length ? scan.items : scan.coveredSeen.slice(0, 6);
+  const featured = urgentScan.items[0] ?? null;
+  // المفتوحة للتبرع الأول دايمًا؛ المكتملة تعهداتها بديل بس لو مفيش مفتوحة،
+  // والحالة المميزة ما تتكررش في الشبكة تحتها
+  const openShown = scan.items.filter((c) => c.id !== featured?.id).slice(0, 6);
+  const shown = openShown.length ? openShown
+    : scan.coveredSeen.filter((c) => c.id !== featured?.id).slice(0, 6);
+  // عطل الجلب يخفي الرقم بدل ما يعرض صفرًا كاذبًا
+  const runningCount = publishedPage.error ? null : publishedPage.totalCount;
+  const urgentCount = urgentPage.error ? null : urgentPage.totalCount;
   return (
     <div className="wrap">
       <HomeBanner />
@@ -56,9 +105,13 @@ export default async function Home() {
         <div className="hero-art"><VillageSun /></div>
       </div>
 
+      <HomeImpact />
+
+      {featured && <FeaturedUrgent c={featured} />}
+
       {stats && (
         <section style={{ paddingTop: 0 }}>
-          <LiveStats initial={stats} />
+          <LiveStats initial={stats} runningCount={runningCount} urgentCount={urgentCount} />
         </section>
       )}
 
