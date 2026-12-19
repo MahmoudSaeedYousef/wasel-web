@@ -604,3 +604,66 @@ footer.site a{color:#fff;text-decoration:none}
   .purpose-menu button.sel{color:#0E6F7E;font-weight:800}
   .purpose-menu .tick{color:#1E7A46;font-weight:800}
 }
+
+/* الرئيسية بمعاينة مبادئ التصميم المعتمدة (2026-12-19): قيم المعاينة
+   حرفيًا، معزولة بكلاسات home-* حتى لا تتأثر باقي الصفحات */
+@media (min-width:861px){
+  .topbar{justify-content:flex-start}
+  nav.main{margin-inline-start:36px}
+}
+.hero{grid-template-columns:1.05fr .95fr;gap:52px;padding:46px 0 40px}
+.hero-eyebrow{display:flex;align-items:center;gap:10px;color:#8A6414;font-weight:700;font-size:15px;margin-bottom:12px}
+.hero-eyebrow::after{content:"";flex:0 0 40px;height:2px;background:#C79A45;border-radius:2px}
+.hero h1{font-size:43px;line-height:1.4;letter-spacing:-.3px}
+.hero h1 .gold{color:#8A6414}
+.hero p{font-size:18px;margin:14px 0 20px;max-width:32em}
+.hero-cta .btn{padding:14px 30px;border-radius:12px}
+.hero-cta .btn-primary{background:#0E6F7E;box-shadow:none;padding-inline:38px}
+.hero-cta .btn-ghost{background:transparent;border:1.5px solid #B9D4D6}
+.hero-art{background:none;border:1px solid #DCE9EA;border-radius:16px;padding:0;box-shadow:none;overflow:hidden}
+.hero-art svg{border-radius:0}
+.home-sec h2{font-size:24px;line-height:1.45}
+.home-sec .section-sub{font-size:15.5px;margin-bottom:18px}
+.home-sec-tight{padding:34px 0 8px}
+.home-types{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.home-tile{background:#fff;border:1px solid #DCE9EA;border-radius:12px;padding:16px 18px;color:#123B42;display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;min-height:62px;text-decoration:none}
+.home-tile svg{width:24px;height:24px;color:#0E6F7E;flex:0 0 auto}
+.home-steps{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid #DCE9EA;border-radius:16px;overflow:hidden}
+.home-step{padding:22px;border-inline-start:1px solid #E6EFEF}
+.home-step:first-child{border-inline-start:0}
+.home-step .num{width:32px;height:32px;border-radius:50%;background:#E2F0F1;color:#0E6F7E;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px;margin-bottom:12px}
+.home-step h3{font-size:17px;margin-bottom:4px}
+.home-step p{color:#3E5A60;font-size:15px}
+.home-band-sec{padding:0 0 8px}
+.donate-band{background:#0A5561;border-radius:16px;padding:36px 40px;margin-top:34px;border-top:4px solid #C79A45;gap:40px}
+.donate-band h2{font-size:24px}
+.donate-band p{font-size:16px}
+.donate-band .btn{color:#0A5561;border-radius:12px;padding:14px}
+.donate-band .small{margin-top:12px;font-size:14px;text-align:center}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:0;padding:26px 0 24px}
+  .hero-eyebrow{gap:8px;font-size:14.5px;margin-bottom:10px}
+  .hero-eyebrow::after{flex-basis:34px}
+  .hero h1{font-size:31px;line-height:1.42;letter-spacing:-.2px}
+  .hero p{font-size:17px;margin:12px 0 18px}
+  .hero-cta{display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
+  .hero-cta .btn{padding:14px 10px}
+  .hero-cta .btn-primary{padding-inline:10px}
+  .hero-art{margin-top:24px}
+  .home-sec h2{font-size:22px}
+  .home-sec .section-sub{font-size:15px;margin-bottom:16px}
+  .home-sec-tight{padding:30px 0 6px}
+  .home-types{grid-template-columns:1fr 1fr;gap:10px}
+  .home-tile{padding:13px 14px;gap:10px;font-size:15.5px;min-height:54px}
+  .home-tile svg{width:23px;height:23px}
+  .home-steps{display:block;padding:6px 18px}
+  .home-step{display:flex;gap:14px;padding:16px 0;border-inline-start:0;border-bottom:1px solid #E6EFEF}
+  .home-step:last-child{border-bottom:0}
+  .home-step .num{flex:0 0 auto;width:30px;height:30px;margin-bottom:0;margin-top:2px}
+  .home-step h3{font-size:16.5px;margin-bottom:2px}
+  .home-step p{font-size:14.5px}
+  .donate-band{grid-template-columns:1fr;padding:24px;margin-top:26px;gap:0}
+  .donate-band h2{font-size:22px}
+  .donate-band p{font-size:15.5px}
+  .donate-band .btn{margin-top:18px}
+}
