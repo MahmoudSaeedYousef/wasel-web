@@ -423,7 +423,7 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
                 <b>{egp(c.pledgedAmount ?? 0)}</b>تعهدات قيد التأكيد
               </div>
             </div>
-            <div className="hakim-bar" aria-hidden="true">
+            <div className="hakim-progress" aria-hidden="true">
               <i className="confirmed" style={{ width: `${confirmedPct}%` }} />
               <i className="pledge" style={{ width: `${pledgePct}%` }} />
             </div>
@@ -979,3 +979,4 @@ function IdentitySheet({ creatorId, creatorName, onCancel, onDone }: {
     </div>
   );
 }
+
