@@ -1276,6 +1276,22 @@ try {
     assert.ok(src9(f).includes("protectedFilePath("),
       `${f} must fetch protected files through protectedFilePath`);
 
+  // لمسات الويب الصغيرة 3 و4: أثري بتواريخ وفلاتر وتصفح، وصفحة حالة
+  // بتواريخ للزائر ومساهمات للمسجل بس
+  assert.ok(casePage.includes("اتفتحت الحالة") && casePage.includes("موعدها"),
+    "case page must show honest public dates");
+  assert.ok(!casePage.includes("جار الخير") && !casePage.includes("مساهمات على الحالة"),
+    "guest payload must not carry contributions");
+  const contribT = src9("components/case-contributions.tsx");
+  for (const str of ["getToken()", "مساهمات على الحالة", "اتنشرت",
+                     "مستني تأكيد الحكيم", "الإيصالات للحكيم بس"])
+    assert.ok(contribT.includes(str), `case contributions missing ${str}`);
+  assert.ok(src9("lib/api.ts").includes("donations: undefined"),
+    "public case sanitisation must strip contributions");
+  const myT = src9("components/my-flow.tsx");
+  for (const str of ["مستنية تأكيد", "MY_PAGE_SIZE", "arabicDate",
+                     "صفحة {safePage} من {totalPages}", "my-filters"])
+    assert.ok(myT.includes(str), `my-flow missing ${str}`);
   // لمسات الويب الصغيرة 1 و2 و5 و6 و7: خطوات مرقمة بلا عنوان فرعي،
   // إيصال بمعاينة وPDF وحجم، حد محاولات معمّم، أسماء وسائل مفهومة،
   // كارت قابل للدوس كله، وعرض قائمة/شبكة متميز على الموبايل

@@ -446,6 +446,15 @@ footer.site a{color:#fff;text-decoration:none}
   .cases-sortrow select{padding:7px 10px;font-size:14px}
 }
 
+/* لمسات الويب الصغيرة 3 و4: تواريخ وفلاتر أثري ومساهمات الحالة */
+.case-dates{display:flex;gap:18px;flex-wrap:wrap;color:#3E5A60;font-size:15px;margin:8px 0 4px}
+.case-dates b{color:#0E6F7E}
+.contribution-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #E6EFEF}
+.contribution-row small{color:#9A741F;font-weight:600}
+.contribution-date{color:#5B6B70;font-size:14.5px}
+.my-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.my-filters .chip{padding:7px 16px;font-size:14.5px}
+.my-date{color:#5B6B70;font-size:14px}
 /* لمسات الويب الصغيرة: خطوات تبرع مرقمة ومعاينة إيصال وكارت قابل للدوس
    وعرض قائمة/شبكة متميز بصريًا على الموبايل كمان */
 .donate-steps{display:flex;flex-direction:column;gap:18px;margin-top:16px}

@@ -26,6 +26,12 @@ export interface WaselCase {
   beneficiaryAddress?: string | null;
   createdBy?: string;
   creatorName?: string;
+  // تواريخ الحالة: الإنشاء والموعد والاكتمال في الرد العام،
+  // والاعتماد/النشر وقائمة المساهمات في الرد الموثّق للمسجل بس.
+  deadline?: string | null;
+  fulfilledAt?: string | null;
+  approvedAt?: string | null;
+  donations?: CaseContribution[];
   // للحكيم بس: حالة هوية صاحب الحالة، وتقارير البحث، ولوحة الحجب
   creatorIdentityStatus?: string | null;
   hideName?: boolean;
@@ -176,3 +182,15 @@ export const CASE_TYPE_SHORT_LABEL: Record<string, string> = {
   DebtType: "غارمين",
   HospitalityType: "طبية",
 };
+
+// مساهمة على حالة من رد الحالة الموثّق: الاسم جاهز للعرض من السيرفر
+// (المجهول «تبرع جديد بـ»)، والإيصال للحكيم بس ومش بيظهر هنا أبدًا.
+export interface CaseContribution {
+  id: string;
+  donorName: string;
+  isAnonymous?: boolean;
+  type: string;
+  status: string;
+  amount?: number | null;
+  createdAt: string;
+}

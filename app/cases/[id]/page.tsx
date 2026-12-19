@@ -15,6 +15,8 @@ import FavoriteButton from "@/components/favorite-button";
 import { ShareCase } from "@/components/share-actions";
 import ImageGallery from "@/components/image-viewer";
 import HakimCaseBar from "@/components/hakim-case-bar";
+import CaseContributions from "@/components/case-contributions";
+import { arabicDate } from "@/lib/account";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -63,6 +65,11 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           {covered && <span className="badge done">اكتملت التعهدات</span>}
         </div>
         <h2 style={{ fontSize: 32 }}>{c.title}</h2>
+        <div className="case-dates">
+          <span>اتفتحت الحالة <b>{arabicDate(c.createdAt)}</b></span>
+          {c.deadline && <span>موعدها <b>{arabicDate(c.deadline)}</b></span>}
+          {c.fulfilledAt && <span>اكتملت <b>{arabicDate(c.fulfilledAt)}</b></span>}
+        </div>
         {gallery.length ? (
           <ImageGallery images={gallery} />
         ) : img ? (
@@ -107,6 +114,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         </>
         )}
         </OwnerCaseGate>
+        <CaseContributions caseId={c.id} />
         <div className="panel wide" style={{ margin: "20px 0", textAlign: "center" }}>
           <p style={{ margin: "0 0 12px" }}>تقدر تتبرع من هنا على طول، أو تنزّل تطبيق واصل وتتابع تبرعك منه.</p>
           <a className="btn btn-ghost" href="/download/wasel.apk">نزّل تطبيق واصل</a>
