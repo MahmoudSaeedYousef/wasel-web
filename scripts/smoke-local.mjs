@@ -833,7 +833,8 @@ try {
   const accountFlow8 = readFileSync("components/account-flow.tsx", "utf8");
   for (const str of ["الإدارة", "/hakim/admin/users", "/hakim/admin/logs",
                      "/hakim/admin/settings", "canViewLogs",
-                     "التحقق من موقع التسليم"])
+                     "/hakim/donations", "/hakim/donations?tab=pledges",
+                     "التعهدات"])
     assert.ok(accountFlow8.includes(str),
       `account admin section missing ${str}`);
   const donate = readFileSync("components/donate-flow.tsx", "utf8");
@@ -937,9 +938,19 @@ try {
 
   // الدفعة 1: عقود المصدر — حسابي والهوية والحذف وreturnTo
   const account = readFileSync("components/account-flow.tsx", "utf8");
-  for (const str of ["/account/profile", "/account/change-password", "/account/delete",
-                     "الملف الشخصي", "طلب حذف الحساب"])
+  for (const str of ["/account/profile", "الملف الشخصي", "/settings"])
     assert.ok(account.includes(str), `account-flow missing ${str}`);
+  // المكرر جوه الإعدادات اتشال من بلوك حسابي (قرار محمود 2026-12-19)
+  for (const str of ['href="/notifications"', "/notifications/preferences",
+                     "/account/change-password", "/account/delete",
+                     "التحقق من موقع التسليم"])
+    assert.ok(!account.includes(str),
+      `account-flow must not duplicate settings row ${str}`);
+  const settingsFlow = readFileSync("components/settings-flow.tsx", "utf8");
+  for (const str of ['"/notifications"', "/notifications/preferences",
+                     "/account/change-password", "/account/delete"])
+    assert.ok(settingsFlow.includes(str),
+      `settings-flow missing ${str}`);
   const profileFlow = readFileSync("components/profile-flow.tsx", "utf8");
   assert.ok(profileFlow.includes("readonly-field"), "profile must be read-only");
   assert.ok(!profileFlow.includes("حفظ التعديلات"), "profile must not offer editing");
@@ -1190,6 +1201,12 @@ try {
   const accountFlow5 = readFileSync("components/account-flow.tsx", "utf8");
   assert.ok(accountFlow5.includes("شغلي") && accountFlow5.includes("/researcher"),
     "researcher account work group");
+  // «شغلي» مهام حقيقية بس، ويختفي لو مفيش مستني (قرار محمود 2026-12-19)
+  assert.ok(accountFlow5.includes("(reviewCount ?? 0) > 0")
+    && accountFlow5.includes("(tasksCount ?? 0) > 0"),
+    "work block hides when nothing waits");
+  assert.ok(!accountFlow5.includes('title="أثري" sub="تبرعاتك وطلباتك إنت"'),
+    "work block must not duplicate my impact");
 
 
   // الدفعة 6: عقود المصدر — حكيم ومراجعة وصور وبلا حذف حالة

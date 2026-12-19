@@ -8,11 +8,7 @@ import { GuestGate, ProfileCard, useProfile, useSupportWhatsApp } from "./accoun
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
 import { isHakimRole } from "@/lib/hakim";
 import { fetchHakimQueueCounts } from "@/lib/hakim-donations";
-import {
-  fetchDeliveryLocationEnabled, fetchPendingIdentityCount,
-  setDeliveryLocationEnabled,
-} from "@/lib/hakim-admin";
-import { ConfirmSheet } from "./hakim-admin";
+import { fetchPendingIdentityCount } from "@/lib/hakim-admin";
 
 function Row({ href, icon, title, sub, danger, count }: {
   href: string; icon: string; title: string; sub: string; danger?: boolean;
@@ -38,11 +34,10 @@ export default function AccountFlow() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [tasksCount, setTasksCount] = useState<number | null>(null);
+  const [reviewCount, setReviewCount] = useState<number | null>(null);
   const [donationsCount, setDonationsCount] = useState<number | null>(null);
+  const [pledgesCount, setPledgesCount] = useState<number | null>(null);
   const [identityCount, setIdentityCount] = useState<number | null>(null);
-  const [locationOn, setLocationOn] = useState<boolean | null>(null);
-  const [confirmLocationOff, setConfirmLocationOff] = useState(false);
-  const [adminError, setAdminError] = useState<string | null>(null);
   const researcher = isResearcherRole(profile?.role);
   const hakim = isHakimRole(profile?.role);
   useEffect(() => {
@@ -52,13 +47,15 @@ export default function AccountFlow() {
       void fetchPendingIdentityCount().then((n) => {
         if (n !== null) setIdentityCount(n);
       });
-      void fetchDeliveryLocationEnabled()
-        .then(setLocationOn).catch(() => {});
       void fetchHakimQueueCounts().then((c) => {
-        if (c.newCases !== null) setTasksCount(c.newCases);
-        if (c.pendingDonations !== null || c.pendingPledges !== null)
-          setDonationsCount((c.pendingDonations ?? 0)
+        // «شغلي» للحكيم بيظهر بس لو فيه حاجة مستنية مراجعة فعلًا:
+        // حالات جديدة أو تبرعات أو تعهدات معلقة.
+        if (c.newCases !== null || c.pendingDonations !== null
+            || c.pendingPledges !== null)
+          setReviewCount((c.newCases ?? 0) + (c.pendingDonations ?? 0)
             + (c.pendingPledges ?? 0));
+        setDonationsCount(c.pendingDonations);
+        setPledgesCount(c.pendingPledges);
       });
     }
   }, [researcher, hakim]);
@@ -78,23 +75,20 @@ export default function AccountFlow() {
   return (
     <div className="account-wrap">
       <ProfileCard profile={profile} />
-      {(researcher || hakim) && (
+      {((hakim && (reviewCount ?? 0) > 0)
+        || (researcher && (tasksCount ?? 0) > 0)) && (
         <>
           <h3 className="account-group">شغلي</h3>
           <div className="account-list">
-            {hakim && (
+            {hakim && (reviewCount ?? 0) > 0 && (
               <Row href="/hakim/cases" icon="✓" title="المراجعة"
-                sub="حالات بانتظار قرارك" count={tasksCount} />
+                sub="حالات وتبرعات وتعهدات بانتظار قرارك"
+                count={reviewCount} />
             )}
-            {hakim && (
-              <Row href="/hakim/donations" icon="🎁" title="التبرعات"
-                sub="تبرعات وتعهدات بانتظار قرارك" count={donationsCount} />
-            )}
-            {researcher && (
+            {researcher && (tasksCount ?? 0) > 0 && (
               <Row href="/researcher" icon="🧭" title="مهامي"
                 sub="حالات مطلوب بحثها ميدانيا" count={tasksCount} />
             )}
-            <Row href="/my" icon="🌱" title="أثري" sub="تبرعاتك وطلباتك إنت" />
           </div>
         </>
       )}
@@ -102,10 +96,17 @@ export default function AccountFlow() {
       {(hakim || profile.canViewLogs) && (
         <>
           <h3 className="account-group">الإدارة</h3>
-          {adminError && !confirmLocationOff && (
-            <div className="notice err" role="alert">{adminError}</div>
-          )}
           <div className="account-list">
+            {hakim && (
+              <Row href="/hakim/donations" icon="🎁" title="التبرعات"
+                sub="تبرعات بانتظار قرارك وسجلها وتقرير الصناديق"
+                count={donationsCount} />
+            )}
+            {hakim && (
+              <Row href="/hakim/donations?tab=pledges" icon="🤲"
+                title="التعهدات"
+                sub="تعهدات عينية بانتظار قرارك" count={pledgesCount} />
+            )}
             {hakim && (
               <Row href="/hakim/admin/users" icon="👥"
                 title="المستخدمون والباحثون"
@@ -114,31 +115,6 @@ export default function AccountFlow() {
             {profile.canViewLogs && (
               <Row href="/hakim/admin/logs" icon="🧾" title="سجل الأخطاء"
                 sub="أحدث أخطاء الخادم وتفاصيلها" />
-            )}
-            {hakim && locationOn !== null && (
-              <div className="account-row">
-                <span className="account-row-icon" aria-hidden="true">📍</span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <b>التحقق من موقع التسليم</b>
-                  <small>
-                    يفعّل شرط الـ500 متر أو يوقفه عند تأكيد التسليم
-                  </small>
-                </span>
-                <button type="button" role="switch" aria-checked={locationOn}
-                  aria-label="التحقق من موقع التسليم"
-                  className={`switch ${locationOn ? "on" : ""}`}
-                  disabled={busy}
-                  onClick={async () => {
-                    setAdminError(null);
-                    if (locationOn) { setConfirmLocationOff(true); return; }
-                    setBusy(true);
-                    try {
-                      const r = await setDeliveryLocationEnabled(true);
-                      if (r.ok) setLocationOn(true);
-                      else setAdminError(r.message);
-                    } finally { setBusy(false); }
-                  }}><span /></button>
-              </div>
             )}
             {hakim && (
               <Row href="/hakim/admin/settings" icon="⚙️"
@@ -153,14 +129,9 @@ export default function AccountFlow() {
         <Row href="/account/profile" icon="👤" title="الملف الشخصي" sub="بياناتك وحالة توثيق الهوية" />
         <Row href="/my" icon="🌱" title="أثري" sub="تبرعاتك وأكواد التتبع" />
         <Row href="/my?tab=requests" icon="🤲" title="طلباتي" sub="حالات المساعدة اللي قدمتها وحالة كل طلب" />
-        <Row href="/notifications" icon="🔔" title="الإشعارات" sub="تنبيهات حسابك وتحديثاتك" />
         <Row href="/updates" icon="🌱" title="تحديثاتك" sub="كل ما تغيّر على مساهماتك وطلباتك" />
-        <Row href="/notifications/preferences" icon="⏰" title="تفضيلات الإشعارات" sub="اختر ما يصلك ومتى، على حسابك" />
         <Row href="/favorites" icon="♥" title="حالاتي المحفوظة" sub="المفضلة محفوظة على هذا الجهاز فقط" />
         <Row href="/settings" icon="⚙️" title="الإعدادات" sub="إشعارات داخل الموقع ومعلومات وتثبيت" />
-        <Row href="/account/change-password" icon="🔑" title="تغيير كلمة السر" sub="حدّث كلمة سر حسابك" />
-        <Row href="/account/delete" icon="🗑" title="طلب حذف الحساب"
-          sub="إيقاف فوري وحذف نهائي بعد 30 يومًا" danger />
       </div>
       <h3 className="account-group">عن التطبيق</h3>
       <div className="account-list">
@@ -177,24 +148,6 @@ export default function AccountFlow() {
         )}
         <Row href="/how-it-works" icon="ℹ️" title="كيف يعمل واصل؟" sub="المراحل وكيف يصل تبرعك والأسئلة" />
       </div>
-      {confirmLocationOff && (
-        <ConfirmSheet title="إيقاف التحقق من موقع التسليم؟"
-          busy={busy} error={adminError} confirmLabel="أوقف التحقق" danger
-          onCancel={() => setConfirmLocationOff(false)}
-          onConfirm={async () => {
-            setBusy(true);
-            try {
-              const r = await setDeliveryLocationEnabled(false);
-              if (r.ok) {
-                setLocationOn(false); setConfirmLocationOff(false);
-              } else setAdminError(r.message);
-            } finally { setBusy(false); }
-          }}>
-          <p>
-            تأكيد التسليم هيعدي من غير شرط الـ500 متر لحد ما ترجّع تفعيله.
-          </p>
-        </ConfirmSheet>
-      )}
       <button className="btn btn-ghost" style={{ width: "100%", marginTop: 18 }} disabled={busy}
         onClick={async () => {
           setBusy(true);

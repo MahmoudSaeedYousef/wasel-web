@@ -70,6 +70,8 @@ export default function SettingsFlow() {
             <Link href="/login?returnTo=%2Fsettings">سجّل دخول</Link>
           )}
         </div>
+        {status === "authenticated" && row("/notifications", "🔔",
+          "الإشعارات", "تنبيهات حسابك وتحديثاتك")}
         {row("/notifications/preferences", "⏰", "تفضيلات الإشعارات",
           "تصنيفات وساعات هدوء وملخص")}
         {row("/favorites", "♥", "حالاتي المحفوظة",
