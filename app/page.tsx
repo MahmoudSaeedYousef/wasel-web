@@ -1,17 +1,42 @@
 import Link from "next/link";
-import { fetchCasesPage, fetchStats } from "@/lib/api";
+import { fetchCasesPage, fetchSettings, fetchStats } from "@/lib/api";
 import { scanOpenCases } from "@/lib/cases-scan";
 import CaseCard from "@/components/case-card";
 import { VillageSun } from "@/components/brand";
 import HomeBanner from "@/components/home-banner";
 import LiveStats from "@/components/live-stats";
 
+// أيقونات خطية بنفس السمك واللون (روح Lucide) بدل الإيموجي،
+// بمسارات المعاينة المعتمدة حرفيًا ومن غير أي مكتبة إضافية.
+const iconProps = {
+  viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+  strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+const DONATION_TYPES = [
+  ["ZakatMal", "زكاة مال",
+    <svg key="i" {...iconProps}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>],
+  ["ZakatFitr", "زكاة فطر",
+    <svg key="i" {...iconProps}><path d="M12 22V9" /><path d="M12 9C12 5.5 9.5 3 5.5 3c0 4 2.5 6.5 6.5 6Z" /><path d="M12 13c0-3.5 2.5-6 6.5-6 0 4-2.5 6.5-6.5 6Z" /></svg>],
+  ["Sadaqa", "صدقة جارية",
+    <svg key="i" {...iconProps}><path d="M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z" /></svg>],
+  ["Feeding", "إطعام",
+    <svg key="i" {...iconProps}><path d="M4 12h16a8 8 0 0 1-16 0Z" /><path d="M8 8c0-1.5 1-1.5 1-3M13 8c0-1.5 1-1.5 1-3" /></svg>],
+  ["KaffaratYameen", "كفارة يمين",
+    <svg key="i" {...iconProps}><path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8 3.8c0 5.7-8 10.7-8 10.7Z" /></svg>],
+  ["PlatformOperations", "تشغيل المنصة",
+    <svg key="i" {...iconProps}><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" /></svg>],
+] as const;
+
 export default async function Home() {
-  const [scan, stats] = await Promise.all([
+  const [scan, stats, settings] = await Promise.all([
     scanOpenCases(
       (page, pageSize) => fetchCasesPage({ statuses: "Published", page, pageSize }),
       { page: 1, skip: 0 }, 6),
     fetchStats(),
+    // نفس طلب الإعدادات اللي الـlayout بيجيبه ومُخزن 60 ثانية، من غير طلب إضافي فعلي
+    fetchSettings(),
   ]);
   // المفتوحة للتبرع الأول دايمًا؛ المكتملة تعهداتها بديل بس لو مفيش مفتوحة
   const shown = scan.items.length ? scan.items : scan.coveredSeen.slice(0, 6);
@@ -20,6 +45,7 @@ export default async function Home() {
       <HomeBanner />
       <div className="hero">
         <div>
+          <div className="hero-eyebrow">{settings?.committeeName ?? "لجنة زكاة زاوية البقلي"}</div>
           <h1>تبرعك يوصل لأسرة في القرية، <span className="gold">وتشوف إثبات وصوله</span></h1>
           <p>كل حالة بيتحقق منها باحث من اللجنة بنفسه، وبيعتمدها الحكيم قبل ما تتنشر.</p>
           <div className="hero-cta">
@@ -36,7 +62,7 @@ export default async function Home() {
         </section>
       )}
 
-      <section>
+      <section className="home-sec">
         <h2>حالات مستنية مساعدتك</h2>
         <p className="section-sub">المفتوحة للتبرع بتظهر الأول دايمًا. اختار حالة واتبرع من هنا على طول.</p>
         {shown.length ? (
@@ -49,42 +75,37 @@ export default async function Home() {
         <p style={{ marginTop: 22 }}><Link className="btn btn-ghost" href="/cases">كل الحالات</Link></p>
       </section>
 
-      <section>
+      <section className="home-sec home-sec-tight">
         <h2>تبرع</h2>
         <p className="section-sub">اختار نوع التبرع اللي يناسبك، وكل نوع بيروح لبنده الصح.</p>
-        <div className="type-grid">
-          {[
-            ["ZakatMal", "🌙", "زكاة مال"],
-            ["ZakatFitr", "🌾", "زكاة فطر"],
-            ["Sadaqa", "💧", "صدقة جارية"],
-            ["Feeding", "🍞", "إطعام"],
-            ["KaffaratYameen", "🤲", "كفارة يمين"],
-            ["PlatformOperations", "⚙️", "تشغيل المنصة"],
-          ].map(([purpose, icon, label]) => (
-            <Link key={purpose} className="type-tile" href={`/donate?purpose=${purpose}`}>
-              <span aria-hidden="true">{icon}</span><b>{label}</b>
+        <div className="home-types">
+          {DONATION_TYPES.map(([purpose, label, icon]) => (
+            <Link key={purpose} className="home-tile" href={`/donate?purpose=${purpose}`}>
+              {icon}{label}
             </Link>
           ))}
-          <Link className="type-tile" href="/donate">
-            <span aria-hidden="true">🎁</span><b>كل أنواع التبرع</b>
+          <Link className="home-tile" href="/donate">
+            <svg {...iconProps}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg>
+            كل أنواع التبرع
           </Link>
-          <Link className="type-tile" href="/favorites">
-            <span aria-hidden="true">♥</span><b>حالاتي المحفوظة</b>
+          <Link className="home-tile" href="/favorites">
+            <svg {...iconProps}><path d="M6.5 3.5h11V21L12 16.8 6.5 21Z" /></svg>
+            حالاتي المحفوظة
           </Link>
         </div>
       </section>
 
-      <section id="how">
+      <section id="how" className="home-sec home-sec-tight">
         <h2>إزاي بيشتغل؟</h2>
-        <div className="steps">
-          <div className="step"><div className="num">1</div><h3>اختار الحالة والمبلغ</h3><p>تصفح من غير حساب، واختار تصنيف تبرعك: صدقة، زكاة مال، أو غيره.</p></div>
-          <div className="step"><div className="num">2</div><h3>حوّل بره الموقع</h3><p>اختار وسيلة التحويل زي إنستاباي أو فودافون كاش، وحوّل من تطبيقك.</p></div>
-          <div className="step"><div className="num">3</div><h3>ارفع الإيصال</h3><p>صوّر الإيصال وارفعه هنا، وهتاخد كود متابعة على طول.</p></div>
-          <div className="step"><div className="num">4</div><h3>تابع لحد التسليم</h3><p>بالكود تشوف تأكيد الحكيم وتسليم المساعدة وإثباته.</p></div>
+        <div className="home-steps">
+          <div className="home-step"><div className="num">1</div><div><h3>اختار الحالة والمبلغ</h3><p>تصفح من غير حساب، واختار تصنيف تبرعك: صدقة، زكاة مال، أو غيره.</p></div></div>
+          <div className="home-step"><div className="num">2</div><div><h3>حوّل بره الموقع</h3><p>اختار وسيلة التحويل زي إنستاباي أو فودافون كاش، وحوّل من تطبيقك.</p></div></div>
+          <div className="home-step"><div className="num">3</div><div><h3>ارفع الإيصال</h3><p>صوّر الإيصال وارفعه هنا، وهتاخد كود متابعة على طول.</p></div></div>
+          <div className="home-step"><div className="num">4</div><div><h3>تابع لحد التسليم</h3><p>بالكود تشوف تأكيد الحكيم وتسليم المساعدة وإثباته.</p></div></div>
         </div>
       </section>
 
-      <section>
+      <section className="home-band-sec">
         <div className="donate-band">
           <div>
             <h2>تبرع عام</h2>
@@ -92,7 +113,7 @@ export default async function Home() {
           </div>
           <div>
             <Link className="btn" href="/donate">ابدأ التبرع</Link>
-            <p style={{ marginTop: 12, fontSize: 14 }}>من غير حساب. هتاخد كود متابعة بعد رفع الإيصال.</p>
+            <p className="small">من غير حساب. هتاخد كود متابعة بعد رفع الإيصال.</p>
           </div>
         </div>
       </section>

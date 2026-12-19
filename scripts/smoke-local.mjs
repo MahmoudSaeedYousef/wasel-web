@@ -69,8 +69,13 @@ try {
   assert.ok(home.includes("حالة اختبار محلية"), "home renders mock case");
   // قرار محمود 2026-12-19: النصوص دي اتشالت من الرئيسية والفوتر في كل الأحوال
   for (const gone of ["تبرع من المتصفح على طول", "نفس خطوات التطبيق بالظبط",
-                      "مصاريف التشغيل منفصلة", 'class="trust"'])
+                      "مصاريف التشغيل منفصلة", 'class="trust"',
+                      "🌙", "🌾", "💧", "🍞", "🤲", "⚙️", "🎁"])
     assert.ok(!home.includes(gone), `home must not show removed text: ${gone}`);
+  // معاينة مبادئ التصميم المعتمدة: سطر اللجنة وأيقونات خطية وكلاسات معزولة
+  for (const str of ["hero-eyebrow", "لجنة زكاة زاوية البقلي", "home-types",
+                     "home-tile", "home-steps", "home-step"])
+    assert.ok(home.includes(str), `home missing design-preview element: ${str}`);
   // الدفعة 0: شريط سفلي بـ«حسابي»، بطاقة صادقة من غير «اتجمع»،
   // ومسار «أتممت الدفع بالفعل» ظاهر في الحالة مكتملة التعهدات
   assert.ok(home.includes("bottomnav") && home.includes("حسابي"),
