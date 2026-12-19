@@ -946,6 +946,13 @@ try {
                      "التحقق من موقع التسليم"])
     assert.ok(!account.includes(str),
       `account-flow must not duplicate settings row ${str}`);
+  // صورة الموكاب قصاد عنوان الرئيسية مخفية على الموبايل بس
+  // (قرار محمود 2026-12-19)، والشاشة الكبيرة زي ما هي.
+  const globalsCss = readFileSync("app/globals.css", "utf8");
+  assert.ok(globalsCss.includes(".hero-art{display:none}"),
+    "hero art hidden on mobile");
+  assert.ok(!globalsCss.includes(".hero-art{margin-top:24px}"),
+    "old mobile hero art spacing removed");
   const settingsFlow = readFileSync("components/settings-flow.tsx", "utf8");
   for (const str of ['"/notifications"', "/notifications/preferences",
                      "/account/change-password", "/account/delete"])
