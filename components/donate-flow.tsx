@@ -2,18 +2,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DonationQueueStatus, TransferMethod, WaselCase } from "@/lib/types";
 import { PURPOSE_LABEL } from "@/lib/types";
-import { egp } from "@/lib/format";
+import { egp, transferMethodLabel } from "@/lib/format";
 import { API_BASE } from "@/lib/api";
 import { apiFetch, deviceId, getToken } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import SurplusChoice from "./surplus-choice";
 import { useDebouncedRefresh } from "@/lib/realtime";
 import { CopyButton } from "./share-actions";
+import ReceiptPicker from "./receipt-picker";
+import RateLimitNotice from "./rate-limit-notice";
+import { rateLimitRetrySeconds, supportWhatsApp, whatsAppLink } from "@/lib/donation-ui";
 
 // قيم DonationPurpose الحقيقية. تشغيل المنصة للتبرع العام بس.
 const CASE_PURPOSES = ["Sadaqa", "ZakatMal", "ZakatFitr", "Feeding", "KaffaratYameen"] as const;
 const GENERAL_PURPOSES = [...CASE_PURPOSES, "PlatformOperations"] as const;
-const KIND_LABEL: Record<string, string> = { InstaPay: "إنستاباي", VodafoneCash: "فودافون كاش" };
 
 type Result = { code: string; surplus: boolean; donationId?: string | null; amount: number };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -42,6 +44,8 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [activeSecondsLeft, setActiveSecondsLeft] = useState<number | null>(null);
   const [paidMode, setPaidMode] = useState(covered);
+  const [whatsApp, setWhatsApp] = useState<string | null>(null);
+  useEffect(() => { void supportWhatsApp().then(setWhatsApp); }, []);
   const submitting = useRef(false);
   const joining = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
@@ -191,7 +195,7 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
       return;
     }
     if (!methodId) { setError("اختار وسيلة التحويل."); return; }
-    if (!receipt) { setError("ارفع صورة الإيصال عشان نسجل تبرعك."); return; }
+    if (!receipt) { setError("ارفع الإيصال عشان نسجل تبرعك."); return; }
     submitting.current = true; setBusy(true);
     idempotencyKey.current ??= crypto.randomUUID();
     try {
@@ -214,8 +218,8 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
         headers: { "Idempotency-Key": idempotencyKey.current },
       });
       const body = await res.json().catch(() => ({}));
-      if (res.status === 429) {
-        const retry = Number(res.headers.get("Retry-After") ?? body?.retryAfterSeconds ?? 0);
+      const retry = rateLimitRetrySeconds(res, body);
+      if (retry !== null) {
         setRateWait(retry > 0 ? retry : null);
         setError("rate");
         return;
@@ -270,13 +274,6 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   return (
     <div className="panel" id="donate">
       <h2>{covered ? "حوّلت فعلًا؟ سجّل دفعتك" : waselCase ? "تبرع للحالة دي" : "تبرع عام"}</h2>
-      <p className="section-sub" style={{ marginBottom: 14 }}>
-        {covered
-          ? "لو كنت حوّلت قبل ما الحالة تكتمل، دفعتك ما ضاعتش. اكتب المبلغ وارفع الإيصال، وهتاخد كود متابعة وتختار تحويلها لحالة مشابهة أو استردادها. "
-          : waselCase ? <>المتبقي على الحالة <b>{egp(Math.max(0, remaining))}</b>. </> : "تبرعك بيروح لأكتر حالة محتاجة حسب تصنيفه. "}
-        مفيش نسبة بتتاخد من تبرعك{authStatus === "guest" ? "، وتقدر تتبرع من غير حساب" : ""}.
-      </p>
-
       {waselCase && queue?.queueRequired && !covered && (
         <div className="notice warn">
           {queueState === "active" ? (
@@ -335,65 +332,130 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
       )}
 
       {error === "rate" ? (
-        <div className="notice warn">
-          <b>استنى شوية قبل ما تحاول تاني.</b><br />
-          وصلنا لعدد المحاولات المسموح بيه في وقت قصير، وده إجراء حماية عشان التبرعات تتسجل صح. ما اتخصمش منك حاجة، والمبلغ والإيصال اللي اخترتهم محفوظين هنا زي ما هم.
-          {rateWait ? <> تقدر تحاول تاني بعد حوالي {Math.ceil(rateWait / 60)} دقيقة.</> : null}
-          <br />لو كنت حوّلت فعلًا أو محتاج مساعدة عشان تكمل، كلمنا واتساب وهنساعدك على طول.
-        </div>
+        <RateLimitNotice retrySeconds={rateWait}
+          savedText="ما اتخصمش منك حاجة، والمبلغ والإيصال اللي اخترتهم محفوظين هنا زي ما هم." />
       ) : error ? <div className="notice err">{error}</div> : null}
 
       <fieldset disabled={locked} className={locked ? "locked" : undefined}
         style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-        <div className="field">
-          <label htmlFor="amount">{paidMode ? "المبلغ اللي حوّلته بالجنيه" : "المبلغ بالجنيه"}</label>
-          {!paidMode && (
-            <div className="chips">
-              {[50, 100, 200, 500].map((v) => (
-                <button key={v} type="button" className={`chip ${amt === v ? "sel" : ""}`} onClick={() => setAmount(String(v))}>{v}</button>
-              ))}
+        <div className="donate-steps">
+          <div className="donate-step">
+            <span className="step-num" aria-hidden="true">١</span>
+            <div className="step-body">
+              <h3>{paidMode ? "المبلغ اللي حوّلته والتصنيف" : "المبلغ والتصنيف"}</h3>
+              {covered ? (
+                <div className="donate-remaining">
+                  لو كنت حوّلت قبل ما الحالة تكتمل، دفعتك ما ضاعتش. اكتب المبلغ
+                  وارفع الإيصال، وهتاخد كود متابعة وتختار تحويلها لحالة مشابهة
+                  أو استردادها.
+                </div>
+              ) : waselCase ? (
+                <div className="donate-remaining">
+                  المتبقي على الحالة <b>{egp(Math.max(0, remaining))}</b>
+                </div>
+              ) : (
+                <div className="donate-remaining">
+                  تبرعك بيروح لأكتر حالة محتاجة حسب تصنيفه.
+                </div>
+              )}
+              <div className="field">
+                <label htmlFor="amount">{paidMode ? "المبلغ اللي حوّلته بالجنيه" : "المبلغ بالجنيه"}</label>
+                {!paidMode && (
+                  <div className="chips">
+                    {[50, 100, 200, 500].map((v) => (
+                      <button key={v} type="button" className={`chip ${amt === v ? "sel" : ""}`} onClick={() => setAmount(String(v))}>{v}</button>
+                    ))}
+                  </div>
+                )}
+                <input id="amount" inputMode="numeric" type="number" min="1" value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder={paidMode ? "مثال: 200" : "أو اكتب مبلغ تاني"} />
+              </div>
+              <div className="field">
+                <label>تصنيف تبرعك: {PURPOSE_LABEL[purpose]}</label>
+                <div className="chips">
+                  {purposes.map((v) => (
+                    <button key={v} type="button" className={`chip ${purpose === v ? "sel" : ""}`} onClick={() => setPurpose(v)}>{PURPOSE_LABEL[v]}</button>
+                  ))}
+                </div>
+              </div>
+              <p className="donate-nopercent">
+                ✓ مفيش نسبة بتتاخد من تبرعك
+                {authStatus === "guest" ? "، وتقدر تتبرع من غير حساب" : ""}
+              </p>
             </div>
-          )}
-          <input id="amount" inputMode="numeric" type="number" min="1" value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder={paidMode ? "مثال: 200" : "أو اكتب مبلغ تاني"} />
-        </div>
+          </div>
 
-        <div className="field">
-          <label>تصنيف تبرعك: {PURPOSE_LABEL[purpose]}</label>
-          <div className="chips">
-            {purposes.map((v) => (
-              <button key={v} type="button" className={`chip ${purpose === v ? "sel" : ""}`} onClick={() => setPurpose(v)}>{PURPOSE_LABEL[v]}</button>
-            ))}
+          <div className="donate-step">
+            <span className="step-num" aria-hidden="true">٢</span>
+            <div className="step-body">
+              <h3>وسيلة التحويل</h3>
+              {methods.length === 0 && !methodsError ? (
+                <div className="notice warn">
+                  <b>مفيش وسيلة تحويل ظاهرة دلوقتي.</b><br />
+                  كلمنا واتساب وهنبعتلك وسيلة التحويل الرسمية، وما تحوّلش على
+                  أي رقم تاني.
+                  {whatsApp && (
+                    <>
+                      <br />
+                      <a className="btn btn-primary" style={{ marginTop: 10 }}
+                        href={whatsAppLink(whatsApp, "السلام عليكم، عايز وسيلة التحويل الرسمية للتبرع في واصل.")}
+                        target="_blank" rel="noreferrer">
+                        كلمنا واتساب
+                      </a>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="field">
+                  <label htmlFor="method">اختار وسيلة التحويل</label>
+                  <select id="method" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
+                    {methods.length === 0 && <option value="">مفيش وسيلة تحويل ظاهرة دلوقتي</option>}
+                    {methods.map((m) => <option key={m.id} value={m.id}>{transferMethodLabel(m.kind)}</option>)}
+                  </select>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="donate-step">
+            <span className="step-num" aria-hidden="true">٣</span>
+            <div className="step-body">
+              <h3>{paidMode ? "اللي حوّلت عليه" : "حوّل من تطبيقك"}</h3>
+              {method ? (
+                <div className="notice info" style={{ margin: 0 }}>
+                  {paidMode ? "حوّلت" : "حوّل"} {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على{" "}
+                  {transferMethodLabel(method.kind)}: <b dir="ltr">{method.number}</b>{" "}
+                  <CopyButton text={method.number} label="انسخ الرقم" />
+                  {method.recipientName ? <> باسم {method.recipientName}</> : null}
+                  {method.noteInstruction ? <><br />{method.noteInstruction}</> : null}
+                  {!paidMode && <><br />رسوم التحويل على المرسل، وبعد التحويل ارفع الإيصال هنا.</>}
+                </div>
+              ) : (
+                <p style={{ color: "#5B6B70" }}>اختار وسيلة التحويل في الخطوة اللي فاتت عشان يظهر الرقم هنا.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="donate-step">
+            <span className="step-num" aria-hidden="true">٤</span>
+            <div className="step-body">
+              <h3>ارفع الإيصال</h3>
+              <ReceiptPicker id="receipt" file={receipt} onChange={setReceipt} />
+            </div>
+          </div>
+
+          <div className="donate-step">
+            <span className="step-num" aria-hidden="true">٥</span>
+            <div className="step-body">
+              <h3>أكد وخد كود المتابعة</h3>
+              <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy}
+                onClick={() => submit(paidMode)}>
+                {busy ? "بيتسجل…" : paidMode ? "أتممت الدفع بالفعل — سجّل وخد كود" : "أكد التبرع وارفع الإيصال"}
+              </button>
+            </div>
           </div>
         </div>
-
-        <div className="field">
-          <label htmlFor="method">وسيلة التحويل</label>
-          <select id="method" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
-            {methods.length === 0 && <option value="">مفيش وسيلة تحويل ظاهرة دلوقتي</option>}
-            {methods.map((m) => <option key={m.id} value={m.id}>{KIND_LABEL[m.kind] ?? m.kind}</option>)}
-          </select>
-          {method && !paidMode && (
-            <div className="notice info">
-              حوّل {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على {KIND_LABEL[method.kind] ?? method.kind}: <b dir="ltr">{method.number}</b>{" "}
-              <CopyButton text={method.number} label="انسخ الرقم" />
-              {method.recipientName ? <> باسم {method.recipientName}</> : null}
-              {method.noteInstruction ? <><br />{method.noteInstruction}</> : null}
-              <br />رسوم التحويل على المرسل، وبعد التحويل ارفع الإيصال هنا.
-            </div>
-          )}
-        </div>
-
-        <div className="field">
-          <label htmlFor="receipt">صورة الإيصال</label>
-          <input id="receipt" type="file" accept="image/*" onChange={(e) => setReceipt(e.target.files?.[0] ?? null)} />
-        </div>
-
-        <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy}
-          onClick={() => submit(paidMode)}>
-          {busy ? "بيتسجل…" : paidMode ? "أتممت الدفع بالفعل — سجّل وخد كود" : "أكد التبرع وارفع الإيصال"}
-        </button>
       </fieldset>
       {waselCase && !covered && (
         <>

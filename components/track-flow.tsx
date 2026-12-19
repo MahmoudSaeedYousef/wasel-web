@@ -5,11 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { imageUrl } from "@/lib/api";
-import { egp } from "@/lib/format";
+import { egp, transferMethodLabel } from "@/lib/format";
 import { PURPOSE_LABEL } from "@/lib/types";
 import {
-  apiErrorMessage, hoursFromDeadline, supportWhatsApp, whatsAppLink,
+  apiErrorMessage, hoursFromDeadline, rateLimitRetrySeconds,
+  supportWhatsApp, whatsAppLink,
 } from "@/lib/donation-ui";
+import RateLimitNotice from "./rate-limit-notice";
 import SurplusChoice from "./surplus-choice";
 import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
 import { TRACKING_EVENTS } from "@/lib/realtime-logic";
@@ -31,10 +33,6 @@ type Track = {
   needsDonorChoice?: boolean; reasonCode?: string | null;
   surplusIntendedCaseTitle?: string | null; transferMethodKind?: string | null;
   outcome?: string;
-};
-
-const KIND_LABEL: Record<string, string> = {
-  InstaPay: "إنستاباي", VodafoneCash: "فودافون كاش",
 };
 
 function Steps({ labels, doneCount, currentNote }: {
@@ -68,6 +66,7 @@ export default function TrackFlow() {
   const [code, setCode] = useState(params.get("code") ?? "");
   const [data, setData] = useState<Track | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rateWait, setRateWait] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [whatsApp, setWhatsApp] = useState<string | null>(null);
@@ -79,11 +78,13 @@ export default function TrackFlow() {
   const lookup = useCallback(async (c: string, keepData = false) => {
     if (!c.trim() || searching.current) return;
     searching.current = true;
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setRateWait(null);
     if (!keepData) { setData(null); setDeliveryPhoto(null); }
     try {
       const res = await apiFetch(`/api/donations/track?code=${encodeURIComponent(c.trim())}`);
       const body = await res.json().catch(() => ({}));
+      const retry = rateLimitRetrySeconds(res, body);
+      if (retry !== null) { setRateWait(retry); return; }
       if (!res.ok || body?.isSuccess === false || !body?.data) {
         setError(apiErrorMessage(body,
           "ما لقيناش تبرع بالكود ده. اتأكد من الكود وحاول تاني."));
@@ -190,7 +191,9 @@ export default function TrackFlow() {
         disabled={busy} onClick={() => lookup(code)}>
         {busy ? "بندوّر…" : "دوّر على التبرع"}
       </button>
-      {error && <div className="notice err">{error}</div>}
+      {rateWait !== null
+        ? <RateLimitNotice retrySeconds={rateWait} savedText="الكود اللي كتبته محفوظ هنا زي ما هو." />
+        : error && <div className="notice err">{error}</div>}
 
       {data && (
         <div style={{ marginTop: 18 }}>
@@ -242,7 +245,7 @@ export default function TrackFlow() {
                     <div className="amt"><b>{egp(data.amount)}</b>المبلغ المسجل فائض</div>
                     {data.transferMethodKind && (
                       <div className="amt">
-                        <b>{KIND_LABEL[data.transferMethodKind] ?? data.transferMethodKind}</b>
+                        <b>{transferMethodLabel(data.transferMethodKind)}</b>
                         قناة الدفع
                       </div>
                     )}

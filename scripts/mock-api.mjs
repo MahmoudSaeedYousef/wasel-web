@@ -507,6 +507,9 @@ export function startMockApi(port = 4010) {
     if (p === "/api/settings/public") return send(res, 200, { data: {
       supportWhatsAppNumber: "201000000000", supportWhatsAppDisplay: "0100 000 0000",
       villageName: "زاوية البقلي", committeeName: "لجنة زكاة زاوية البقلي" } });
+    if (p === "/api/settings/uploads") return send(res, 200, { data: {
+      imageTargetBytes: 300 * 1024, imageMaxBytes: 1200 * 1024,
+      documentMaxBytes: 5 * 1024 * 1024, maxFilesPerRequest: 10 } });
     if (p === "/api/settings/transfer-methods") return send(res, 200, { data: [{
       id: "33333333-3333-3333-3333-333333333333", kind: "VodafoneCash",
       number: "01000000000", recipientName: "واصل", noteInstruction: null, isEnabled: true }] });
