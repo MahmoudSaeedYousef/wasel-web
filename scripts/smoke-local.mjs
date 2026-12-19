@@ -624,6 +624,22 @@ try {
   assert.equal(pendingPledges.length, 1, "pending pledges list");
   assert.equal(pendingPledges[0].hoursLeftBeforeAutoCancel, 0,
     "pledge auto-cancel is gone");
+  // إدارة التعهدات: الكل الأحدث أولًا بحالة كل تعهد وفلتر حالة
+  res = await fetch(`${API}/api/donations/admin-pledges`);
+  let adminPledges = (await res.json()).data;
+  assert.equal(adminPledges.length, 5, "admin pledges shows all");
+  assert.equal(adminPledges[0].status, "Pending",
+    "admin pledges newest first");
+  assert.deepEqual(adminPledges.map((x) => x.status),
+    ["Pending", "Verified", "Delivered", "Rejected", "Cancelled"],
+    "admin pledges every status present");
+  assert.ok(adminPledges.find((x) => x.status === "Rejected")
+    .rejectionReason, "rejected pledge carries reason");
+  res = await fetch(`${API}/api/donations/admin-pledges?status=Delivered`);
+  adminPledges = (await res.json()).data;
+  assert.equal(adminPledges.length, 1, "admin pledges status filter");
+  assert.ok(adminPledges[0].proofPhotoUrl
+    && adminPledges[0].proofSubmittedAt, "delivered proof fields");
   res = await fetch(`${API}/api/donations/admin?page=1&pageSize=20`);
   let adminDons = await res.json();
   assert.equal(adminDons.totalCount, 5, "admin donations total");
@@ -675,6 +691,10 @@ try {
   assert.equal((await res.json()).isSuccess, true, "accept pledge");
   res = await fetch(`${API}/api/donations/pending-pledges`);
   assert.equal((await res.json()).data.length, 0, "pledge left pending");
+  res = await fetch(`${API}/api/donations/admin-pledges?status=Verified`);
+  assert.ok((await res.json()).data.some(
+    (x) => x.id === "d6666666-6666-6666-6666-666666666666"),
+    "accepted pledge stays in admin list as verified");
   // فائض: إغلاق مسترد لطلب الاسترداد بس، مش للمستني اختيار صاحبه
   res = await fetch(`${API}/api/donations/${surp1}/surplus/refunded`,
     { method: "PATCH" });
@@ -865,7 +885,11 @@ try {
 
   // الدفعة 7: عقود المصدر — تبرعات الحكيم
   const hakimDon = readFileSync("components/hakim-donations.tsx", "utf8");
-  for (const str of ["تأكيدات قيد الانتظار", "تعهدات بانتظار المراجعة",
+  for (const str of ["تأكيدات قيد الانتظار", "التعهدات",
+                     "كل التعهدات العينية الأحدث أولًا",
+                     "بانتظار المراجعة", "مقبول بانتظار التسليم",
+                     "تم التسليم", "ملغي", "سبب الرفض:",
+                     "fetchAdminPledges", "pendingPledgeCount",
                      "تقرير الصناديق", "مفيش مهلة على المتبرع",
                      "تعليق لاستكمال المرفقات", "المبلغ محجوز",
                      "٧٢ ساعة ثابتة من لحظة التمديد", "سبب الرفض إلزامي",
@@ -886,6 +910,7 @@ try {
     "no auto-expiry displays for hakim");
   const hakimDonLib = readFileSync("lib/hakim-donations.ts", "utf8");
   for (const str of ["/api/donations/pending", "/api/donations/pending-pledges",
+                     "/api/donations/admin-pledges",
                      "/api/donations/admin", "/api/donations/funds-report",
                      "fetchHakimBadgeCount"])
     assert.ok(hakimDonLib.includes(str), `hakim-donations lib missing ${str}`);
@@ -897,8 +922,8 @@ try {
     "hakim toast must open pending donations");
   const hakimFlow7 = readFileSync("components/hakim-flow.tsx", "utf8");
   assert.ok(hakimFlow7.includes("HakimCaseDonations")
-    && hakimFlow7.includes("/hakim/donations?tab=pledges"),
-    "review capsule and case donations wired");
+    && hakimFlow7.includes("/hakim/donations?tab=pledges&status=Pending"),
+    "review capsule stays pending-only, case donations wired");
 
   // الدفعة 8: عقود المصدر — إدارة الحكيم
   const hakimAdmin = readFileSync("components/hakim-admin.tsx", "utf8");

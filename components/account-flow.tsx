@@ -121,7 +121,7 @@ export default function AccountFlow() {
             {hakim && (
               <Row href="/hakim/donations?tab=pledges" icon="🤲"
                 title="التعهدات"
-                sub="تعهدات عينية بانتظار قرارك" count={pledgesCount} />
+                sub="كل التعهدات العينية وحالة كل تعهد" count={pledgesCount} />
             )}
             {hakim && (
               <Row href="/hakim/admin/registration-requests" icon="📝"

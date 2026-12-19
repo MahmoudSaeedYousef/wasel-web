@@ -332,7 +332,45 @@ let hakimPledges = [
     evidencePhotoUrl: null, donorId: "e1111111-1111-1111-1111-111111111111",
     donorName: "متبرع اختبار", isAnonymous: false,
     itemTargetAmount: 10, itemPledgedAmount: 6, itemRemainingAmount: 4,
-    createdAt: "2026-12-17T00:00:00Z", hoursLeftBeforeAutoCancel: 0 },
+    createdAt: "2026-12-17T00:00:00Z", hoursLeftBeforeAutoCancel: 0,
+    referenceCode: "PLDGAB", status: "Pending", rejectionReason: null,
+    proofPhotoUrl: null, proofSubmittedAt: null, proofDeadline: null },
+  { id: "d7777777-7777-7777-7777-777777777777", caseId: inKindId,
+    caseItemId: item1, caseTitle: inKindCase.title,
+    itemName: "شنطة مدرسية", quantity: 2, condition: "New",
+    evidencePhotoUrl: null, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isAnonymous: false,
+    createdAt: "2026-12-16T00:00:00Z", hoursLeftBeforeAutoCancel: 0,
+    referenceCode: "PLDVAB", status: "Verified", rejectionReason: null,
+    proofPhotoUrl: null, proofSubmittedAt: null,
+    proofDeadline: "2026-12-20T00:00:00Z" },
+  { id: "d8888888-8888-8888-8888-888888888888", caseId: inKindId,
+    caseItemId: item1, caseTitle: inKindCase.title,
+    itemName: "كرتونة مواد غذائية", quantity: 5, condition: "New",
+    evidencePhotoUrl: null, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isAnonymous: true,
+    createdAt: "2026-12-15T00:00:00Z", hoursLeftBeforeAutoCancel: 0,
+    referenceCode: "PLDDAB", status: "Delivered", rejectionReason: null,
+    proofPhotoUrl: "/uploads/pledge-proofs/mock.jpg",
+    proofSubmittedAt: "2026-12-16T12:00:00Z",
+    proofDeadline: "2026-12-17T00:00:00Z" },
+  { id: "d9999999-9999-9999-9999-999999999999", caseId: inKindId,
+    caseItemId: item1, caseTitle: inKindCase.title,
+    itemName: "طقم حلل", quantity: 1, condition: "Used",
+    evidencePhotoUrl: null, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isAnonymous: false,
+    createdAt: "2026-12-14T00:00:00Z", hoursLeftBeforeAutoCancel: 0,
+    referenceCode: "PLDRAB", status: "Rejected",
+    rejectionReason: "الكمية اتغطت بتعهدات تانية قبل المراجعة.",
+    proofPhotoUrl: null, proofSubmittedAt: null, proofDeadline: null },
+  { id: "daaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", caseId: inKindId,
+    caseItemId: item1, caseTitle: inKindCase.title,
+    itemName: "حذاء شتوي", quantity: 2, condition: "New",
+    evidencePhotoUrl: null, donorId: "e1111111-1111-1111-1111-111111111111",
+    donorName: "متبرع اختبار", isAnonymous: false,
+    createdAt: "2026-12-13T00:00:00Z", hoursLeftBeforeAutoCancel: 0,
+    referenceCode: "PLDCAB", status: "Cancelled", rejectionReason: null,
+    proofPhotoUrl: null, proofSubmittedAt: null, proofDeadline: null },
 ];
 
 // حالة الدفعة 6: مراجعة حكيم وقرارات وصور وملاحظات وهوية صاحب حالة
@@ -1059,7 +1097,16 @@ export function startMockApi(port = 4010) {
         .filter((d) => d.status === "Pending")
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)) });
     if (p === "/api/donations/pending-pledges" && req.method === "GET")
-      return send(res, 200, { isSuccess: true, data: hakimPledges });
+      return send(res, 200, { isSuccess: true, data: hakimPledges
+        .filter((x) => x.status === "Pending") });
+    // كل التعهدات للإدارة: الأحدث أولًا وفلتر حالة اختياري
+    if (p === "/api/donations/admin-pledges" && req.method === "GET") {
+      let list = [...hakimPledges]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const st = url.searchParams.get("status");
+      if (st) list = list.filter((x) => x.status === st);
+      return send(res, 200, { isSuccess: true, data: list });
+    }
     if (p === "/api/donations/admin" && req.method === "GET") {
       const sp = url.searchParams;
       let list = [...hakimDonations]
@@ -1166,13 +1213,12 @@ export function startMockApi(port = 4010) {
     const pledgeAction = p.match(
       /^\/api\/donations\/pledges\/([0-9a-f-]{36})\/(accept|reject)$/);
     if (pledgeAction && req.method === "PATCH") {
-      const idx = hakimPledges.findIndex((x) => x.id === pledgeAction[1]);
-      if (idx < 0)
+      const pledge = hakimPledges.find((x) => x.id === pledgeAction[1]);
+      if (!pledge || pledge.status !== "Pending")
         return send(res, 400, ["التعهد ده مش بانتظار المراجعة."]);
-      const [pledge] = hakimPledges.splice(idx, 1);
-      return send(res, 200, { isSuccess: true, data: {
-        ...pledge, status: pledgeAction[2] === "accept" ? "Verified" : "Rejected",
-        rejectionReason: url.searchParams.get("reason") } });
+      pledge.status = pledgeAction[2] === "accept" ? "Verified" : "Rejected";
+      pledge.rejectionReason = url.searchParams.get("reason");
+      return send(res, 200, { isSuccess: true, data: pledge });
     }
     const refunded = p.match(
       /^\/api\/donations\/([0-9a-f-]{36})\/surplus\/refunded$/);

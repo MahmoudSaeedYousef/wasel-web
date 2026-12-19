@@ -137,7 +137,7 @@ export function HakimReviewFlow() {
           التبرعات{donationCounts.pending != null
             ? ` · ${donationCounts.pending}` : ""}
         </Link>
-        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pledges">
+        <Link className="chip" style={{ textDecoration: "none" }} href="/hakim/donations?tab=pledges&status=Pending">
           تعهدات بانتظار المراجعة{donationCounts.pledges != null
             ? ` · ${donationCounts.pledges}` : ""}
         </Link>
