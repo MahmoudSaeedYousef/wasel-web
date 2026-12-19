@@ -4,6 +4,7 @@ import Link from "next/link";
 import { apiFetch, logout } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
+import { arabicDate } from "@/lib/account";
 import { DONATION_STATUS_LABEL, PURPOSE_LABEL, type MyPledge } from "@/lib/types";
 import MyPledges from "./my-pledges";
 import ReceiptUpload from "./receipt-upload";
@@ -29,6 +30,13 @@ const rowStyle = {
   display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap",
   padding: "12px 0", borderBottom: "1px solid #E6EFEF",
 } as const;
+
+type MyFilter = "all" | "confirmed" | "pending" | "inkind";
+const MY_FILTERS: [MyFilter, string][] = [
+  ["all", "الكل"], ["confirmed", "مؤكدة"],
+  ["pending", "مستنية تأكيد"], ["inkind", "عيني"],
+];
+const MY_PAGE_SIZE = 10;
 
 export default function MyFlow() {
   const { status: authStatus } = useAuth();
@@ -60,6 +68,8 @@ export default function MyFlow() {
   const [pledges, setPledges] = useState<MyPledge[]>([]);
   const [guestTotal, setGuestTotal] = useState<number | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [filter, setFilter] = useState<MyFilter>("all");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async (isCancelled: () => boolean) => {
     setState("loading"); setPartial(false);
@@ -138,6 +148,16 @@ export default function MyFlow() {
   const purposeRows = (summary?.purposes ?? []).filter((r) => r.total > 0 || r.pendingTotal > 0);
   const trulyEmpty = !partial && history.length === 0 && pledges.length === 0
     && (summary?.grandTotal ?? guestTotal ?? 0) === 0 && pendingTotal === 0;
+  const filtered = history.filter((d) =>
+    filter === "all" ? true
+    : filter === "confirmed" ? d.status === "Verified" || d.status === "Delivered"
+    : filter === "pending" ? d.status === "Pending"
+    : d.type === "InKind");
+  const totalPages = Math.max(1, Math.ceil(filtered.length / MY_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = filtered.slice(
+    (safePage - 1) * MY_PAGE_SIZE, safePage * MY_PAGE_SIZE);
+  const showPledges = filter === "all" || filter === "inkind";
 
   return (
     <div className="panel wide">
@@ -174,11 +194,25 @@ export default function MyFlow() {
           ))}
         </div>
       )}
-      {history.length ? history.map((d) => (
+      {(history.length > 0 || pledges.length > 0) && (
+        <div className="my-filters" role="group" aria-label="فلترة مساهماتك">
+          {MY_FILTERS.map(([v, label]) => (
+            <button key={v} type="button" aria-pressed={filter === v}
+              className={`chip ${filter === v ? "sel" : ""}`}
+              onClick={() => { setFilter(v); setPage(1); }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {pageItems.length ? pageItems.map((d) => (
         <div key={d.id} style={rowStyle}>
           <span>{d.caseTitle ?? d.itemName ?? (d.purpose ? PURPOSE_LABEL[d.purpose] ?? d.purpose : "تبرع")}</span>
           <b>{typeof d.amount === "number" ? egp(d.amount) : ""}</b>
           <span style={{ color: "#5B6B70" }}>{DONATION_STATUS_LABEL[d.status] ?? d.status}</span>
+          {(d.date ?? d.createdAt) && (
+            <span className="my-date">{arabicDate((d.date ?? d.createdAt) as string)}</span>
+          )}
           {d.referenceCode && <Link href={`/track?code=${d.referenceCode}`}>{d.referenceCode}</Link>}
           {authStatus === "authenticated" && d.status === "Pending"
             && d.type !== "InKind" && (
@@ -205,8 +239,23 @@ export default function MyFlow() {
             </p>
           )}
         </div>
-      ) : null}
-      <MyPledges pledges={pledges} onChanged={() => setReloadTick((t) => t + 1)} />
+      ) : (
+        <p style={{ color: "#5B6B70", padding: "12px 0" }}>
+          مفيش مساهمات في الاختيار ده دلوقتي.
+        </p>
+      )}
+      {totalPages > 1 && (
+        <div className="pager">
+          <button className="btn btn-ghost" disabled={safePage <= 1}
+            onClick={() => setPage(safePage - 1)}>اللي قبلها</button>
+          <span>صفحة {safePage} من {totalPages}</span>
+          <button className="btn btn-ghost" disabled={safePage >= totalPages}
+            onClick={() => setPage(safePage + 1)}>اللي بعدها</button>
+        </div>
+      )}
+      {showPledges && (
+        <MyPledges pledges={pledges} onChanged={() => setReloadTick((t) => t + 1)} />
+      )}
       {authStatus === "authenticated" && (
         <p style={{ marginTop: 18 }}>
           <button className="btn btn-ghost" onClick={async () => { await logout(); }}>تسجيل الخروج</button>
