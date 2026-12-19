@@ -9,10 +9,9 @@ import { CaseAmounts } from "@/components/case-card";
 import DonateFlow from "@/components/donate-flow";
 import StaffGate from "@/components/staff-gate";
 import CaseItems from "@/components/case-items";
-import OwnerCaseGate, { OwnerCaseFallback } from "@/components/owner-case-gate";
+import OwnerCaseGate, { OwnerCaseFallback, OwnerStripSlot } from "@/components/owner-case-gate";
 import LiveCase from "@/components/live-case";
 import FavoriteButton from "@/components/favorite-button";
-import { ShareCase } from "@/components/share-actions";
 import ImageGallery from "@/components/image-viewer";
 import HakimCaseBar from "@/components/hakim-case-bar";
 import CaseContributions from "@/components/case-contributions";
@@ -82,9 +81,9 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
           )}
         </div>
         <div className="case-actions">
-          <ShareCase caseId={c.id} title={c.title} />
           <FavoriteButton caseId={c.id} withLabel />
         </div>
+        <div className="case-owner"><OwnerStripSlot caseId={c.id} /></div>
         <div className="case-story prose">
           <p>{c.description}</p>
           <p>الحالة اتحققت ميدانيًا من باحث اللجنة واعتمدها الحكيم قبل النشر، والتسليم بيتم بإثبات من غير ما تظهر هوية الأسرة.</p>
@@ -132,3 +131,4 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     </div>
   );
 }
+

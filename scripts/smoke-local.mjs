@@ -60,7 +60,10 @@ try {
     assert.ok(casePage.includes(cls), `case page missing layout class ${cls}`);
   const caseCss = readFileSync("app/globals.css", "utf8");
   for (const str of ["grid-template-columns:1.55fr 1fr",
+                     '"head head" "actions actions" "owner owner"',
                      '"media side" "story side" "contrib side"',
+                     ".case-page .case-actions{grid-area:actions;margin:14px 0 0;justify-content:flex-start;flex-wrap:nowrap}",
+                     ".case-owner{grid-area:owner;min-width:0}",
                      ".case-side{grid-area:side;position:sticky;top:20px",
                      ".case-amounts .amt b{font-size:23px}",
                      ".case-download{grid-area:download;max-width:none"])
@@ -1279,8 +1282,8 @@ try {
   const caseMeta9 = await (await fetch(`${WEB}/cases/${caseId}`)).text();
   assert.ok(!caseMeta9.includes('property="og:image" content="http://'),
     "og:image must be https");
-  assert.ok(caseMeta9.includes("مشاركة الحالة") && caseMeta9.includes("نسخ الرابط"),
-    "case share actions for everyone");
+  assert.ok(!caseMeta9.includes("نسخ الرابط") && !caseMeta9.includes("شارك عبر واتساب"),
+    "top share buttons removed by Mahmoud decision");
   const favLogic = await import("../lib/favorites.ts");
   assert.deepEqual(favLogic.parseFavorites('["a","a","b",3]'), ["a", "b"],
     "favorites parse dedupes");
@@ -1417,12 +1420,31 @@ try {
                      "hakim-order-actions", "أرقام الحالة", "إجراءات الحكيم",
                      "مؤكد وصل فعلًا", "تعهدات مستنية تأكيد الحكيم"])
     assert.ok(hakimLayout.includes(str), `hakim layout missing ${str}`);
+  // عيب تصادم كلاس: شريط تقدم الحكيم كان بيكتب فوق شريط
+  // «إنت داخل كحكيم» فيقص ارتفاعه؛ الشريط بقى hakim-progress
+  assert.ok(hakimLayout.includes('className="hakim-progress"'),
+    "hakim progress bar must use hakim-progress class");
+  assert.ok(!hakimLayout.includes('className="hakim-bar"'),
+    "hakim progress bar must not reuse hakim-bar strip class");
+  const ownerGateSrc = src9("components/owner-case-gate.tsx");
+  assert.ok(ownerGateSrc.includes("OwnerStripSlot"),
+    "owner strip slot missing");
+  assert.ok(ownerGateSrc.includes("if (owner) return null;"),
+    "owner gate must hide donate form without strip in side column");
+  assert.ok(!src9("app/cases/[id]/page.tsx").includes("ShareCase"),
+    "top share buttons must be removed, bottom share stays");
+  assert.ok(ownerGateSrc.includes("مشاركة الحالة") && ownerGateSrc.includes("حالاتي"),
+    "bottom share beside my-cases must stay");
+  assert.ok(src9("app/globals.css").includes(".case-download{grid-area:download;max-width:none;margin:20px 0 0;display:flex;justify-content:center"),
+    "download banner must center on desktop");
   const cssHakim = src9("app/globals.css");
   for (const str of [".hakim-case-grid{display:grid;grid-template-columns:1.55fr 1fr",
                      ".hakim-case-side{position:sticky;top:18px",
                      ".hakim-actions{display:grid;grid-template-columns:1fr 1fr",
                      ".hakim-order-numbers{order:2}",
-                     ".hakim-order-actions{order:7}"])
+                     ".hakim-order-actions{order:7}",
+                     ".hakim-progress{height:10px",
+                     ".hakim-bar{display:flex;gap:12px"])
     assert.ok(cssHakim.includes(str), `hakim layout css missing ${str}`);
 
   console.log("SMOKE OK");
@@ -1430,4 +1452,5 @@ try {
   web?.kill("SIGTERM");
   mock.kill("SIGTERM");
 }
+
 
