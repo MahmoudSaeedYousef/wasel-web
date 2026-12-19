@@ -956,12 +956,19 @@ try {
   const changePw = readFileSync("components/change-password-flow.tsx", "utf8");
   for (const str of ["/api/auth/change-password", "أي جهاز تاني", "setTokens"])
     assert.ok(changePw.includes(str), `change-password-flow missing ${str}`);
+  // قرار محمود: كلمة السر 6 كفاية، في التسجيل والتغيير، وممنوع رجوع 8
+  assert.ok(changePw.includes("next.length < 6") && changePw.includes("6 حروف على الأقل"),
+    "change-password minimum must be 6");
+  assert.ok(!changePw.includes("8 حروف"), "change-password must not require 8");
   const authFlow = readFileSync("components/auth-flow.tsx", "utf8");
   for (const str of ["safeReturnTo", "village", "أوافق على",
                      "هل نسيت كلمة المرور؟", "إعادة تعيين كلمة المرور",
                      "isEgyptianMobile"])
     assert.ok(authFlow.includes(str), `auth-flow missing ${str}`);
   assert.ok(!authFlow.includes("firebaseIdToken"), "register must not send OTP token");
+  assert.ok(authFlow.includes("password.length < 6") && authFlow.includes("6 حروف على الأقل"),
+    "register minimum must be 6");
+  assert.ok(!authFlow.includes("8 حروف"), "register must not require 8");
   const accountLib = readFileSync("lib/account.ts", "utf8");
   assert.ok(accountLib.includes('startsWith("//")'),
     "safeReturnTo must reject protocol-relative URLs");
