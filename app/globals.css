@@ -453,7 +453,8 @@ footer.site a{color:#fff;text-decoration:none}
   .case-goal span+span::before{content:none}
   .case-contrib{grid-area:contrib;min-width:0;margin-top:18px}
   .case-contrib .panel{max-width:none;margin:0!important}
-  .case-download{grid-area:download;max-width:none;margin:20px 0 0;display:flex;justify-content:center;align-items:center;gap:24px;text-align:center;padding:20px 24px}
+  /* بانر التحميل يمتد عرض العمودين: تخصيص أعلى من .panel.wide حتى لا يبقى حد 820 */
+  .case-page .case-download{grid-area:download;justify-self:stretch;width:100%;max-width:none;margin:20px 0 0;display:flex;justify-content:center;align-items:center;gap:24px;text-align:center;padding:20px 24px}
   .case-download p{margin:0;color:#3E5A60}
   .case-download-btn{background:linear-gradient(180deg,#12879A,#0E6F7E);color:#fff;box-shadow:0 4px 14px rgba(14,111,126,.18);flex:0 0 auto}
 }
