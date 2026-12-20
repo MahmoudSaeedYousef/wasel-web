@@ -66,7 +66,8 @@ export async function hakimAction(
     const res = await apiFetch(path, init);
     const body = await res.json().catch(() => ({}));
     if (res.ok && body?.isSuccess !== false)
-      return { ok: true, message: "", data: body?.data };
+      return { ok: true, data: body?.data,
+        message: typeof body?.message === "string" ? body.message : "" };
     return { ok: false, message: apiErrorMessage(body, fallback) };
   } catch {
     return { ok: false, message: "الاتصال قطع. جرّب تاني." };
@@ -139,3 +140,4 @@ export function researchActionLabel(status: string): string | null {
   if (status === "Researched") return "إعادة طلب البحث";
   return null;
 }
+
