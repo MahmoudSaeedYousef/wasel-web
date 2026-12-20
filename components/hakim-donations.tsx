@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { apiFetch, protectedFilePath } from "@/lib/client";
 import { useRealtime } from "@/lib/realtime";
-import { egp } from "@/lib/format";
+import {
+  egp, progressShares, deliveredQuantity, reservedQuantity,
+  remainingQuantity,
+} from "@/lib/format";
+import { TwoToneProgress } from "./progress-bar";
 import { arabicDate } from "@/lib/account";
 import { apiErrorMessage } from "@/lib/donation-ui";
 import { hakimAction, isHakimRole, jsonInit } from "@/lib/hakim";
@@ -1087,8 +1091,12 @@ export function HakimCaseDonations({ caseId, items, onChanged }: {
     } finally { submitting.current = false; setBusy(false); }
   }
 
+  // تأكيد التسليم بيظهر بس لو فيه كمية محجوزة بتعهدات مقبولة ولسه ما
+  // اتسلّمتش. pledgedAmount من الباك إند مقبول بس (المعلّق ما بيحجزش)،
+  // فالمحجوز = pledgedAmount ناقص اللي اتسلّم، والمعلّق عمره ما
+  // بيفتح التأكيد ولا بيتحسب قبول ضمني.
   const deliverable = (items ?? []).filter((i) =>
-    i.id && (i.pledgedAmount ?? 0) > (i.fulfilledAmount ?? 0));
+    i.id && reservedQuantity(i) > 0);
 
   if (state === "loading") return null;
   return (
@@ -1113,16 +1121,22 @@ export function HakimCaseDonations({ caseId, items, onChanged }: {
         <PendingCard key={d.id} d={d} busy={busy}
           onSheet={(s) => { setError(null); setSheet(s); }} />
       ))}
-      {deliverable.map((item) => (
+      {deliverable.map((item) => {
+        const delivered = deliveredQuantity(item);
+        const reserved = reservedQuantity(item);
+        const shares = progressShares(
+          delivered, reserved, item.targetAmount ?? 0);
+        return (
         <div className="my-case" key={item.id}>
           <h3 style={{ fontSize: 18 }}>{item.name}</h3>
           <p className="meta">
             المطلوب {item.targetAmount ?? 0}
-            {" · "}المتبقي {Math.max(0,
-              (item.targetAmount ?? 0) - (item.fulfilledAmount ?? 0))}
-            {" · "}جاهز للتسليم {(item.pledgedAmount ?? 0)
-              - (item.fulfilledAmount ?? 0)}
+            {" · "}اتسلّم {delivered}
+            {" · "}محجوز جاهز للتسليم {reserved}
+            {" · "}المتبقي {remainingQuantity(item)}
           </p>
+          <TwoToneProgress confirmedPct={shares.confirmedPct}
+            pledgedPct={shares.reservedPct} />
           <div className="hakim-actions">
             <button className="btn btn-primary" disabled={busy}
               onClick={() => { setError(null); setDeliverItem(item); }}>
@@ -1130,7 +1144,8 @@ export function HakimCaseDonations({ caseId, items, onChanged }: {
             </button>
           </div>
         </div>
-      ))}
+        );
+      })}
 
       {sheet?.kind === "accept" && (
         <ConfirmSheet title="قبول التبرع؟" busy={busy} error={error}
@@ -1190,8 +1205,8 @@ export function HakimCaseDonations({ caseId, items, onChanged }: {
 function DeliverSheet({ item, onCancel, onDone }: {
   item: CaseItem; onCancel: () => void; onDone: () => void;
 }) {
-  const ready = Math.max(0,
-    (item.pledgedAmount ?? 0) - (item.fulfilledAmount ?? 0));
+  // الجاهز للتسليم هو المحجوز المقبول غير المسلّم بس، لا المعلّق.
+  const ready = reservedQuantity(item);
   const [quantity, setQuantity] = useState(Math.min(1, ready));
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);

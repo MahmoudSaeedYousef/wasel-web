@@ -11,18 +11,42 @@ import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 import Link from "next/link";
 import type { WaselCase } from "@/lib/types";
 import { imageUrl } from "@/lib/api";
-import { egp, confirmedShare, pledgedShare } from "@/lib/format";
+import {
+  egp, confirmedShare, pledgedShare, progressShares, itemTotals,
+} from "@/lib/format";
+import { TwoToneProgress } from "./progress-bar";
 import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "./brand";
 import FavoriteButton from "./favorite-button";
 
 export function CaseAmounts({ c }: { c: WaselCase }) {
+  // الحالة العينية تقدمها بالكميات مش بالفلوس: نفس شريط المالي بلونين
+  // (TwoToneProgress) ونفس الليجند والأرقام، بس الأساسي هو اللي اتسلّم
+  // والفاتح هو المحجوز بتعهدات مقبولة مستنية التسليم. المعلّق ما
+  // بيحرّكش الشريط، لأنه ما بيحجزش كمية قبل قبول الحكيم.
+  if (c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0) {
+    const t = itemTotals(c.items ?? []);
+    const { confirmedPct, reservedPct } =
+      progressShares(t.delivered, t.reserved, t.target);
+    return (
+      <>
+        <TwoToneProgress confirmedPct={confirmedPct} pledgedPct={reservedPct} />
+        <div className="legend">
+          <span><i className="c" />اتسلّم فعلًا</span>
+          <span><i className="p" />محجوز ومستني التسليم</span>
+        </div>
+        <div className="amounts">
+          <div className="amt">اتسلّم<b>{t.delivered}</b></div>
+          <div className="amt pledge">محجوز<b>{t.reserved}</b></div>
+          <div className="amt">المتبقي<b>{t.remaining}</b></div>
+        </div>
+      </>
+    );
+  }
   return (
     <>
-      <div className="progress" aria-hidden="true">
-        <i className="confirmed" style={{ width: `${confirmedShare(c)}%` }} />
-        <i className="pledged" style={{ width: `${pledgedShare(c)}%` }} />
-      </div>
+      <TwoToneProgress confirmedPct={confirmedShare(c)}
+        pledgedPct={pledgedShare(c)} />
       <div className="legend">
         <span><i className="c" />مؤكد وصل فعلًا</span>
         <span><i className="p" />تعهدات مستنية تأكيد الحكيم</span>
@@ -57,7 +81,11 @@ export default function CaseCard({ c: initial }: { c: WaselCase }) {
   useDebouncedRefresh(() => { void refresh(); }, (e) =>
     e.caseId === initial.id && CASE_REFRESH_EVENTS.has(e.eventType));
   const img = imageUrl(c.defaultImageUrl);
-  const covered = c.remainingToPledge <= 0;
+  // اكتمال العينية بالكميات المحجوزة المقبولة، مش بمتبقي الفلوس
+  // (هدفها المالي صفر أصلًا فكان بيبان مكتملة دايمًا).
+  const covered = c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0
+    ? itemTotals(c.items ?? []).remaining <= 0
+    : c.remainingToPledge <= 0;
   return (
     <article className={`card ${flash ? "live-card-flash" : ""}`}>
       <div className="card-media">

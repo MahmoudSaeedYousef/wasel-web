@@ -3,7 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
-import { egp } from "@/lib/format";
+import {
+  egp, progressShares, deliveredQuantity, reservedQuantity,
+  remainingQuantity,
+} from "@/lib/format";
+import { TwoToneProgress } from "./progress-bar";
 import { arabicDate, IDENTITY_LABEL } from "@/lib/account";
 import {
   CASE_STATUS_LABEL, CASE_TYPE_SHORT_LABEL, type WaselCase,
@@ -318,10 +322,8 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
     : null;
   const reports = c.verificationReports ?? [];
   const target = c.targetAmount || 0;
-  const confirmedPct = target > 0
-    ? Math.min(100, (c.collectedAmount / target) * 100) : 0;
-  const pledgePct = target > 0
-    ? Math.min(100 - confirmedPct, ((c.pledgedAmount ?? 0) / target) * 100) : 0;
+  const { confirmedPct, reservedPct: pledgePct } = progressShares(
+    c.collectedAmount, c.pledgedAmount ?? 0, target);
 
   const openSheet = (kind: SheetKind) => { setError(null); setSheet(kind); };
 
@@ -423,10 +425,8 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
                 <b>{egp(c.pledgedAmount ?? 0)}</b>تعهدات قيد التأكيد
               </div>
             </div>
-            <div className="hakim-progress" aria-hidden="true">
-              <i className="confirmed" style={{ width: `${confirmedPct}%` }} />
-              <i className="pledge" style={{ width: `${pledgePct}%` }} />
-            </div>
+            <TwoToneProgress hakim confirmedPct={confirmedPct}
+              pledgedPct={pledgePct} />
             <div className="hakim-legend">
               <span><i className="confirmed" />مؤكد وصل فعلًا</span>
               <span><i className="pledge" />تعهدات مستنية تأكيد الحكيم</span>
@@ -435,13 +435,28 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
         ) : (
           <>
             <h3>بنود الحالة</h3>
-            {(c.items ?? []).map((item, i) => (
-              <p key={item.id ?? i} style={{ marginTop: 6 }}>
-                {item.name}: مطلوب {item.targetAmount ?? 0}
-                {" · "}محجوز {item.pledgedAmount ?? 0}
-                {" · "}اتسلّم {item.fulfilledAmount ?? 0}
-              </p>
-            ))}
+            {(c.items ?? []).map((item, i) => {
+              const delivered = deliveredQuantity(item);
+              const reserved = reservedQuantity(item);
+              const shares = progressShares(
+                delivered, reserved, item.targetAmount ?? 0);
+              return (
+                <div key={item.id ?? i} style={{ marginTop: 10 }}>
+                  <p>
+                    {item.name}: مطلوب {item.targetAmount ?? 0}
+                    {" · "}اتسلّم {delivered}
+                    {" · "}محجوز {reserved}
+                    {" · "}المتبقي {remainingQuantity(item)}
+                  </p>
+                  <TwoToneProgress hakim confirmedPct={shares.confirmedPct}
+                    pledgedPct={shares.reservedPct} />
+                </div>
+              );
+            })}
+            <div className="hakim-legend">
+              <span><i className="confirmed" />اتسلّم فعلًا</span>
+              <span><i className="pledge" />محجوز ومستني التسليم</span>
+            </div>
           </>
         )}
       </div>

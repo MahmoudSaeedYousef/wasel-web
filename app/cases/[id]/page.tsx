@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchCase, fetchCaseResult, fetchTransferMethods, imageUrl, SITE_URL } from "@/lib/api";
-import { egp } from "@/lib/format";
+import { egp, itemTotals } from "@/lib/format";
 import { CASE_TYPE_LABEL } from "@/lib/types";
 import { VillageSun } from "@/components/brand";
 import { CaseAmounts } from "@/components/case-card";
@@ -22,7 +22,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const c = await fetchCase(id);
   if (!c) return { title: "حالة" };
   const img = imageUrl(c.defaultImageUrl) ?? `${SITE_URL}/c/${c.id}/image`;
-  const desc = `${c.description} المتبقي ${egp(Math.max(0, c.remainingToPledge))} من ${egp(c.targetAmount)}. مفيش نسبة بتتاخد من تبرعك.`;
+  const totals = c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0
+    ? itemTotals(c.items ?? []) : null;
+  const desc = totals
+    ? `${c.description} اتسلّم ${totals.delivered} ومحجوز ${totals.reserved} والمتبقي ${totals.remaining} من ${totals.target}. مفيش نسبة بتتاخد من تبرعك.`
+    : `${c.description} المتبقي ${egp(Math.max(0, c.remainingToPledge))} من ${egp(c.targetAmount)}. مفيش نسبة بتتاخد من تبرعك.`;
   return {
     title: c.title,
     description: desc,

@@ -6,7 +6,10 @@ import { apiFetch, protectedFilePath } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
 import { apiErrorMessage } from "@/lib/donation-ui";
-import { egp } from "@/lib/format";
+import {
+  egp, progressShares, deliveredQuantity, remainingQuantity,
+} from "@/lib/format";
+import { TwoToneProgress } from "./progress-bar";
 import { arabicDate } from "@/lib/account";
 import {
   CASE_STATUS_LABEL, CASE_TYPE_SHORT_LABEL, type CaseItem, type WaselCase,
@@ -282,6 +285,8 @@ function DeliveryConfirm({ item, onDone }: {
   item: CaseItem; onDone: () => void;
 }) {
   const ready = readyToDeliver(item);
+  const shares = progressShares(
+    deliveredQuantity(item), ready, item.targetAmount ?? 0);
   const [quantity, setQuantity] = useState(1);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -345,9 +350,12 @@ function DeliveryConfirm({ item, onDone }: {
         <span className="badge">جاهز للتسليم: {ready}</span>
       </div>
       <p className="meta" style={{ color: "#5B6B70", fontSize: 14, marginTop: 4 }}>
-        إجمالي المتعهد به الجاهز للتسليم: {ready} وحدات
-        {(item.fulfilledAmount ?? 0) > 0 && ` · اتسلّم قبل كده ${item.fulfilledAmount}`}
+        المطلوب {item.targetAmount ?? 0} · اتسلّم {deliveredQuantity(item)}
+        {" · "}محجوز جاهز للتسليم {ready}
+        {" · "}المتبقي {remainingQuantity(item)}
       </p>
+      <TwoToneProgress confirmedPct={shares.confirmedPct}
+        pledgedPct={shares.reservedPct} />
       {error && <div className="notice err" role="alert">{error}</div>}
       <div className="qty-counter" aria-label="كمية التسليم">
         <button type="button" disabled={busy || quantity <= 1}

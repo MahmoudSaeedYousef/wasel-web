@@ -1,12 +1,57 @@
 export const egp = (n: number) =>
   new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 }).format(n) + " جنيه";
+// شريط التقدم بلونين واحد للمالي والعيني (قرار محمود: نفس شكل المالي
+// بالظبط): الجزء الأساسي هو اللي وصل فعلًا (مؤكد في المالي، اتسلّم في
+// العيني)، والجزء الفاتح هو المحجوز اللي لسه ما وصلش (تعهدات قيد
+// التأكيد في المالي، تعهدات مقبولة مستنية التسليم في العيني). الحساب
+// بقيم عامة: مبلغ أو كمية، والنسب والألوان والشكل ما بيتغيروش.
+export const progressShares = (confirmed: number, reserved: number, target: number) => {
+  if (!(target > 0)) return { confirmedPct: 0, reservedPct: 0 };
+  const confirmedPct = Math.max(0, Math.min(100, (confirmed / target) * 100));
+  const reservedPct = Math.max(0,
+    Math.min(100 - confirmedPct, (reserved / target) * 100));
+  return { confirmedPct, reservedPct };
+};
 // المؤكد والتعهدات قيد التأكيد منفصلين دايمًا: التعهد مش فلوس وصلت.
 export const confirmedShare = (c: { collectedAmount: number; targetAmount: number }) =>
-  c.targetAmount > 0 ? Math.min(100, (c.collectedAmount / c.targetAmount) * 100) : 0;
+  progressShares(c.collectedAmount, 0, c.targetAmount).confirmedPct;
 export const pledgedShare = (c: { collectedAmount: number; pledgedAmount: number; targetAmount: number }) =>
-  c.targetAmount > 0
-    ? Math.max(0, Math.min(100 - confirmedShare(c), (c.pledgedAmount / c.targetAmount) * 100))
-    : 0;
+  progressShares(c.collectedAmount, c.pledgedAmount, c.targetAmount).reservedPct;
+
+// كميات بند عيني من عقد الباك إند الحالي: pledgedAmount هي الكمية
+// المحجوزة بتعهدات قبلها الحكيم بس (الحجز بيحصل لحظة القبول، وبيشمل
+// الجزء اللي اتسلّم بعد كده)، والتعهد المعلّق ما بيحجزش حاجة فمش داخل
+// في الرقم أصلًا. fulfilledAmount هي اللي اتسلّمت واتوثق وصولها.
+// إلغاء تعهد مقبول بينقّص pledgedAmount، فالمحجوز والمتبقي بيتحرروا
+// لوحدهم أول ما توصل بيانات جديدة، من غير أي حساب إضافي هنا.
+export interface ItemQuantities {
+  targetAmount?: number; pledgedAmount?: number; fulfilledAmount?: number;
+}
+const clampQty = (n: number, max: number) =>
+  Math.max(0, Math.min(max, Number.isFinite(n) ? n : 0));
+export const itemTarget = (item: ItemQuantities) =>
+  Math.max(0, item.targetAmount ?? 0);
+// اللي اتسلّم فعلًا: الجزء الأساسي في الشريط.
+export const deliveredQuantity = (item: ItemQuantities) =>
+  clampQty(item.fulfilledAmount ?? 0, itemTarget(item));
+// المحجوز المقبول ولسه ما اتسلّمش: الجزء الفاتح في الشريط، وهو وحده
+// اللي بيفتح تأكيد التسليم. المعلّق عمره ما بيظهر هنا.
+export const reservedQuantity = (item: ItemQuantities) =>
+  clampQty((item.pledgedAmount ?? 0) - (item.fulfilledAmount ?? 0),
+    itemTarget(item) - deliveredQuantity(item));
+// المتبقي المطلوب للتعهد: المطلوب ناقص المحجوز المقبول (شامل المسلّم).
+export const remainingQuantity = (item: ItemQuantities) =>
+  itemTarget(item) - clampQty(item.pledgedAmount ?? 0, itemTarget(item));
+// إجماليات بنود حالة عينية: كل بند بيتحسب في حد مستهدفه، عشان بند
+// واحد بأرقام مش متسقة ما يعدّيش بالإجمالي ١٠٠٪.
+export const itemTotals = (items: ItemQuantities[]) => items.reduce(
+  (t, item) => ({
+    target: t.target + itemTarget(item),
+    delivered: t.delivered + deliveredQuantity(item),
+    reserved: t.reserved + reservedQuantity(item),
+    remaining: t.remaining + remainingQuantity(item),
+  }),
+  { target: 0, delivered: 0, reserved: 0, remaining: 0 });
 
 // أسماء وسائل التحويل بصياغة يفهمها المتبرع. أي نوع جديد يضيفه الحكيم
 // مستقبلًا يظهر «وسيلة تحويل» برقمه واسم المستلم، مش باسمه التقني الخام.

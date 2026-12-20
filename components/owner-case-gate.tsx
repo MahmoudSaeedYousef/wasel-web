@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch, getToken } from "@/lib/client";
-import { egp } from "@/lib/format";
+import { egp, itemTotals } from "@/lib/format";
 import { CASE_STATUS_LABEL, CASE_TYPE_SHORT_LABEL, type WaselCase } from "@/lib/types";
 import { CaseAmounts } from "./case-card";
 
@@ -174,11 +174,14 @@ export function OwnerCaseFallback({ caseId }: { caseId: string }) {
       </div>
       <h2 style={{ fontSize: 32 }}>{c.title}</h2>
       <div className="prose" style={{ marginTop: 16 }}><p>{c.description}</p></div>
-      {c.targetAmount > 0 && (
+      {(c.targetAmount > 0
+        || (c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0)) && (
         <div className="panel wide" style={{ margin: "20px 0" }}>
           <CaseAmounts c={c} />
           <p style={{ marginTop: 10, color: "#3E5A60", fontSize: 15 }}>
-            الهدف <b>{egp(c.targetAmount)}</b>
+            {c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0
+              ? <>المطلوب <b>{itemTotals(c.items ?? []).target} وحدة</b></>
+              : <>الهدف <b>{egp(c.targetAmount)}</b></>}
           </p>
         </div>
       )}

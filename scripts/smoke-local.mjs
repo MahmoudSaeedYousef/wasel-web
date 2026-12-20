@@ -151,8 +151,10 @@ try {
   const inKindPage = await (await fetch(`${WEB}/cases/${inKindId}`)).text();
   assert.ok(inKindPage.includes("البنود المطلوبة") && inKindPage.includes("بطانية شتوية"),
     "in-kind case page must show items");
-  assert.ok(inKindPage.includes("بنود تمت تغطيتها"),
-    "in-kind case page must show covered summary");
+  assert.ok(inKindPage.includes("اتسلّم")
+    && inKindPage.includes("محجوز ومستني التسليم")
+    && inKindPage.includes("نسبة التغطية"),
+    "in-kind case page must show delivered/reserved/remaining summary");
   assert.ok(!inKindPage.includes("تبرع للحالة دي"),
     "in-kind case page must not show money donate form");
 
@@ -983,7 +985,7 @@ try {
     assert.ok(surplus.includes(str), `surplus-choice missing ${str}`);
   const caseItems = readFileSync("components/case-items.tsx", "utf8");
   for (const str of ["/api/donations/pledge", "/api/donations/my-pledges",
-                     "البنود المطلوبة", "بنود تمت تغطيتها", "تأكيد التعهد",
+                     "البنود المطلوبة", "محجوز ومستني التسليم", "TwoToneProgress", "تأكيد التعهد",
                      "إخفاء اسمي", "بانتظار موافقة الحكيم", "٤٨ ساعة",
                      "لديك تعهد على هذا البند بانتظار مراجعة الحكيم",
                      "Idempotency-Key", "isAnonymous"])
@@ -1608,7 +1610,10 @@ try {
     assert.ok(hakimLayout.includes(str), `hakim layout missing ${str}`);
   // عيب تصادم كلاس: شريط تقدم الحكيم كان بيكتب فوق شريط
   // «إنت داخل كحكيم» فيقص ارتفاعه؛ الشريط بقى hakim-progress
-  assert.ok(hakimLayout.includes('className="hakim-progress"'),
+  // الشريط بقى مكوّن TwoToneProgress المشترك مع المالي، ونسخة الحكيم
+  // منه بتطلع كلاس hakim-progress نفسه من غير شكل جديد.
+  assert.ok(hakimLayout.includes("TwoToneProgress hakim")
+    && src9("components/progress-bar.tsx").includes('"hakim-progress"'),
     "hakim progress bar must use hakim-progress class");
   assert.ok(!hakimLayout.includes('className="hakim-bar"'),
     "hakim progress bar must not reuse hakim-bar strip class");
