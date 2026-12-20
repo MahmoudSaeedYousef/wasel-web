@@ -137,6 +137,7 @@ type Sheet =
   | { kind: "extend"; d: DonationLike }
   | { kind: "pledgeAccept"; p: AdminPledge }
   | { kind: "pledgeReject"; p: AdminPledge }
+  | { kind: "pledgeCancelAccepted"; p: AdminPledge }
   | { kind: "refunded"; d: PendingDonation }
   | { kind: "details"; d: AdminDonation }
   | { kind: "adminAccept"; d: AdminDonation }
@@ -171,9 +172,10 @@ function ConfirmSheet({ title, busy, error, confirmLabel, danger,
 }
 
 function RejectReasonSheet({ title, body, busy, error, confirmLabel,
-  required, onCancel, onConfirm }: {
+  required, reasonLabel, reasonHint, onCancel, onConfirm }: {
   title: string; body: string; busy: boolean; error: string | null;
-  confirmLabel: string; required?: boolean; onCancel: () => void;
+  confirmLabel: string; required?: boolean; reasonLabel?: string;
+  reasonHint?: string; onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
@@ -184,12 +186,14 @@ function RejectReasonSheet({ title, body, busy, error, confirmLabel,
         {error && <div className="notice err" role="alert">{error}</div>}
         <p style={{ color: "#3E5A60" }}>{body}</p>
         <p style={{ color: "#3E5A60", marginTop: 6 }}>
-          {required
+          {reasonHint ?? (required
             ? "سبب الرفض إلزامي، وهيتسجل ويوصل لصاحبه. الرفض نهائي ومفيش إعادة رفع على نفس الطلب؛ لو الناقص يتصلح، علّق العملية بدل الرفض."
-            : "إذا كتبت سببا، فسيسجّل ويصل إلى صاحبه."}
+            : "إذا كتبت سببا، فسيسجّل ويصل إلى صاحبه.")}
         </p>
         <div className="field">
-          <label htmlFor="reject-reason">سبب الرفض{required ? " *" : ""}</label>
+          <label htmlFor="reject-reason">
+            {reasonLabel ?? "سبب الرفض"}{required ? " *" : ""}
+          </label>
           <textarea id="reject-reason" rows={3} value={reason}
             onChange={(e) => setReason(e.target.value)} />
         </div>
@@ -358,7 +362,8 @@ function PendingCard({ d, busy, onSheet }: {
 }
 
 // حالة التعهد بكلام بسيط قدام كل تعهد في الإدارة (قرار محمود
-// 2026-12-19)، والقبول/الرفض للمنتظر بس.
+// 2026-12-19)، والقبول/الرفض للمنتظر بس، وإلغاء المقبول للحكيم
+// بسبب مكتوب إلزامي فتتحرر الكمية المحجوزة وتعود مفتوحة لغيره.
 const PLEDGE_STATUS: Record<string, { label: string; cls: string }> = {
   Pending: { label: "بانتظار المراجعة", cls: "badge wait" },
   Verified: { label: "مقبول بانتظار التسليم", cls: "badge review" },
@@ -482,14 +487,16 @@ export function HakimDonationsFlow() {
   }, [allowed, subscribe, tab, loadPending, loadPledges, loadAdmin]);
 
   async function run(path: string, init: RequestInit,
-                     success: string, fallback: string) {
+                     success: string, fallback: string,
+                     serverMessage = false) {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true); setError(null);
     try {
       const r = await hakimAction(path, init, fallback);
       if (r.ok) {
-        setDone(success); setSheet(null);
+        setDone(serverMessage && r.message.trim() ? r.message : success);
+        setSheet(null);
         if (tab === "all") await loadAdmin(1);
         else if (tab === "pledges") await loadPledges(true);
         else await loadPending(true);
@@ -581,8 +588,10 @@ export function HakimDonationsFlow() {
         <>
           <p className="section-sub">
             كل التعهدات العينية الأحدث أولًا، وحالة كل تعهد قدامه.
-            المنتظر قرارك تقدر تقبله أو ترفضه من هنا، ومفيش إلغاء
-            تلقائي لها، والكمية لا تُحجز إلا بالقبول.
+            المنتظر قرارك تقدر تقبله أو ترفضه من هنا، والمقبول تقدر
+            تلغيه بسبب مكتوب فتتحرر كميته المحجوزة وترجع مفتوحة
+            لغيره. ومفيش إلغاء تلقائي لها، والكمية لا تُحجز إلا
+            بالقبول.
           </p>
           <div className="filters">
             <div className="field">
@@ -632,7 +641,10 @@ export function HakimDonationsFlow() {
                 {" · "}{arabicDate(p.createdAt)}
               </p>
               {p.rejectionReason && (
-                <p className="meta">سبب الرفض: {p.rejectionReason}</p>
+                <p className="meta">
+                  {p.status === "Cancelled" ? "سبب الإلغاء" : "سبب الرفض"}
+                  {": "}{p.rejectionReason}
+                </p>
               )}
               {p.status === "Verified" && p.proofDeadline && (
                 <p className="meta">
@@ -665,6 +677,15 @@ export function HakimDonationsFlow() {
                   <button className="btn btn-danger" disabled={busy}
                     onClick={() => openSheet({ kind: "pledgeReject", p })}>
                     رفض التعهد
+                  </button>
+                </div>
+              )}
+              {p.status === "Verified" && (
+                <div className="hakim-actions">
+                  <button className="btn btn-danger" disabled={busy}
+                    onClick={() => openSheet(
+                      { kind: "pledgeCancelAccepted", p })}>
+                    إلغاء التعهد
                   </button>
                 </div>
               )}
@@ -940,6 +961,20 @@ export function HakimDonationsFlow() {
               reason ? `?reason=${encodeURIComponent(reason)}` : ""}`,
             jsonInit("PATCH"), "تم رفض التعهد وبلّغنا صاحبه.",
             "ما قدرناش نرفض التعهد، حالته ممكن تكون اتغيرت. حدّث الصفحة.")} />
+      )}
+      {sheet?.kind === "pledgeCancelAccepted" && (
+        <RejectReasonSheet title="إلغاء التعهد المقبول؟" busy={busy}
+          error={error} confirmLabel="تأكيد الإلغاء" required
+          reasonLabel="سبب الإلغاء"
+          reasonHint="سبب الإلغاء إلزامي، وهيتسجل ويوصل للمتبرع مع إشعار الإلغاء."
+          onCancel={() => setSheet(null)}
+          body={`هيتلغي تعهد ${sheet.p.quantity} من ${sheet.p.itemName} المقبول باسم ${sheet.p.donorName}، والكمية المحجوزة هتتحرر فورًا وترجع مفتوحة لغيره. لو اتسلّم جزء قبل كده، الإلغاء على اللي لسه ما اتسلّمش بس.`}
+          onConfirm={(reason) => void run(
+            `/api/donations/pledges/${sheet.p.id}/cancel-accepted?reason=${encodeURIComponent(reason)}`,
+            jsonInit("PATCH"),
+            "تم إلغاء التعهد وتحرير الكمية المحجوزة.",
+            "ما قدرناش نلغي التعهد، حالته ممكن تكون اتغيرت. حدّث الصفحة.",
+            true)} />
       )}
       {sheet?.kind === "refunded" && (
         <ConfirmSheet title="إغلاق الفائض كمسترد؟" busy={busy} error={error}
@@ -1292,3 +1327,4 @@ function DeliverSheet({ item, onCancel, onDone }: {
     </div>
   );
 }
+
