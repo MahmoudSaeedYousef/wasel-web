@@ -14,6 +14,8 @@ import type { CaseItem, MyPledge, WaselCase } from "@/lib/types";
 import { CancelPledgeButton } from "./pledge-actions";
 import { StaffDonateNotice } from "./staff-gate";
 import { isStaffRole } from "@/lib/researcher";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 
 // بنود الحالة العينية في التفاصيل: الزائر يشوف البنود من غير زر تعهد،
 // والتعهد للمسجلين بس زي التطبيق. معرّفات البنود في الرد الموثّق بس،
@@ -38,7 +40,9 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
   const submitting = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
 
-  const loadMine = useCallback(async () => {
+  // silent: تحديث خلفي من حدث حي — فشله ما يطلّعش بانر خطأ فوق
+  // بيانات سليمة معروضة، ونجاحه بيمسح خطأ قديم.
+  const loadMine = useCallback(async (silent = false) => {
     if (authStatus !== "authenticated") return;
     try {
       const [caseRes, pledgesRes] = await Promise.all([
@@ -47,15 +51,29 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
       ]);
       const caseBody = await caseRes.json().catch(() => ({}));
       const pledgesBody = await pledgesRes.json().catch(() => ({}));
-      if (caseRes.ok && Array.isArray(caseBody?.data?.items))
+      if (caseRes.ok && Array.isArray(caseBody?.data?.items)) {
         setItems(caseBody.data.items);
-      else setLoadError(true);
+        setLoadError(false);
+      } else if (!silent) setLoadError(true);
       if (pledgesRes.ok && Array.isArray(pledgesBody?.data))
         setMyPledges(pledgesBody.data);
-    } catch { setLoadError(true); }
+    } catch { if (!silent) setLoadError(true); }
   }, [authStatus, waselCase.id]);
 
   useEffect(() => { loadMine(); }, [loadMine]);
+
+  // حدث يخص الحالة دي (قبول/رفض/إلغاء تعهد وغيره) يعيد جلب تعهداتي
+  // وبنودها بصمت مجمّعًا بنمط بطاقة الحالة، فالنص وزر الإلغاء وكميات
+  // البنود تتحدث في مكانها من غير وميض تحميل ولا إعادة تحميل يدوية.
+  useDebouncedRefresh(() => { void loadMine(true); }, (e) =>
+    e.caseId === waselCase.id && CASE_REFRESH_EVENTS.has(e.eventType));
+
+  // الزائر ما عندوش loadMine، فكميات البنود عنده بتتحدث من نسخة
+  // الخادم اللي router.refresh بيجيبها. المسجل بنوده بالمعرّفات من
+  // الرد الموثّق، فما نكتبش فوقها بنسخة الخادم.
+  useEffect(() => {
+    if (authStatus !== "authenticated") setItems(waselCase.items ?? []);
+  }, [authStatus, waselCase.items]);
 
   if (!items.length) return null;
 
@@ -153,7 +171,7 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
         <div className="notice err">
           <b>ما قدرناش نحدّث البنود دلوقتي.</b> اللي شايفه ممكن يكون قديم.{" "}
           <button type="button" className="btn btn-ghost" style={{ padding: "4px 14px" }}
-            onClick={loadMine}>حاول تاني</button>
+            onClick={() => void loadMine()}>حاول تاني</button>
         </div>
       )}
       {items.map((item, idx) => {
