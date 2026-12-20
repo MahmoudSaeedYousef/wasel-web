@@ -15,6 +15,11 @@ import { CancelPledgeButton } from "./pledge-actions";
 import { StaffDonateNotice } from "./staff-gate";
 import { isStaffRole } from "@/lib/researcher";
 import { useDebouncedRefresh } from "@/lib/realtime";
+import {
+  progressShares, itemTotals, deliveredQuantity, reservedQuantity,
+  remainingQuantity,
+} from "@/lib/format";
+import { TwoToneProgress } from "./progress-bar";
 import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 
 // بنود الحالة العينية في التفاصيل: الزائر يشوف البنود من غير زر تعهد،
@@ -77,14 +82,19 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
 
   if (!items.length) return null;
 
-  const totalTarget = items.reduce((s, i) => s + (i.targetAmount ?? 0), 0);
-  const totalCovered = items.reduce((s, i) => s + (i.pledgedAmount ?? 0), 0);
+  // إجماليات الحالة بلونين زي المالي: اتسلّم (أساسي) ومحجوز بتعهدات
+  // مقبولة مستنية التسليم (فاتح). المعلّق ما بيحرّكش الشريط ولا
+  // بيقلّل المتبقي، لأنه ما بيحجزش كمية قبل قبول الحكيم.
+  const totals = itemTotals(items);
+  const totalTarget = totals.target;
   const coveredPct = totalTarget > 0
-    ? Math.min(100, Math.round((totalCovered / totalTarget) * 100)) : 0;
+    ? Math.min(100, Math.round(
+      ((totals.delivered + totals.reserved) / totalTarget) * 100)) : 0;
+  const totalShares = progressShares(
+    totals.delivered, totals.reserved, totals.target);
   const pendingOn = (item: CaseItem) => myPledges.find(
     (p) => p.status === "Pending" && p.caseItemId && item.id && p.caseItemId === item.id);
-  const remainingOf = (item: CaseItem) =>
-    Math.max(0, (item.targetAmount ?? 0) - (item.pledgedAmount ?? 0));
+  const remainingOf = (item: CaseItem) => remainingQuantity(item);
   const availableOf = (item: CaseItem) =>
     Math.max(0, remainingOf(item) - (pendingOn(item)?.quantity ?? 0));
 
@@ -147,16 +157,25 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
     <div className="panel wide" style={{ margin: "20px 0" }}>
       <div className="items-summary">
         <div>
-          <span>بنود تمت تغطيتها</span>
-          <b>{totalCovered} <small>من {totalTarget}</small></b>
+          <span>اتسلّم</span>
+          <b>{totals.delivered} <small>من {totalTarget}</small></b>
         </div>
         <div>
-          <span>نسبة التغطية</span>
-          <b>{coveredPct}٪</b>
+          <span>محجوز ومستني التسليم</span>
+          <b>{totals.reserved}</b>
         </div>
         <div>
           <span>المتبقي</span>
-          <b>{Math.max(0, totalTarget - totalCovered)}</b>
+          <b>{totals.remaining}</b>
+        </div>
+      </div>
+      <div style={{ marginTop: 12 }}>
+        <TwoToneProgress confirmedPct={totalShares.confirmedPct}
+          pledgedPct={totalShares.reservedPct} />
+        <div className="legend" style={{ marginTop: 6 }}>
+          <span><i className="c" />اتسلّم فعلًا</span>
+          <span><i className="p" />محجوز ومستني التسليم</span>
+          <span>نسبة التغطية {coveredPct}٪</span>
         </div>
       </div>
       <h3 style={{ fontSize: 19, marginTop: 18 }}>
@@ -177,8 +196,10 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
       {items.map((item, idx) => {
         const remaining = remainingOf(item);
         const pending = pendingOn(item);
-        const pct = (item.targetAmount ?? 0) > 0
-          ? Math.min(100, ((item.pledgedAmount ?? 0) / (item.targetAmount ?? 1)) * 100) : 0;
+        const delivered = deliveredQuantity(item);
+        const reserved = reservedQuantity(item);
+        const shares = progressShares(
+          delivered, reserved, item.targetAmount ?? 0);
         return (
           <div key={item.id ?? `${item.name}-${idx}`} className="case-item">
             <div className="case-item-head">
@@ -191,12 +212,11 @@ export default function CaseItems({ waselCase }: { waselCase: WaselCase }) {
               <p style={{ color: "#3E5A60", fontSize: 14.5 }}>{item.description}</p>
             )}
             <p style={{ color: "#5B6B70", fontSize: 14.5 }}>
-              المطلوب {item.targetAmount ?? 0} · المتبقي {remaining}
-              {(item.fulfilledAmount ?? 0) > 0 && <> · اتسلّم {item.fulfilledAmount}</>}
+              المطلوب {item.targetAmount ?? 0} · اتسلّم {delivered}
+              {" · "}محجوز {reserved} · المتبقي {remaining}
             </p>
-            <div className="progress" aria-hidden="true">
-              <i className="confirmed" style={{ width: `${pct}%` }} />
-            </div>
+            <TwoToneProgress confirmedPct={shares.confirmedPct}
+              pledgedPct={shares.reservedPct} />
             {pending ? (
               <div style={{ marginTop: 10 }}>
                 <p style={{ color: "#7A5A12", fontWeight: 600 }}>

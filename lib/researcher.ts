@@ -1,6 +1,7 @@
 "use client";
 import { apiFetch, RESEARCH_DRAFT_PREFIX } from "./client";
 import type { WaselCase } from "./types";
+import { reservedQuantity } from "./format";
 
 // منظور الباحث (الدفعة 5): «مهامي» بتعريف التطبيق — حالات
 // NeedsResearch بلا سقف 10 — والباك إند بيحرس الصلاحية فعليًا.
@@ -60,7 +61,8 @@ export function clearResearchDraft(caseId: string) {
   try { localStorage.removeItem(researchDraftKey(caseId)); } catch {}
 }
 
-// الجاهز للتسليم على بند = المحجوز المقبول ناقص اللي اتسلّم فعلًا.
-export const readyToDeliver = (item: {
-  pledgedAmount?: number; fulfilledAmount?: number;
-}) => Math.max(0, (item.pledgedAmount ?? 0) - (item.fulfilledAmount ?? 0));
+// الجاهز للتسليم على بند = المحجوز بتعهدات مقبولة ولسه ما اتسلّمش.
+// pledgedAmount من الباك إند مقبول بس (المعلّق ما بيحجزش كمية قبل قبول
+// الحكيم)، فتأكيد التسليم ما بيظهرش غير على كمية مقبولة غير مسلّمة،
+// والمعلّق عمره ما بيتحسب قبول ضمني. نفس حساب شريط التقدم بلونين.
+export const readyToDeliver = reservedQuantity;

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { arabicDate } from "@/lib/account";
-import { egp } from "@/lib/format";
+import { egp, itemTotals } from "@/lib/format";
 import {
   CASE_STATUS_LABEL, CASE_TYPE_SHORT_LABEL, type WaselCase,
 } from "@/lib/types";
@@ -84,8 +84,10 @@ export default function MyCases() {
         </div>
       ) : cases.map((c) => {
         const badge = statusBadge(c);
+        const inKind = c.caseType === "PhysicalItem"
+          && (c.items?.length ?? 0) > 0;
         const showAmounts = (c.status === "Published" || c.status === "Fulfilled")
-          && c.targetAmount > 0;
+          && (c.targetAmount > 0 || inKind);
         return (
           <article className="my-case" key={c.id}>
             <div className="badges">
@@ -108,7 +110,9 @@ export default function MyCases() {
               <div style={{ marginTop: 12 }}>
                 <CaseAmounts c={c} />
                 <p className="meta" style={{ marginTop: 6 }}>
-                  الهدف {egp(c.targetAmount)} · {c.donorsCount} متبرع
+                  {inKind
+                    ? `المطلوب ${itemTotals(c.items ?? []).target} وحدة`
+                    : `الهدف ${egp(c.targetAmount)} · ${c.donorsCount} متبرع`}
                 </p>
               </div>
             )}

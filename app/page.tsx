@@ -7,7 +7,7 @@ import HomeBanner from "@/components/home-banner";
 import HomeImpact from "@/components/home-impact";
 import LiveStats from "@/components/live-stats";
 import { imageUrl } from "@/lib/api";
-import { confirmedShare } from "@/lib/format";
+import { confirmedShare, itemTotals, progressShares } from "@/lib/format";
 import type { WaselCase } from "@/lib/types";
 
 // أيقونات خطية بنفس السمك واللون (روح Lucide) بدل الإيموجي،
@@ -37,8 +37,15 @@ const DONATION_TYPES = [
 // في كارت كبير، والقسم يختفي خالص لو مفيش عاجلة مفتوحة.
 function FeaturedUrgent({ c }: { c: WaselCase }) {
   const img = imageUrl(c.defaultImageUrl);
-  const pct = Math.round(confirmedShare(c));
-  const noDonationsYet = c.donorsCount <= 0 && c.collectedAmount <= 0 && c.pledgedAmount <= 0;
+  // العينية نسبتها باللي اتسلّم من الكميات، زي المؤكد في المالي.
+  const inKind = c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0;
+  const totals = inKind ? itemTotals(c.items ?? []) : null;
+  const pct = totals
+    ? Math.round(progressShares(totals.delivered, totals.reserved, totals.target).confirmedPct)
+    : Math.round(confirmedShare(c));
+  const noDonationsYet = totals
+    ? totals.delivered <= 0 && totals.reserved <= 0
+    : c.donorsCount <= 0 && c.collectedAmount <= 0 && c.pledgedAmount <= 0;
   return (
     <section className="home-sec home-featured-sec">
       <article className="home-featured">
@@ -58,7 +65,7 @@ function FeaturedUrgent({ c }: { c: WaselCase }) {
         <div className="home-featured-body">
           <h3><Link href={`/cases/${c.id}`}>{c.title}</Link></h3>
           <p className="home-featured-pct">
-            {noDonationsYet ? "كن أول من يتبرع" : `اكتمل ${pct}٪ من الهدف`}
+            {noDonationsYet ? (inKind ? "كن أول من يتعهد" : "كن أول من يتبرع") : `اكتمل ${pct}٪ من الهدف`}
           </p>
           <CaseAmounts c={c} />
           <Link className="btn btn-primary" href={`/cases/${c.id}#donate`}>تبرع الآن</Link>
