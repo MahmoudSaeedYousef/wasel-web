@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Script from "next/script";
 import "./globals.css";
 import { Logo } from "@/components/brand";
 import { fetchSettings, SITE_URL } from "@/lib/api";
@@ -13,6 +12,7 @@ import NotificationBell from "@/components/notification-bell";
 import Onboarding from "@/components/onboarding";
 import { ServiceWorkerRegister } from "@/components/pwa-install";
 import { ShareApp } from "@/components/share-actions";
+import CloudflareAnalytics from "@/components/cloudflare-analytics";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -91,13 +91,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <DeletionGuard />
         </RealtimeProvider>
         </AuthProvider>
-        {CF_ANALYTICS_TOKEN && (
-          <Script
-            src="https://static.cloudflareinsights.com/beacon.min.js"
-            strategy="afterInteractive"
-            data-cf-beacon={JSON.stringify({ token: CF_ANALYTICS_TOKEN })}
-          />
-        )}
+        {/* البيكون محروس بعلامة استثناء المالك (lib/analytics-optout):
+            ?analytics=off يحفظها فلا يُشغَّل البيكون، و ?analytics=on يمسحها */}
+        {CF_ANALYTICS_TOKEN && <CloudflareAnalytics token={CF_ANALYTICS_TOKEN} />}
       </body>
     </html>
   );
