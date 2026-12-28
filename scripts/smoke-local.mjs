@@ -1087,6 +1087,13 @@ try {
                      "التحقق من موقع التسليم"])
     assert.ok(!account.includes(str),
       `account-flow must not duplicate settings row ${str}`);
+  // صورة شمس القرية قصاد عنوان الرئيسية مخفية على الشاشات الصغيرة بس
+  // (قرار محمود 2026-12-19، وأكّده 2026-12-28)، والكبيرة زي ما هي.
+  const globalsCssHome = readFileSync("app/globals.css", "utf8");
+  assert.ok(globalsCssHome.includes(".hero-art{display:none}"),
+    "hero art hidden on small screens");
+  assert.ok(!globalsCssHome.includes(".hero-art{margin-top:24px}"),
+    "old small-screen hero art spacing removed");
   const settingsFlow = readFileSync("components/settings-flow.tsx", "utf8");
   for (const str of ['"/notifications"', "/notifications/preferences",
                      "/account/change-password", "/account/delete"])
