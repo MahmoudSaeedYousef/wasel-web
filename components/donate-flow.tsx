@@ -485,18 +485,19 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
               {method ? (
                 <div className="notice info" style={{ margin: 0 }}>
                   {method.kind === "InstaPay" ? (
-                    // إنستاباي بالشكل المعتمد: زرار فتح كبير لما الحكيم
-                    // مدخّل رابط دفع حقيقي، واسم المستخدم زي ما هو
-                    // مكتوب مع نسخ، وكود ملاحظة التحويل مع نسخ — من
-                    // غير سطر «باسم…». من غير رابط: تعليمات نصية
-                    // ونسخ بس، مفيش زرار ميت. واللي حوّل فعلًا ما
-                    // يظهرلوش زرار تحويل تاني.
+                    // إنستاباي بالشكل المعدّل المعتمد (محمود 28-29
+                    // ديسمبر): زرار «افتح InstaPay وحوّل» بس لما
+                    // الحكيم مدخّل رابط دفع ipn.eg حقيقي، وتحته سطر
+                    // بديل صريح، وبعده رقم إنستاباي قابل للنسخ ثم
+                    // «باسم:» — من غير اسم مستخدم ولا كود ملاحظة ولا
+                    // سطر رسوم/إيصال. من غير رابط: مفيش زرار،
+                    // والسطر البديل والرقم وباسم زي ما هما. واللي
+                    // حوّل فعلًا ما يظهرلوش زرار ولا سطر بديل، بس
+                    // الرقم اللي حوّل عليه وباسم.
                     <>
                       <p>
                         {paidMode ? "حوّلت" : "حوّل"}{" "}
                         {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على إنستاباي
-                        {!paidMode && !safePaymentLink(method.paymentLink)
-                          ? " من تطبيقك لاسم المستخدم ده:" : ""}
                       </p>
                       {!paidMode && safePaymentLink(method.paymentLink) && (
                         <>
@@ -510,19 +511,20 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
                           </p>
                         </>
                       )}
+                      {!paidMode && (
+                        <p style={{ marginTop: 10 }}>
+                          لو الرابط ما فتحش معاك، انسخ الرقم والصقه في
+                          تطبيق InstaPay وحوّل بنفسك:
+                        </p>
+                      )}
                       <div className="transfer-copy-row">
-                        <span>اسم المستخدم: <b dir="ltr">{method.number}</b></span>
-                        <CopyButton text={method.number} label="انسخ اسم المستخدم" />
+                        <span>رقم إنستاباي: <b dir="ltr">{method.number}</b></span>
+                        <CopyButton text={method.number} label="انسخ الرقم" />
                       </div>
-                      {method.noteInstruction && (
-                        <div className="transfer-copy-row">
-                          <span>
-                            كود ملاحظة التحويل:{" "}
-                            <b dir="auto">{method.noteInstruction}</b>
-                          </span>
-                          <CopyButton text={method.noteInstruction}
-                            label="انسخ كود الملاحظة" />
-                        </div>
+                      {method.recipientName && (
+                        <p style={{ marginTop: 8 }}>
+                          باسم: {method.recipientName}
+                        </p>
                       )}
                     </>
                   ) : (
@@ -534,7 +536,9 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
                       {method.noteInstruction ? <><br />{method.noteInstruction}</> : null}
                     </>
                   )}
-                  {!paidMode && <p style={{ marginTop: 10 }}>رسوم التحويل على المرسل، وبعد التحويل ارفع الإيصال هنا.</p>}
+                  {/* سطر الرسوم/الإيصال اتشال من خطوة إنستاباي
+                      بالشكل المعدّل، وباقي الطرق زي ما هي */}
+                  {!paidMode && method.kind !== "InstaPay" && <p style={{ marginTop: 10 }}>رسوم التحويل على المرسل، وبعد التحويل ارفع الإيصال هنا.</p>}
                 </div>
               ) : (
                 <p style={{ color: "#5B6B70" }}>اختار وسيلة التحويل في الخطوة اللي فاتت عشان يظهر الرقم هنا.</p>
