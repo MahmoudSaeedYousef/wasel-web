@@ -10,6 +10,7 @@ import { isHakimRole } from "@/lib/hakim";
 import { fetchHakimQueueCounts } from "@/lib/hakim-donations";
 import { fetchPendingIdentityCount } from "@/lib/hakim-admin";
 import { fetchHakimRequestCounts } from "@/lib/hakim-requests";
+import { fetchCaseReportsNewCount } from "@/lib/case-reports";
 import {
   isRegistrationPending, REGISTRATION_PENDING_MESSAGE,
 } from "@/lib/account";
@@ -44,6 +45,7 @@ export default function AccountFlow() {
   const [identityCount, setIdentityCount] = useState<number | null>(null);
   const [registrationCount, setRegistrationCount] = useState<number | null>(null);
   const [resetCount, setResetCount] = useState<number | null>(null);
+  const [caseReportsCount, setCaseReportsCount] = useState<number | null>(null);
   const researcher = isResearcherRole(profile?.role);
   const hakim = isHakimRole(profile?.role);
   useEffect(() => {
@@ -56,6 +58,9 @@ export default function AccountFlow() {
       void fetchHakimRequestCounts().then((c) => {
         setRegistrationCount(c.registration);
         setResetCount(c.passwordReset);
+      });
+      void fetchCaseReportsNewCount().then((n) => {
+        if (n !== null) setCaseReportsCount(n);
       });
       void fetchHakimQueueCounts().then((c) => {
         // «شغلي» للحكيم بيظهر بس لو فيه حاجة مستنية مراجعة فعلًا:
@@ -127,6 +132,11 @@ export default function AccountFlow() {
               <Row href="/hakim/admin/registration-requests" icon="📝"
                 title="طلبات التسجيل"
                 sub="حسابات جديدة بانتظار موافقتك" count={registrationCount} />
+            )}
+            {hakim && (
+              <Row href="/hakim/admin/case-reports" icon="📣"
+                title="بلاغات الحالات"
+                sub="أسر اتبلّغ عنها وبانتظار تواصلك" count={caseReportsCount} />
             )}
             {hakim && (
               <Row href="/hakim/admin/password-reset-requests" icon="🔑"
