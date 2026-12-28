@@ -101,6 +101,24 @@ try {
     && homePageSrc.includes("c.id !== featured?.id")
     && homePageSrc.includes("urgent: true"),
     "featured urgent: first-donor text, grid dedupe, urgent filter");
+  // نصوص «بلّغ عن حالة» المعتمدة حرفيًا (قرار محمود 2026-12-28)
+  const reportSrc = readFileSync("components/case-report-flow.tsx", "utf8");
+  for (const str of ["بلّغ عن حالة",
+                     "تعرف أسرة أو شخص محتاج مساعدة؟ ساعدنا نوصل له",
+                     "اسم الأسرة أو الشخص *", 'placeholder="اكتب الاسم"',
+                     "رقم للتواصل *", 'placeholder="01xxxxxxxxx"',
+                     "رقم هاتف يمكن للإدارة التواصل من خلاله مع الأسرة، ولن يظهر",
+                     "العنوان أو المنطقة *", 'placeholder="اكتب العنوان أو المنطقة"',
+                     "تفاصيل الاحتياج *",
+                     "وضّح طبيعة الاحتياج وأي تفاصيل تساعد اللجنة على فهم الحالة.",
+                     "الأسرة موافقة على تواصل إدارة اللجنة معها بخصوص الحالة.",
+                     "ماذا يحدث بعد الإرسال؟",
+                     "تصل البيانات إلى إدارة اللجنة لمراجعتها والتحقق منها. إرسال",
+                     "الحالة لا يعني اعتمادها أو نشرها.",
+                     "إرسال الحالة للمراجعة"])
+    assert.ok(reportSrc.includes(str), `report-case text missing: ${str}`);
+  for (const gone of ["إيه اللي محتاجينه؟", "ابعت البلاغ", "البلاغ بيوصل للإدارة"])
+    assert.ok(!reportSrc.includes(gone), `report-case old text remains: ${gone}`);
   const impactSrc = readFileSync("components/home-impact.tsx", "utf8");
   for (const str of ["لم تساهم بعد. ابدأ بحالة واحدة", "شوف أثرك",
                      '"Verified"', '"Delivered"', 'status !== "authenticated"'])
