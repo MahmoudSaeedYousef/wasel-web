@@ -59,16 +59,29 @@ export default async function HowItWorksPage() {
         {transfer.methods.length ? (
           <div className="account-list">
             {transfer.methods.map((m) => (
-              <div key={m.id} className="account-row">
+              // إنستاباي هنا بنفس تصحيح خطوة التبرع: اسم المستخدم
+              // زي ما هو من غير سطر «باسم…» ونسخ بتسمية صح وكود
+              // ملاحظة بنسخه — لكن من غير زرار «افتح InstaPay
+              // وحوّل»، لأن دي صفحة شرح والتحويل نفسه بيتم من
+              // خطوة التبرع بالمبلغ والدور والإيصال.
+              <div key={m.id} className="account-row"
+                style={m.kind === "InstaPay" ? { flexWrap: "wrap" } : undefined}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b dir="ltr">{m.number}</b>
                   <small>
                     {transferMethodLabel(m.kind)}
-                    {m.recipientName ? ` · باسم ${m.recipientName}` : ""}
-                    {m.noteInstruction ? ` · ${m.noteInstruction}` : ""}
+                    {m.kind !== "InstaPay" && m.recipientName
+                      ? ` · باسم ${m.recipientName}` : ""}
+                    {m.kind === "InstaPay" && m.noteInstruction
+                      ? <> · كود ملاحظة التحويل: <span dir="auto">{m.noteInstruction}</span></>
+                      : m.noteInstruction ? ` · ${m.noteInstruction}` : ""}
                   </small>
                 </span>
-                <CopyButton text={m.number} label="انسخ الرقم" />
+                <CopyButton text={m.number}
+                  label={m.kind === "InstaPay" ? "انسخ اسم المستخدم" : "انسخ الرقم"} />
+                {m.kind === "InstaPay" && m.noteInstruction && (
+                  <CopyButton text={m.noteInstruction} label="انسخ كود الملاحظة" />
+                )}
               </div>
             ))}
           </div>

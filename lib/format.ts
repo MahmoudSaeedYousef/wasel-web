@@ -65,3 +65,29 @@ const TRANSFER_KIND_LABEL: Record<string, string> = {
 };
 export const transferMethodLabel = (kind: string | null | undefined) =>
   (kind && TRANSFER_KIND_LABEL[kind]) || "وسيلة تحويل";
+
+// رابط دفع إنستاباي اللي الحكيم دخّله بنفسه (اختياري) — عمره ما يتبني
+// من اسم المستخدم. نفس تحقق الباك إند: https ونطاق ipn.eg بالظبط،
+// وغيابه أو أي شكل تاني معناه مفيش زرار فتح، تعليمات نصية بس.
+export function safePaymentLink(
+  link: string | null | undefined,
+): string | null {
+  const value = link?.trim();
+  if (!value || value.length > 512 || /\s/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "ipn.eg"
+      ? value : null;
+  } catch { return null; }
+}
+
+// تحقق محلي خفيف قبل الحفظ في إعدادات الحكيم؛ الفاضي مقبول (اختياري)،
+// وخطأ الباك إند العربي هو اللي بيظهر لو عدّى من هنا واترفض هناك.
+export function paymentLinkError(
+  link: string | null | undefined,
+): string | null {
+  if (!link?.trim()) return null;
+  return safePaymentLink(link)
+    ? null
+    : "رابط الدفع لازم يكون رابط إنستاباي رسمي بيبدأ بـ https://ipn.eg/ أو يفضل فاضي.";
+}

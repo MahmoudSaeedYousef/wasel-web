@@ -121,7 +121,11 @@ export async function fetchSettings(): Promise<PublicSettings | null> {
 export async function fetchTransferMethods(): Promise<{ methods: TransferMethod[]; error: boolean }> {
   const r = await getJson<{ data: TransferMethod[] }>("/api/settings/transfer-methods");
   if (!r.ok) return { methods: [], error: true };
-  return { methods: (r.data?.data ?? []).filter((m) => m.isEnabled), error: false };
+  return {
+    methods: (r.data?.data ?? []).filter((m) => m.isEnabled)
+      .map((m) => ({ ...m, paymentLink: m.paymentLink ?? null })),
+    error: false,
+  };
 }
 
 export async function fetchStats(): Promise<VillageStats | null> {
