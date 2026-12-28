@@ -118,6 +118,16 @@ try {
   assert.ok(homeCss.includes(".home-featured h3 a::after")
     && homeCss.includes(".home-featured .btn{position:relative;z-index:2}"),
     "whole featured card clickable, donate button stays separate");
+  // قرار محمود 2026-12-28: الصغير يركز على حملة الأسبوع بس والشبكة
+  // تختفي مع بقاء زر «كل الحالات»، والكبير بالشبكة، وبلا حملة لا إخفاء
+  assert.ok(homePageSrc.includes('featured ? " home-cases-sec-focus" : ""')
+    && home.includes("home-cases-sec-focus")
+    && home.includes("كل الحالات"),
+    "home focus class only with featured, all-cases button stays");
+  assert.ok(homeCss.includes("@media (max-width:860px){\n  .home-cases-sec-focus{padding:6px 0 18px}")
+    && homeCss.includes(".home-cases-sec-focus .cards,.home-cases-sec-focus .notice{display:none}")
+    && !homeCss.includes(".home-cases-sec-focus{display:none}"),
+    "small screens hide grid not whole section, large unaffected");
   const coveredId = "55555555-5555-5555-5555-555555555555";
   const coveredPage = await (await fetch(`${WEB}/cases/${coveredId}`)).text();
   assert.ok(coveredPage.includes("حوّلت فعلًا؟ سجّل دفعتك"),
