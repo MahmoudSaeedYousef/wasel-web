@@ -117,14 +117,15 @@ export default function CaseReportFlow() {
     <div className="panel">
       <h2 style={{ fontSize: 24 }}>بلّغ عن حالة</h2>
       <p className="section-sub" style={{ marginBottom: 16 }}>
-        تعرف أسرة محتاجة مساعدة؟ بلّغ عنها في خطوة واحدة، من غير حساب
-        ولا صور ولا مستندات.
+        تعرف أسرة أو شخص محتاج مساعدة؟ ساعدنا نوصل له، وعرّف إدارة
+        اللجنة بالحالة من خلال البيانات التالية.
       </p>
       {error && <div className="notice err" role="alert">{error}</div>}
       <form onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="report-family-name">اسم الأسرة أو الشخص *</label>
           <input id="report-family-name" autoComplete="off"
+            placeholder="اكتب الاسم"
             value={form.familyName} disabled={busy}
             onChange={(e) => set("familyName", e.target.value)} />
           {fieldError("familyName")}
@@ -137,20 +138,23 @@ export default function CaseReportFlow() {
             value={form.contactPhone} disabled={busy}
             onChange={(e) => set("contactPhone", e.target.value)} />
           <p className="field-hint">
-            الرقم اللي الإدارة تقدر تتواصل بيه مع الأسرة، ومش بيظهر للناس.
+            رقم هاتف يمكن للإدارة التواصل من خلاله مع الأسرة، ولن يظهر
+            للآخرين.
           </p>
           {fieldError("contactPhone")}
         </div>
         <div className="field">
           <label htmlFor="report-area">العنوان أو المنطقة *</label>
           <input id="report-area" autoComplete="off"
+            placeholder="اكتب العنوان أو المنطقة"
             value={form.area} disabled={busy}
             onChange={(e) => set("area", e.target.value)} />
           {fieldError("area")}
         </div>
         <div className="field">
-          <label htmlFor="report-need">إيه اللي محتاجينه؟ *</label>
+          <label htmlFor="report-need">تفاصيل الاحتياج *</label>
           <textarea id="report-need" rows={4}
+            placeholder="وضّح طبيعة الاحتياج وأي تفاصيل تساعد اللجنة على فهم الحالة."
             value={form.needSummary} disabled={busy}
             onChange={(e) => set("needSummary", e.target.value)} />
           {fieldError("needSummary")}
@@ -158,16 +162,18 @@ export default function CaseReportFlow() {
         <label className="agree-row">
           <input type="checkbox" checked={form.familyConsent} disabled={busy}
             onChange={(e) => set("familyConsent", e.target.checked)} />
-          <span>الأسرة موافقة إن الإدارة تتواصل معاها بخصوص البلاغ ده. *</span>
+          <span>الأسرة موافقة على تواصل إدارة اللجنة معها بخصوص الحالة. *</span>
         </label>
         {fieldError("familyConsent")}
         <div className="notice info">
-          البلاغ بيوصل للإدارة وتراجعه ضمن شغلها. ده مش معناه إن الحالة
-          هتتنشر، ولا إن التواصل هيحصل في وقت معين.
+          <strong>ماذا يحدث بعد الإرسال؟</strong>
+          <br />
+          تصل البيانات إلى إدارة اللجنة لمراجعتها والتحقق منها. إرسال
+          الحالة لا يعني اعتمادها أو نشرها.
         </div>
         <button type="submit" className="btn btn-primary"
           style={{ width: "100%" }} disabled={busy}>
-          {busy ? "بنبعت…" : "ابعت البلاغ"}
+          {busy ? "بنبعت…" : "إرسال الحالة للمراجعة"}
         </button>
       </form>
     </div>
