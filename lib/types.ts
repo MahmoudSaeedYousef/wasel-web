@@ -113,6 +113,8 @@ export interface TransferMethod {
 export interface PublicSettings {
   supportWhatsAppNumber: string; supportWhatsAppDisplay: string;
   villageName: string; committeeName: string;
+  // استقبال «شكوى أو اقتراح» مفتوح ولا مقفول من الحكيم.
+  feedbackEnabled?: boolean;
 }
 export interface VillageStats { totalDeliveredItems: number; totalClosedCases: number; totalDonationAmount: number; }
 

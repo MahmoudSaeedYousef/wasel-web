@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { apiFetch, logout } from "@/lib/client";
 import { useSupportWhatsApp } from "./account-shared";
+import { FeedbackRow } from "./feedback-flow";
 import { ShareApp } from "./share-actions";
 import PwaInstall from "./pwa-install";
 
@@ -106,6 +107,7 @@ export default function SettingsFlow() {
             <span className="account-row-arrow" aria-hidden="true">‹</span>
           </a>
         )}
+        <FeedbackRow />
         <div className="account-row">
           <span className="account-row-icon" aria-hidden="true">📱</span>
           <span style={{ flex: 1, minWidth: 0 }}><PwaInstall /></span>
