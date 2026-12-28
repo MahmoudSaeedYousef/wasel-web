@@ -7,7 +7,10 @@ import {
   isEgyptianMobile, isRegistrationPending, normalizePhone,
   REGISTRATION_PENDING_MESSAGE,
 } from "@/lib/account";
-import { rateLimitRetrySeconds, rateLimitText } from "@/lib/donation-ui";
+import {
+  apiErrorCode, rateLimitRetrySeconds, rateLimitText,
+} from "@/lib/donation-ui";
+import { PHASE_ONE_ADD_CASE_MESSAGE } from "@/lib/phase-one";
 
 // إنشاء حالة بأربع خطوات زي التطبيق: البيانات الأساسية، الاحتياجات،
 // بيانات المستفيد، المرفقات. صور العرض منفصلة عن مستندات الإثبات،
@@ -289,7 +292,14 @@ export default function CreateCaseFlow() {
       }
       if (!res.ok || data?.isSuccess === false) {
         const text = data?.message || "ما قدرناش نبعت الطلب، راجع البيانات وجرّب تاني.";
-        if (res.status === 403) {
+        // المرحلة الأولى: 403 بكود PHASE_ONE_STAFF_ONLY مش رفض
+        // هوية، فبيتعرض برسالة عربية محترمة من غير ورقة الهوية،
+        // والمسودة بتفضل محفوظة على الجهاز زي ما هي.
+        if (apiErrorCode(data) === "PHASE_ONE_STAFF_ONLY") {
+          setMsg({ kind: "warn", text: PHASE_ONE_ADD_CASE_MESSAGE });
+          requestAnimationFrame(() =>
+            msgRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+        } else if (res.status === 403) {
           setIdentityReason(null);
           setSheet("identity-rejected");
           setMsg({ kind: "err", text });
