@@ -125,7 +125,10 @@ export default async function Home() {
         </section>
       )}
 
-      <section className="home-sec">
+      {/* قرار محمود 2026-12-28: على الحجم الصغير الرئيسية تركز على
+          حملة الأسبوع بس وباقي الحالات في صفحة الحالات، والكبير
+          بالشبكة زي ما هو. بلا حملة الشبكة تفضل ظاهرة في الحجمين. */}
+      <section className={`home-sec${featured ? " home-cases-sec-focus" : ""}`}>
         <h2>حالات مستنية مساعدتك</h2>
         <p className="section-sub">المفتوحة للتبرع بتظهر الأول دايمًا. اختار حالة واتبرع من هنا على طول.</p>
         {shown.length ? (
@@ -135,7 +138,7 @@ export default async function Home() {
         ) : (
           <div className="notice info">مفيش حالات منشورة دلوقتي. تقدر تعمل تبرع عام وهيروح لأكتر حالة محتاجة.</div>
         )}
-        <p style={{ marginTop: 22 }}><Link className="btn btn-ghost" href="/cases">كل الحالات</Link></p>
+        <p className="home-cases-all"><Link className="btn btn-ghost" href="/cases">كل الحالات</Link></p>
       </section>
 
       <section className="home-sec home-sec-tight">
