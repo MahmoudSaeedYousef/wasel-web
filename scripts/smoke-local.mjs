@@ -808,13 +808,26 @@ try {
     method: "PUT", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ enabled: true }) });
   assert.equal((await res.json()).data, true, "location switch back on");
-  // طرق تحويل: إضافة إنستاباي وإيقاف وسجل تغيير، بلا حذف
+  // طرق تحويل: إضافة إنستاباي بالرقم ورابط الدفع، مسح الرابط،
+  // إيقاف وسجل تغيير، بلا حذف
   res = await fetch(`${API}/api/admin/settings/transfer-methods`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: "InstaPay", number: "wasel@instapay",
-      recipientName: "واصل", displayOrder: 2, noteInstruction: "تبرع" }) });
+    body: JSON.stringify({ kind: "InstaPay", number: "01000000000",
+      recipientName: "واصل", displayOrder: 3, noteInstruction: null,
+      paymentLink: "https://ipn.eg/mock-test" }) });
   const insta = (await res.json()).data;
   assert.equal(insta.kind, "InstaPay", "instapay added");
+  assert.equal(insta.number, "01000000000", "instapay number saved");
+  assert.equal(insta.paymentLink, "https://ipn.eg/mock-test",
+    "instapay payment link saved");
+  res = await fetch(
+    `${API}/api/admin/settings/transfer-methods/${insta.id}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "InstaPay", number: "01000000000",
+        recipientName: "واصل", displayOrder: 3, noteInstruction: null,
+        paymentLink: null }) });
+  assert.equal((await res.json()).data.paymentLink, null,
+    "instapay payment link cleared");
   res = await fetch(
     `${API}/api/admin/settings/transfer-methods/${insta.id}/enabled`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -825,6 +838,16 @@ try {
   assert.ok(changeLogs.length >= 2 && changeLogs[0].old
     && changeLogs[0].new.isEnabled === false,
     "change log with before and after");
+  // القائمة العامة: إنستاباي المزروعة برابطها ظاهرة، والموقوفة مخفية
+  res = await fetch(`${API}/api/settings/transfer-methods`);
+  const publicMethods = (await res.json()).data;
+  const publicInsta = publicMethods.find((m) => m.kind === "InstaPay");
+  assert.ok(publicInsta && publicInsta.number === "01000000000"
+    && publicInsta.recipientName === "واصل"
+    && publicInsta.paymentLink === "https://ipn.eg/mock-test",
+    "public instapay carries number, recipient and payment link");
+  assert.ok(!publicMethods.some((m) => m.id === insta.id),
+    "disabled method hidden from public list");
   // استثناءات ومفتاح حدود: ردود مفكوكة بلا غلاف
   res = await fetch(`${API}/api/admin/test-exemptions`);
   assert.ok(Array.isArray(await res.json()), "exemptions bare array");
@@ -1632,6 +1655,46 @@ try {
                    "app/how-it-works/page.tsx"])
     assert.ok(src9(f).includes("transferMethodLabel"),
       `${f} must use understandable transfer labels`);
+  // إنستاباي بالشكل المعدّل المعتمد (محمود 28-29 ديسمبر): زرار فتح
+  // بس مع رابط ipn.eg، سطر بديل صريح، رقم قابل للنسخ قبل «باسم:»،
+  // ومن غير اسم مستخدم ولا كود ملاحظة ولا سطر رسوم/إيصال
+  for (const str of ["افتح InstaPay وحوّل",
+                     "لو الرابط ما فتحش معاك، انسخ الرقم والصقه في",
+                     "تطبيق InstaPay وحوّل بنفسك:",
+                     "رقم إنستاباي:", "باسم: {method.recipientName}",
+                     "safePaymentLink(method.paymentLink)"])
+    assert.ok(donateT.includes(str), `instapay donate step missing ${str}`);
+  assert.ok(donateT.indexOf("لو الرابط ما فتحش معاك")
+      < donateT.indexOf("رقم إنستاباي:")
+      && donateT.indexOf("رقم إنستاباي:")
+      < donateT.indexOf("باسم: {method.recipientName}"),
+    "instapay fallback, then number, then recipient name");
+  for (const gone of ["اسم المستخدم:", "انسخ اسم المستخدم",
+                      "كود ملاحظة التحويل", "انسخ كود الملاحظة"])
+    assert.ok(!donateT.includes(gone),
+      `instapay donate step must not show ${gone}`);
+  assert.ok(donateT.includes(
+      'method.kind !== "InstaPay" && <p style={{ marginTop: 10 }}>رسوم التحويل'),
+    "fees/receipt line stays for other methods, gone for instapay");
+  const hiwPage = await (await fetch(`${WEB}/how-it-works`)).text();
+  for (const str of ["رقم إنستاباي", "باسم: واصل", "انسخ الرقم"])
+    assert.ok(hiwPage.includes(str), `how-it-works instapay missing ${str}`);
+  assert.ok(hiwPage.indexOf("رقم إنستاباي")
+      < hiwPage.indexOf("باسم: واصل"),
+    "how-it-works instapay number before recipient name");
+  for (const gone of ["اسم المستخدم", "كود ملاحظة", "ZAKAH",
+                      "افتح InstaPay وحوّل", "ipn.eg"])
+    assert.ok(!hiwPage.includes(gone),
+      `how-it-works must not show ${gone}`);
+  for (const str of ["رقم إنستاباي", "instaPayNumberError",
+                     "مش اسم المستخدم"])
+    assert.ok(hakimAdminSettings.includes(str),
+      `hakim transfer settings missing ${str}`);
+  for (const gone of ["username@instapay", "اسم مستخدم إنستاباي"])
+    assert.ok(!hakimAdminSettings.includes(gone),
+      `hakim transfer settings must not show ${gone}`);
+  assert.ok(fmtT.includes("instaPayNumberError"),
+    "instapay number validation helper missing");
   const cssT = src9("app/globals.css");
   for (const str of [".card h3 a::after", ".cards.grid-view",
                      "grid-template-columns:1fr 1fr", ".cards.list .card{flex-direction:row}"])

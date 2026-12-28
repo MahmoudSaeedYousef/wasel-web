@@ -67,8 +67,8 @@ export const transferMethodLabel = (kind: string | null | undefined) =>
   (kind && TRANSFER_KIND_LABEL[kind]) || "وسيلة تحويل";
 
 // رابط دفع إنستاباي اللي الحكيم دخّله بنفسه (اختياري) — عمره ما يتبني
-// من اسم المستخدم. نفس تحقق الباك إند: https ونطاق ipn.eg بالظبط،
-// وغيابه أو أي شكل تاني معناه مفيش زرار فتح، تعليمات نصية بس.
+// من الرقم. نفس تحقق الباك إند: https ونطاق ipn.eg بالظبط، وغيابه
+// أو أي شكل تاني معناه مفيش زرار فتح، والسطر البديل والنسخ بس.
 export function safePaymentLink(
   link: string | null | undefined,
 ): string | null {
@@ -90,4 +90,18 @@ export function paymentLinkError(
   return safePaymentLink(link)
     ? null
     : "رابط الدفع لازم يكون رابط إنستاباي رسمي بيبدأ بـ https://ipn.eg/ أو يفضل فاضي.";
+}
+
+// رقم إنستاباي عند الحكيم بقى الرقم نفسه، مش اسم المستخدم (الشكل
+// المعدّل المعتمد): أرقام بس مع مسافات أو شرطات أو + في الأول،
+// وعشرة أرقام على الأقل. أي حروف أو @ معناها اسم مستخدم، ويترفض
+// قبل الحفظ برسالة عربية واضحة.
+export function instaPayNumberError(
+  number: string | null | undefined,
+): string | null {
+  const value = number?.trim() ?? "";
+  const digits = value.replace(/\D/g, "");
+  return /^\+?[0-9][0-9\s-]*$/.test(value) && digits.length >= 10
+    ? null
+    : "رقم إنستاباي لازم يكون رقم تليفون بالأرقام، مش اسم مستخدم.";
 }

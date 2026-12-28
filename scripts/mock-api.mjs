@@ -278,7 +278,7 @@ let hakimDonations = [
     createdAt: "2026-12-17T06:00:00Z",
     confirmDeadline: new Date(Date.now() - 3600000).toISOString(),
     hoursLeftToConfirm: 0, isExpired: true, extendedAt: null,
-    transferMethodKind: "InstaPay", transferMethodNumber: "wasel@instapay",
+    transferMethodKind: "InstaPay", transferMethodNumber: "01000000000",
     transferMethodRecipientName: "لجنة زكاة زاوية البقلي",
     isSurplus: false, surplusResolution: null, needsDonorChoice: false,
     needsHakimSettlement: true,
@@ -510,7 +510,14 @@ let appSettings = [
 let transferMethods = [
   { id: "33333333-3333-3333-3333-333333333333", kind: "VodafoneCash",
     number: "01000000000", recipientName: "واصل", displayOrder: 1,
-    isEnabled: true, noteInstruction: null },
+    isEnabled: true, noteInstruction: null, paymentLink: null },
+  // إنستاباي تجريبية بالشكل المعدّل: رقم مش اسم مستخدم، ورابط دفع
+  // وهمي للاختبار بس، وكلمة ملاحظة محفوظة عشان نتأكد إنها ما
+  // بتظهرش للمتبرع في الشكل الجديد.
+  { id: "34343434-3434-3434-3434-343434343434", kind: "InstaPay",
+    number: "01000000000", recipientName: "واصل", displayOrder: 2,
+    isEnabled: true, noteInstruction: "ZAKAH",
+    paymentLink: "https://ipn.eg/mock-test" },
 ];
 let transferChangeLogs = [];
 let testExemptions = [
@@ -598,9 +605,13 @@ export function startMockApi(port = 4010) {
     if (p === "/api/settings/public") return send(res, 200, { data: {
       supportWhatsAppNumber: "201000000000", supportWhatsAppDisplay: "0100 000 0000",
       villageName: "زاوية البقلي", committeeName: "لجنة زكاة زاوية البقلي" } });
-    if (p === "/api/settings/transfer-methods") return send(res, 200, { data: [{
-      id: "33333333-3333-3333-3333-333333333333", kind: "VodafoneCash",
-      number: "01000000000", recipientName: "واصل", noteInstruction: null, isEnabled: true }] });
+    if (p === "/api/settings/transfer-methods") return send(res, 200, {
+      data: transferMethods.filter((m) => m.isEnabled)
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((m) => ({ id: m.id, kind: m.kind, number: m.number,
+          recipientName: m.recipientName,
+          noteInstruction: m.noteInstruction, isEnabled: m.isEnabled,
+          paymentLink: m.paymentLink ?? null })) });
     if (p === "/api/cases/village-stats") return send(res, 200, { data: {
       totalDeliveredItems: 10, totalClosedCases: 5, totalDonationAmount: 50000 } });
     if (p.endsWith("/donation-queue") || p.includes("/donation-queue/"))
@@ -1393,6 +1404,7 @@ export function startMockApi(port = 4010) {
         recipientName: body.recipientName ?? null,
         displayOrder: body.displayOrder ?? transferMethods.length + 1,
         isEnabled: true, noteInstruction: body.noteInstruction ?? null,
+        paymentLink: body.paymentLink ?? null,
       };
       transferMethods.push(method);
       transferChangeLogs = [{
@@ -1402,6 +1414,7 @@ export function startMockApi(port = 4010) {
         new: { kind: method.kind, number: method.number,
           recipientName: method.recipientName,
           noteInstruction: method.noteInstruction,
+          paymentLink: method.paymentLink,
           isEnabled: true, displayOrder: method.displayOrder },
       }, ...transferChangeLogs];
       return send(res, 200, { isSuccess: true, data: method });
@@ -1416,6 +1429,7 @@ export function startMockApi(port = 4010) {
       const before = { kind: method.kind, number: method.number,
         recipientName: method.recipientName,
         noteInstruction: method.noteInstruction,
+        paymentLink: method.paymentLink ?? null,
         isEnabled: method.isEnabled, displayOrder: method.displayOrder };
       if (transferMatch[2] && req.method === "PATCH")
         method.isEnabled = !!body.isEnabled;
@@ -1425,6 +1439,7 @@ export function startMockApi(port = 4010) {
         method.recipientName = body.recipientName ?? null;
         method.displayOrder = body.displayOrder ?? method.displayOrder;
         method.noteInstruction = body.noteInstruction ?? null;
+        method.paymentLink = body.paymentLink ?? null;
       } else return send(res, 404, { error: "not mocked", path: p });
       transferChangeLogs = [{
         id: `26262626-2626-2626-2626-${String(transferChangeLogs.length + 1).padStart(12, "0")}`,
@@ -1433,6 +1448,7 @@ export function startMockApi(port = 4010) {
         new: { kind: method.kind, number: method.number,
           recipientName: method.recipientName,
           noteInstruction: method.noteInstruction,
+          paymentLink: method.paymentLink ?? null,
           isEnabled: method.isEnabled, displayOrder: method.displayOrder },
       }, ...transferChangeLogs];
       return send(res, 200, { isSuccess: true, data: method });

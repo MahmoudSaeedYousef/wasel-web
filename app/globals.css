@@ -553,8 +553,8 @@ footer.site a{color:#fff;text-decoration:none}
 .receipt-meta small{color:#5B6B70}
 .receipt-actions{display:flex;gap:8px;flex-wrap:wrap}
 .receipt-actions .btn{padding:7px 14px;font-size:14.5px}
-/* خطوة التحويل: زرار فتح إنستاباي كبير بعرض الخطوة، وصفوف نسخ
-   اسم المستخدم وكود الملاحظة بتتلف على الموبايل من غير ما تكسر */
+/* خطوة التحويل: زرار فتح إنستاباي كبير بعرض الخطوة، وصف نسخ
+   رقم إنستاباي بيتلف على الموبايل من غير ما يكسر */
 .instapay-open{display:block;width:100%;margin-top:10px;padding:16px 20px;font-size:18px}
 .transfer-copy-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .transfer-copy-row b{overflow-wrap:anywhere}

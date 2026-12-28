@@ -59,29 +59,27 @@ export default async function HowItWorksPage() {
         {transfer.methods.length ? (
           <div className="account-list">
             {transfer.methods.map((m) => (
-              // إنستاباي هنا بنفس تصحيح خطوة التبرع: اسم المستخدم
-              // زي ما هو من غير سطر «باسم…» ونسخ بتسمية صح وكود
-              // ملاحظة بنسخه — لكن من غير زرار «افتح InstaPay
-              // وحوّل»، لأن دي صفحة شرح والتحويل نفسه بيتم من
-              // خطوة التبرع بالمبلغ والدور والإيصال.
-              <div key={m.id} className="account-row"
-                style={m.kind === "InstaPay" ? { flexWrap: "wrap" } : undefined}>
+              // إنستاباي هنا بنفس شكل خطوة التبرع المعدّل: الرقم
+              // قابل للنسخ وبعده «باسم:» — من غير اسم مستخدم ولا
+              // كود ملاحظة. ومن غير زرار «افتح InstaPay وحوّل»
+              // ولا سطر بديل، لأن دي صفحة شرح والتحويل نفسه بيتم
+              // من خطوة التبرع بالمبلغ والدور والإيصال.
+              <div key={m.id} className="account-row">
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <b dir="ltr">{m.number}</b>
                   <small>
-                    {transferMethodLabel(m.kind)}
-                    {m.kind !== "InstaPay" && m.recipientName
-                      ? ` · باسم ${m.recipientName}` : ""}
-                    {m.kind === "InstaPay" && m.noteInstruction
-                      ? <> · كود ملاحظة التحويل: <span dir="auto">{m.noteInstruction}</span></>
-                      : m.noteInstruction ? ` · ${m.noteInstruction}` : ""}
+                    {m.kind === "InstaPay"
+                      ? "رقم إنستاباي" : transferMethodLabel(m.kind)}
+                    {m.recipientName
+                      ? m.kind === "InstaPay"
+                        ? ` · باسم: ${m.recipientName}`
+                        : ` · باسم ${m.recipientName}`
+                      : ""}
+                    {m.kind !== "InstaPay" && m.noteInstruction
+                      ? ` · ${m.noteInstruction}` : ""}
                   </small>
                 </span>
-                <CopyButton text={m.number}
-                  label={m.kind === "InstaPay" ? "انسخ اسم المستخدم" : "انسخ الرقم"} />
-                {m.kind === "InstaPay" && m.noteInstruction && (
-                  <CopyButton text={m.noteInstruction} label="انسخ كود الملاحظة" />
-                )}
+                <CopyButton text={m.number} label="انسخ الرقم" />
               </div>
             ))}
           </div>

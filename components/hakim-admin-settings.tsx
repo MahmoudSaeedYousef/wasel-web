@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { arabicDate, normalizePhone } from "@/lib/account";
-import { paymentLinkError, safePaymentLink } from "@/lib/format";
+import {
+  instaPayNumberError, paymentLinkError, safePaymentLink,
+} from "@/lib/format";
 import { hakimAction, jsonInit } from "@/lib/hakim";
 import {
   addTestExemption, fetchAppSettings, fetchDeliveryLocationEnabled,
@@ -295,8 +297,8 @@ export function HakimTransferMethodsFlow() {
         <div className="notice warn">
           <b>إنستاباي غير مضافة بعد</b>
           <p>
-            لن يظهر إنستاباي للمتبرعين ضمن طرق التحويل حتى تضيف اسم
-            مستخدم إنستاباي أو رقم الهاتف واسم المستلم هنا وتفعّل الطريقة.
+            لن يظهر إنستاباي للمتبرعين ضمن طرق التحويل حتى تضيف رقم
+            إنستاباي واسم المستلم هنا وتفعّل الطريقة.
           </p>
           <button className="btn btn-primary" disabled={busy}
             onClick={() => { setError(null); setSheet({ kind: "edit", method: null }); }}>
@@ -333,7 +335,7 @@ export function HakimTransferMethodsFlow() {
             <p className="field-hint">
               {safePaymentLink(m.paymentLink)
                 ? "رابط الدفع مضاف، وزرار «افتح InstaPay وحوّل» هيظهر للمتبرع."
-                : "رابط الدفع غير مضاف، والمتبرع هيشوف اسم المستخدم والنسخ بس."}
+                : "رابط الدفع غير مضاف، مفيش زرار فتح، والمتبرع هيشوف سطر النسخ ورقم إنستاباي وباسم."}
             </p>
           )}
           <div className="notice info">
@@ -432,16 +434,16 @@ async function move(a: TransferMethod, b: TransferMethod | undefined,
 }
 
 function donorPreview(m: {
-  kind: string; number: string; noteInstruction: string | null;
-  paymentLink?: string | null;
+  kind: string; number: string; recipientName?: string | null;
+  noteInstruction: string | null; paymentLink?: string | null;
 }): string {
   if (m.kind === "InstaPay")
     return (safePaymentLink(m.paymentLink)
-      ? "هيظهر زرار «افتح InstaPay وحوّل» بيفتح صفحة التحويل على طول، وتحتة "
-      : "")
-      + `اسم مستخدم إنستاباي: ${m.number}`
-      + (m.noteInstruction
-        ? `، وكود ملاحظة التحويل «${m.noteInstruction}».` : ".");
+      ? "هيظهر زرار «افتح InstaPay وحوّل» بيفتح صفحة التحويل على طول، وتحته سطر: "
+      : "مفيش زرار فتح، وهيظهر سطر: ")
+      + "لو الرابط ما فتحش معاك، انسخ الرقم والصقه في تطبيق InstaPay وحوّل بنفسك. "
+      + `رقم إنستاباي: ${m.number}`
+      + (m.recipientName ? `، باسم: ${m.recipientName}.` : ".");
   return `تعليمات التحويل — حوّل إلى هذا الرقم: ${m.number}، وصوّر إيصال`
     + " التحويل وعد إلى هنا لرفعه في الخطوة التالية."
     + (m.noteInstruction
@@ -481,8 +483,14 @@ function TransferMethodSheet({ method, busy, error, nextOrder,
     const displayOrder = Number.parseInt(order, 10);
     if (!number.trim() || !recipient.trim()
         || !Number.isInteger(displayOrder) || displayOrder < 1) {
-      setLocalError("اكتب الرقم أو اسم المستخدم واسم المستلم وترتيب العرض.");
+      setLocalError("اكتب الرقم واسم المستلم وترتيب العرض.");
       return;
+    }
+    // رقم إنستاباي بقى الرقم نفسه مش اسم المستخدم؛ الحفظ بيترفض
+    // محليًا لو اتكتب اسم مستخدم أو حروف.
+    if (kind === "InstaPay") {
+      const numberError = instaPayNumberError(number);
+      if (numberError) { setLocalError(numberError); return; }
     }
     // رابط الدفع اختياري ولإنستاباي بس في الواجهة؛ أي رابط محفوظ
     // لطريقة تانية يفضل زي ما هو وما يتمسحش بالحفظ.
@@ -522,25 +530,36 @@ function TransferMethodSheet({ method, busy, error, nextOrder,
         </div>
         <div className="field">
           <label htmlFor="admin-method-number">
-            {kind === "InstaPay" ? "اسم مستخدم إنستاباي" : "رقم التحويل"}
+            {kind === "InstaPay" ? "رقم إنستاباي" : "رقم التحويل"}
           </label>
           <input id="admin-method-number" value={number} disabled={busy}
-            dir="ltr" style={{ textAlign: "right" }}
-            placeholder={kind === "InstaPay" ? "username@instapay" : "01xxxxxxxxx"}
+            dir="ltr" style={{ textAlign: "right" }} inputMode="tel"
+            placeholder="01xxxxxxxxx"
             onChange={(e) => setNumber(e.target.value)} />
+          {kind === "InstaPay" && (
+            <p className="field-hint">
+              الرقم اللي المتبرع هينسخه ويلصقه في تطبيق InstaPay،
+              مش اسم المستخدم.
+            </p>
+          )}
         </div>
         <div className="field">
           <label htmlFor="admin-method-recipient">اسم المستلم</label>
           <input id="admin-method-recipient" value={recipient} disabled={busy}
-            placeholder="الاسم اللي يظهر للمتبرع"
+            placeholder="الاسم اللي يظهر للمتبرع بعد «باسم:»"
             onChange={(e) => setRecipient(e.target.value)} />
         </div>
-        <div className="field">
-          <label htmlFor="admin-method-note">كلمة الملاحظة</label>
-          <input id="admin-method-note" value={note} disabled={busy}
-            placeholder="الكلمة التي يكتبها المتبرع في ملاحظة التحويل (اختياري)"
-            onChange={(e) => setNote(e.target.value)} />
-        </div>
+        {/* كلمة الملاحظة ما بقتش تظهر للمتبرع في إنستاباي بالشكل
+            المعدّل، فخانتها بتختفي هنا وأي قيمة محفوظة بتفضل زي
+            ما هي من غير ما تتمسح بالحفظ. باقي الطرق زي ما هي. */}
+        {kind !== "InstaPay" && (
+          <div className="field">
+            <label htmlFor="admin-method-note">كلمة الملاحظة</label>
+            <input id="admin-method-note" value={note} disabled={busy}
+              placeholder="الكلمة التي يكتبها المتبرع في ملاحظة التحويل (اختياري)"
+              onChange={(e) => setNote(e.target.value)} />
+          </div>
+        )}
         {kind === "InstaPay" && (
           <div className="field">
             <label htmlFor="admin-method-payment-link">رابط الدفع (اختياري)</label>
@@ -553,7 +572,8 @@ function TransferMethodSheet({ method, busy, error, nextOrder,
             <p className="field-hint" id="admin-method-payment-link-hint">
               رابط التحويل الحقيقي من إنستاباي نفسه. لو اتكتب، هيظهر
               للمتبرع زرار «افتح InstaPay وحوّل» بيفتح صفحة التحويل على
-              طول. ولو فضل فاضي، المتبرع هيحوّل باسم المستخدم والنسخ بس.
+              طول. ولو فضل فاضي، مفيش زرار، والمتبرع هينسخ رقم
+              إنستاباي ويحوّل بنفسه.
             </p>
           </div>
         )}
@@ -567,6 +587,7 @@ function TransferMethodSheet({ method, busy, error, nextOrder,
           <b>ما سيظهر للمتبرع</b>
           <p>{donorPreview({
             kind, number: number.trim() || "…",
+            recipientName: recipient.trim() || null,
             noteInstruction: note.trim() || null,
             paymentLink: kind === "InstaPay" ? paymentLink : null,
           })}</p>
