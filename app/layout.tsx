@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand";
 import { fetchSettings, SITE_URL } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import HeaderAuth from "@/components/header-auth";
+import { HeaderAddCaseLink } from "@/components/add-case-gate";
 import BottomNav from "@/components/bottom-nav";
 import DeletionGuard from "@/components/deletion-guard";
 import { RealtimeProvider } from "@/lib/realtime";
@@ -50,7 +51,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/cases">الحالات</Link>
               <Link href="/donate">تبرع عام</Link>
               <Link href="/track">تابع تبرعك</Link>
-              <Link href="/create-case">اطلب مساعدة</Link>
+              {/* المرحلة الأولى: المدخل للباحث والحكيم بس (lib/phase-one) */}
+              <HeaderAddCaseLink />
               <Link href="/my">أثري</Link>
             </nav>
             <div className="header-actions">

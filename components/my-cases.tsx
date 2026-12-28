@@ -9,6 +9,7 @@ import {
   CASE_STATUS_LABEL, CASE_TYPE_SHORT_LABEL, type WaselCase,
 } from "@/lib/types";
 import { CaseAmounts } from "./case-card";
+import { useAddCaseAccess } from "@/lib/phase-one";
 
 // «طلباتي»: حالات المساعدة اللي صاحب الحساب قدمها، بأي حالة طلب.
 // GET /api/cases/mine — الرد PagedResult، وسبب الرفض وبانتظار
@@ -26,6 +27,9 @@ function statusBadge(c: WaselCase): { label: string; cls: string } {
 
 export default function MyCases() {
   const { status: authStatus } = useAuth();
+  // المرحلة الأولى: مدخل «تقديم طلب جديد» للباحث والحكيم بس،
+  // وطلبات المستخدم العادي الموجودة بتفضل ظاهرة زي ما هي.
+  const canAddCase = useAddCaseAccess() === "yes";
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [cases, setCases] = useState<WaselCase[]>([]);
   const [page, setPage] = useState(1);
@@ -78,9 +82,11 @@ export default function MyCases() {
       {cases.length === 0 ? (
         <div style={{ textAlign: "center", padding: "10px 0" }}>
           <p>لسه ما قدمتش أي طلب مساعدة.</p>
-          <p style={{ marginTop: 6, color: "#5B6B70" }}>
-            تقدر تقدم طلب لنفسك أو لحد تعرفه في القرية، واللجنة بتتحقق قبل أي نشر.
-          </p>
+          {canAddCase && (
+            <p style={{ marginTop: 6, color: "#5B6B70" }}>
+              تقدر تقدم طلب لنفسك أو لحد تعرفه في القرية، واللجنة بتتحقق قبل أي نشر.
+            </p>
+          )}
         </div>
       ) : cases.map((c) => {
         const badge = statusBadge(c);
@@ -134,14 +140,18 @@ export default function MyCases() {
           }}>{loadingMore ? "بنحمّل…" : "شوف طلبات أقدم"}</button>
         </p>
       )}
-      <p style={{ marginTop: 18 }}>
-        <Link className="btn btn-primary" style={{ width: "100%" }} href="/create-case">
-          تقديم طلب جديد
-        </Link>
-      </p>
-      <p style={{ marginTop: 10, color: "#5B6B70", fontSize: 14.5, textAlign: "center" }}>
-        تقدر يكون عندك لحد ٣ حالات مفتوحة في نفس الوقت.
-      </p>
+      {canAddCase && (
+        <>
+          <p style={{ marginTop: 18 }}>
+            <Link className="btn btn-primary" style={{ width: "100%" }} href="/create-case">
+              تقديم طلب جديد
+            </Link>
+          </p>
+          <p style={{ marginTop: 10, color: "#5B6B70", fontSize: 14.5, textAlign: "center" }}>
+            تقدر يكون عندك لحد ٣ حالات مفتوحة في نفس الوقت.
+          </p>
+        </>
+      )}
     </div>
   );
 }
