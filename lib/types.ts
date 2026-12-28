@@ -109,6 +109,9 @@ export const PLEDGE_STATUS_LABEL: Record<string, string> = {
 export interface TransferMethod {
   id: string; kind: string; number: string;
   recipientName: string | null; noteInstruction: string | null; isEnabled: boolean;
+  // رابط دفع إنستاباي الاختياري اللي الحكيم دخّله؛ غيابه من باك إند
+  // أقدم = null، ومفيش زرار فتح من غيره.
+  paymentLink: string | null;
 }
 export interface PublicSettings {
   supportWhatsAppNumber: string; supportWhatsAppDisplay: string;

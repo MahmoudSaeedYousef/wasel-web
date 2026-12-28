@@ -126,6 +126,8 @@ export interface TransferMethod {
   displayOrder: number;
   isEnabled: boolean;
   noteInstruction: string | null;
+  // رابط دفع إنستاباي الاختياري؛ غيابه من باك إند أقدم = null.
+  paymentLink: string | null;
 }
 
 export const TRANSFER_KINDS = [
@@ -143,6 +145,7 @@ export async function fetchTransferMethods(): Promise<TransferMethod[]> {
   if (!res.ok || body?.isSuccess === false || !Array.isArray(body?.data))
     throw new Error("transfer-methods-load-failed");
   return (body.data as TransferMethod[])
+    .map((m) => ({ ...m, paymentLink: m.paymentLink ?? null }))
     .sort((a, b) => a.displayOrder - b.displayOrder);
 }
 
@@ -155,10 +158,12 @@ export interface TransferChangeLog {
   old: {
     kind: string; number: string; recipientName: string | null;
     noteInstruction: string | null; isEnabled: boolean; displayOrder: number;
+    paymentLink?: string | null;
   } | null;
   new: {
     kind: string; number: string; recipientName: string | null;
     noteInstruction: string | null; isEnabled: boolean; displayOrder: number;
+    paymentLink?: string | null;
   };
 }
 

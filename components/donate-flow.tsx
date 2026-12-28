@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DonationQueueStatus, TransferMethod, WaselCase } from "@/lib/types";
 import { PURPOSE_LABEL } from "@/lib/types";
-import { egp, transferMethodLabel } from "@/lib/format";
+import { egp, safePaymentLink, transferMethodLabel } from "@/lib/format";
 import { API_BASE } from "@/lib/api";
 import { apiFetch, deviceId, getToken } from "@/lib/client";
 import SurplusChoice from "./surplus-choice";
@@ -484,12 +484,57 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
               <h3>{paidMode ? "اللي حوّلت عليه" : "حوّل من تطبيقك"}</h3>
               {method ? (
                 <div className="notice info" style={{ margin: 0 }}>
-                  {paidMode ? "حوّلت" : "حوّل"} {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على{" "}
-                  {transferMethodLabel(method.kind)}: <b dir="ltr">{method.number}</b>{" "}
-                  <CopyButton text={method.number} label="انسخ الرقم" />
-                  {method.recipientName ? <> باسم {method.recipientName}</> : null}
-                  {method.noteInstruction ? <><br />{method.noteInstruction}</> : null}
-                  {!paidMode && <><br />رسوم التحويل على المرسل، وبعد التحويل ارفع الإيصال هنا.</>}
+                  {method.kind === "InstaPay" ? (
+                    // إنستاباي بالشكل المعتمد: زرار فتح كبير لما الحكيم
+                    // مدخّل رابط دفع حقيقي، واسم المستخدم زي ما هو
+                    // مكتوب مع نسخ، وكود ملاحظة التحويل مع نسخ — من
+                    // غير سطر «باسم…». من غير رابط: تعليمات نصية
+                    // ونسخ بس، مفيش زرار ميت. واللي حوّل فعلًا ما
+                    // يظهرلوش زرار تحويل تاني.
+                    <>
+                      <p>
+                        {paidMode ? "حوّلت" : "حوّل"}{" "}
+                        {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على إنستاباي
+                        {!paidMode && !safePaymentLink(method.paymentLink)
+                          ? " من تطبيقك لاسم المستخدم ده:" : ""}
+                      </p>
+                      {!paidMode && safePaymentLink(method.paymentLink) && (
+                        <>
+                          <a className="btn btn-primary instapay-open"
+                            href={safePaymentLink(method.paymentLink)!}
+                            target="_blank" rel="noopener noreferrer">
+                            افتح InstaPay وحوّل
+                          </a>
+                          <p style={{ marginTop: 8 }}>
+                            هيفتح صفحة التحويل على طول، إنت بس تكتب المبلغ وتأكد.
+                          </p>
+                        </>
+                      )}
+                      <div className="transfer-copy-row">
+                        <span>اسم المستخدم: <b dir="ltr">{method.number}</b></span>
+                        <CopyButton text={method.number} label="انسخ اسم المستخدم" />
+                      </div>
+                      {method.noteInstruction && (
+                        <div className="transfer-copy-row">
+                          <span>
+                            كود ملاحظة التحويل:{" "}
+                            <b dir="auto">{method.noteInstruction}</b>
+                          </span>
+                          <CopyButton text={method.noteInstruction}
+                            label="انسخ كود الملاحظة" />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {paidMode ? "حوّلت" : "حوّل"} {amt > 0 ? <b>{egp(amt)}</b> : "المبلغ"} على{" "}
+                      {transferMethodLabel(method.kind)}: <b dir="ltr">{method.number}</b>{" "}
+                      <CopyButton text={method.number} label="انسخ الرقم" />
+                      {method.recipientName ? <> باسم {method.recipientName}</> : null}
+                      {method.noteInstruction ? <><br />{method.noteInstruction}</> : null}
+                    </>
+                  )}
+                  {!paidMode && <p style={{ marginTop: 10 }}>رسوم التحويل على المرسل، وبعد التحويل ارفع الإيصال هنا.</p>}
                 </div>
               ) : (
                 <p style={{ color: "#5B6B70" }}>اختار وسيلة التحويل في الخطوة اللي فاتت عشان يظهر الرقم هنا.</p>
