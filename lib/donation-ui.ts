@@ -25,6 +25,8 @@ export const API_ERROR_CODE_MESSAGE: Record<string, string> = {
     "مهلة الرابط خلصت (٣٠ دقيقة). اعمل طلب جديد من صفحة الدخول وهنبعتلك رابط جديد.",
   RESET_LINK_USED: "الرابط ده اتستخدم قبل كده. اعمل طلب جديد من صفحة الدخول.",
   PASSWORD_TOO_SHORT: "كلمة السر لازم تكون 6 حروف على الأقل.",
+  // المرحلة الأولى: إضافة الحالات لفريق اللجنة بس (lib/phase-one).
+  PHASE_ONE_STAFF_ONLY: "إضافة الحالات متاحة حالياً لفريق اللجنة فقط.",
 };
 
 export function apiErrorCode(body: unknown): string | null {

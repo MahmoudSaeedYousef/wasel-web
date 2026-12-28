@@ -7,13 +7,15 @@ import { useRealtime } from "@/lib/realtime";
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
 import { isHakimRole } from "@/lib/hakim";
 import { fetchHakimBadgeCount } from "@/lib/hakim-donations";
+import { useAddCaseAccess } from "@/lib/phase-one";
 
 // شريط تنقل سفلي للموبايل والتابلت الصغير (تحت 860px) بنفس روح بار
 // التطبيق: كبسولة عائمة وزر «إضافة» بارز في النص، و«حسابي» خامسًا.
 // الباحث له شريط خاص زي التطبيق (قرار محمود): الرئيسية/مهامي بشارة
 // عدد/إضافة/الحالات/حسابي، و«أثري» من حسابي. والحكيم كمان (الدفعة 6):
 // الرئيسية/المراجعة بشارة مجمعة (حالات جديدة وتبرعات وتعهدات
-// معلقة زي التطبيق)/إضافة/الحالات/حسابي.
+// معلقة زي التطبيق)/إضافة/الحالات/حسابي. في المرحلة الأولى
+// الزائد للباحث والحكيم بس، وغيرهم شريطه أربع خانات (lib/phase-one).
 const iconProps = {
   viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
   strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round",
@@ -25,6 +27,9 @@ export default function BottomNav() {
   const { subscribe } = useRealtime();
   const researcher = status === "authenticated" && isResearcherRole(user?.role);
   const hakim = status === "authenticated" && isHakimRole(user?.role);
+  // المرحلة الأولى: الزائد للباحث والحكيم بس، وما يظهرش لحظة
+  // لغير المستحق قبل ما الجلسة تتحل (lib/phase-one).
+  const canAddCase = useAddCaseAccess() === "yes";
   const [tasksCount, setTasksCount] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -97,15 +102,17 @@ export default function BottomNav() {
       <div className="capsule">
         {render(home)}
         {hakim ? render(review, tasksCount) : researcher ? render(tasks, tasksCount) : render(cases)}
-        <Link href="/create-case" className={`tab create ${pathname === "/create-case" ? "active" : ""}`}
-          title="اطلب مساعدة" aria-current={pathname === "/create-case" ? "page" : undefined}>
-          <span className="plus">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </span>
-          <span>إضافة</span>
-        </Link>
+        {canAddCase && (
+          <Link href="/create-case" className={`tab create ${pathname === "/create-case" ? "active" : ""}`}
+            title="اطلب مساعدة" aria-current={pathname === "/create-case" ? "page" : undefined}>
+            <span className="plus">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            <span>إضافة</span>
+          </Link>
+        )}
         {researcher || hakim ? render(cases) : render(my)}
         {render(account)}
       </div>
