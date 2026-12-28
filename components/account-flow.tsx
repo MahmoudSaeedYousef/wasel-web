@@ -11,6 +11,8 @@ import { fetchHakimQueueCounts } from "@/lib/hakim-donations";
 import { fetchPendingIdentityCount } from "@/lib/hakim-admin";
 import { fetchHakimRequestCounts } from "@/lib/hakim-requests";
 import { fetchCaseReportsNewCount } from "@/lib/case-reports";
+import { fetchFeedbackNewCount } from "@/lib/feedback";
+import { FeedbackRow } from "./feedback-flow";
 import {
   isRegistrationPending, REGISTRATION_PENDING_MESSAGE,
 } from "@/lib/account";
@@ -46,6 +48,7 @@ export default function AccountFlow() {
   const [registrationCount, setRegistrationCount] = useState<number | null>(null);
   const [resetCount, setResetCount] = useState<number | null>(null);
   const [caseReportsCount, setCaseReportsCount] = useState<number | null>(null);
+  const [feedbackCount, setFeedbackCount] = useState<number | null>(null);
   const researcher = isResearcherRole(profile?.role);
   const hakim = isHakimRole(profile?.role);
   useEffect(() => {
@@ -62,6 +65,9 @@ export default function AccountFlow() {
       void fetchCaseReportsNewCount().then((n) => {
         if (n !== null) setCaseReportsCount(n);
       });
+      void fetchFeedbackNewCount().then((n) => {
+        if (n !== null) setFeedbackCount(n);
+      });
       void fetchHakimQueueCounts().then((c) => {
         // «شغلي» للحكيم بيظهر بس لو فيه حاجة مستنية مراجعة فعلًا:
         // حالات جديدة أو تبرعات أو تعهدات معلقة.
@@ -76,7 +82,13 @@ export default function AccountFlow() {
   }, [researcher, hakim]);
 
   if (status === "loading") return <div className="panel">بنحمّل حسابك…</div>;
-  if (status === "guest") return <GuestGate returnTo="/account" />;
+  if (status === "guest") return (
+    <div className="account-wrap">
+      <GuestGate returnTo="/account" />
+      {/* الشكوى أو الاقتراح للزائر كمان، من غير حساب. */}
+      <FeedbackRow standalone />
+    </div>
+  );
   if (state === "loading") return <div className="panel">بنحمّل حسابك…</div>;
   if (state === "error" || !profile) return (
     <div className="panel">
@@ -144,6 +156,11 @@ export default function AccountFlow() {
                 sub="موافقتك بتطلع رابط تعيين جديد لصاحبه" count={resetCount} />
             )}
             {hakim && (
+              <Row href="/hakim/admin/feedback" icon="✉️"
+                title="شكاوى واقتراحات"
+                sub="رسائل الزوار والمستخدمين للإدارة" count={feedbackCount} />
+            )}
+            {hakim && (
               <Row href="/hakim/admin/users" icon="👥"
                 title="المستخدمون والباحثون"
                 sub="تعديل البيانات وتعطيل الحسابات" count={identityCount} />
@@ -182,6 +199,7 @@ export default function AccountFlow() {
             <span className="account-row-arrow" aria-hidden="true">‹</span>
           </a>
         )}
+        <FeedbackRow />
         <Row href="/how-it-works" icon="ℹ️" title="كيف يعمل واصل؟" sub="المراحل وكيف يصل تبرعك والأسئلة" />
       </div>
       <button className="btn btn-ghost" style={{ width: "100%", marginTop: 18 }} disabled={busy}

@@ -115,6 +115,8 @@ export interface PublicSettings {
   villageName: string; committeeName: string;
   // مفتاح استقبال «بلّغ عن حالة»؛ اختياري لحد ما الباك إند يدمجه
   caseReportsEnabled?: boolean;
+  // استقبال «شكوى أو اقتراح» مفتوح ولا مقفول من الحكيم.
+  feedbackEnabled?: boolean;
 }
 export interface VillageStats { totalDeliveredItems: number; totalClosedCases: number; totalDonationAmount: number; }
 
