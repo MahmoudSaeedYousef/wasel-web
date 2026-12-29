@@ -6,7 +6,9 @@ import { scanOpenCases, type ScanCursor } from "@/lib/cases-scan";
 import { apiFetch } from "@/lib/client";
 import CaseCard from "./case-card";
 import { useDebouncedRefresh } from "@/lib/realtime";
-import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
+import {
+  CASE_REFRESH_EVENTS, isAttachmentOnlyCaseChange,
+} from "@/lib/realtime-logic";
 
 // بحث وفلترة وترتيب وتصفح من الخادم على كل الحالات، مش أول 60.
 // «مفتوحة للتبرع» بتتجمع بمسح صفحات الخادم (المتبقي أكبر من صفر).
@@ -144,8 +146,7 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
     void load(filters, page, cursor, true);
   }, (e) => CASE_REFRESH_EVENTS.has(e.eventType)
     && e.eventType !== "DonationQueueChanged"
-    && !e.eventType.startsWith("CaseAttachment")
-    && e.eventType !== "CaseDefaultImageChanged");
+    && !isAttachmentOnlyCaseChange(e));
   function next() {
     if (loading || !hasMore) return;
     load(filters, page + 1, scope === "open" ? cursorRef.current : { page: page + 1, skip: 0 });

@@ -7,14 +7,17 @@
 
 import { useRouter } from "next/navigation";
 import { useDebouncedRefresh } from "@/lib/realtime";
-import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
+import {
+  CASE_REFRESH_EVENTS, isAppSettingChanged, isAttachmentOnlyCaseChange,
+} from "@/lib/realtime-logic";
 
 export default function HomeLive() {
   const router = useRouter();
   useDebouncedRefresh(() => router.refresh(), (e) =>
-    CASE_REFRESH_EVENTS.has(e.eventType)
-    && e.eventType !== "DonationQueueChanged"
-    && !e.eventType.startsWith("CaseAttachment")
-    && e.eventType !== "CaseDefaultImageChanged");
+    (CASE_REFRESH_EVENTS.has(e.eventType)
+      && e.eventType !== "DonationQueueChanged"
+      && !isAttachmentOnlyCaseChange(e))
+    // إعداد عام اتغير (قرية/لجنة/واتساب): الصفحة والهيدر من الخادم
+    || isAppSettingChanged(e));
   return null;
 }

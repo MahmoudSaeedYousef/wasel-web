@@ -281,7 +281,8 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
           || e.eventType === "CaseAttachmentAdded"
           || e.eventType === "CaseAttachmentRemoved"
           || e.eventType === "CaseAttachmentsReordered"
-          || e.eventType === "CaseDefaultImageChanged");
+          || e.eventType === "CaseDefaultImageChanged"
+          || e.eventType === "CaseNoteAdded");
       // إثبات التعهد بييجي من غير caseId، والهوية بتخص صاحب الحالة
       if (!mine && e.eventType !== RECONNECTED_EVENT
           && e.eventType !== "PledgeProofSubmitted"

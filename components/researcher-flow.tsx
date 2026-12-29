@@ -432,7 +432,8 @@ export function ResearcherTaskFlow({ caseId }: { caseId: string }) {
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
   // تفاصيل المهمة حية: حالة اتغيرت أو تقرير وصل يعيد الجلب بصمت
   useDebouncedRefresh(() => { if (allowed) void load(true); }, (e) =>
-    e.caseId === caseId && CASE_REFRESH_EVENTS.has(e.eventType));
+    e.caseId === caseId && (CASE_REFRESH_EVENTS.has(e.eventType)
+      || e.eventType === "CaseNoteAdded"));
 
   async function unable() {
     if (submitting.current) return;

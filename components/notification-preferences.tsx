@@ -83,8 +83,8 @@ export default function NotificationPreferences() {
   useEffect(() => {
     if (authStatus === "authenticated") void load();
   }, [authStatus, load]);
-  // تغيير من جهاز تاني مالوش حدث باك إند لسه (مسجل ناقص):
-  // الرجوع للتبويب وإعادة الاتصال بيجددوا بصمت.
+  // تغيير من جهاز تاني بييجي بـNotificationPreferencesChanged،
+  // والرجوع للتبويب وإعادة الاتصال شبكة أمان.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible"
@@ -95,7 +95,7 @@ export default function NotificationPreferences() {
   }, [authStatus, load]);
   useDebouncedRefresh(() => {
     if (authStatus === "authenticated") void load(true);
-  }, () => false);
+  }, (e) => e.eventType === "NotificationPreferencesChanged");
 
   const save = async (next: Prefs) => {
     const prev = prefs;

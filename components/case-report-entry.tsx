@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { isStaffRole } from "@/lib/researcher";
 import { fetchCaseReportsEnabled } from "@/lib/case-reports";
 import { useDebouncedRefresh } from "@/lib/realtime";
+import { isAppSettingChanged } from "@/lib/realtime-logic";
 
 // مدخل هادي سطر واحد في صفحة الحالات (قرار محمود 2026-12-28):
 // للزائر والمستخدم العادي والمنتظر موافقة التسجيل، مش للباحث ولا
@@ -18,8 +19,8 @@ export default function CaseReportEntry() {
     void fetchCaseReportsEnabled().then(setEnabled);
   }, []);
   useEffect(() => { load(); }, [load]);
-  // الحكيم قفل/فتح الاستقبال: مفيش حدث عام لسه، فإعادة الاتصال
-  // والرجوع للتبويب بيجددوا ظهور المدخل
+  // الحكيم قفل/فتح الاستقبال: المفتاح بييجي للعامة في
+  // AppSettingChanged، والرجوع للتبويب شبكة أمان
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") load();
@@ -27,7 +28,8 @@ export default function CaseReportEntry() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
-  useDebouncedRefresh(load, (e) => e.eventType === "AppSettingChanged");
+  useDebouncedRefresh(load,
+    (e) => isAppSettingChanged(e, "caseReports.enabled"));
 
   if (enabled !== true || status === "loading") return null;
   if (status === "authenticated" && isStaffRole(user?.role)) return null;

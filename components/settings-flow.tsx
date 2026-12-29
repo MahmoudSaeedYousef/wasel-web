@@ -35,8 +35,9 @@ export default function SettingsFlow() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [loadPrefs]);
-  // إعادة الاتصال بس (مفيش حدث تغيير تفضيلات من الباك إند لسه)
-  useDebouncedRefresh(loadPrefs, () => false);
+  // تفضيلات اتغيرت من جهاز تاني، وإعادة الاتصال شبكة أمان
+  useDebouncedRefresh(loadPrefs,
+    (e) => e.eventType === "NotificationPreferencesChanged");
   const toggle = async (v: boolean) => {
     if (!prefs || busy) return;
     setBusy(true); setError(null);

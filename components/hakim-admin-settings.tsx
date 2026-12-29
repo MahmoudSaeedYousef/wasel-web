@@ -265,8 +265,8 @@ export function HakimTransferMethodsFlow() {
   }, []);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
-  // تغيير طرق التحويل مالوش حدث مخصص لسه (مسجل ناقص):
-  // AppSettingChanged والرجوع للتبويب وإعادة الاتصال بيجددوا بصمت
+  // تغيير طرق التحويل بحدثه المستقل TransferMethodsChanged
+  // (للعامة والحكيم)، والرجوع للتبويب وإعادة الاتصال شبكة أمان
   useEffect(() => {
     if (!allowed) return;
     const onVisible = () => {

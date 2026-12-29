@@ -4,7 +4,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/client";
 import { useDebouncedRefresh } from "@/lib/realtime";
 import {
-  ACCOUNT_EVENTS, DONATION_PLEDGE_EVENTS,
+  ACCOUNT_EVENTS, DONATION_PLEDGE_EVENTS, isAppSettingChanged,
 } from "@/lib/realtime-logic";
 import { useAuth } from "@/lib/auth";
 import {
@@ -94,7 +94,8 @@ export function useSupportWhatsApp(): string | null {
       .catch(() => {});
   }, []);
   useEffect(() => { load(); }, [load]);
-  // رقم الدعم اتغير: مفيش حدث عام لسه، فإعادة الاتصال بتجدد
-  useDebouncedRefresh(load, (e) => e.eventType === "AppSettingChanged");
+  // رقم الدعم اتغير: المفتاح بييجي للعامة في AppSettingChanged
+  useDebouncedRefresh(load,
+    (e) => isAppSettingChanged(e, "supportWhatsAppNumber"));
   return wa;
 }

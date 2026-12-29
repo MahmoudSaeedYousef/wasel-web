@@ -122,10 +122,12 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
         "CaseAwaitingConfirmation", "CaseStatusChanged",
         "PledgeAccepted", "PledgeRejected", "PledgeCancelled",
         "DeliveryConfirmed"].includes(e.eventType));
-  // وسائل التحويل من الخادم: بعد إعادة الاتصال تتجدد مع الصفحة
-  // بصمت (مفيش حدث باك إند عام لتغييرها لسه — مسجل ناقص).
+  // وسائل التحويل من الخادم: حدثها المستقل للعامة والحكيم
+  // (TransferMethodsChanged) وإعادة الاتصال بيجددوا الصفحة بصمت،
+  // فمحدش يحوّل لرقم اتغير وهو واقف في الخطوة.
   useEffect(() => subscribe((e) => {
-    if (e.eventType === RECONNECTED_EVENT) router.refresh();
+    if (e.eventType === RECONNECTED_EVENT
+        || e.eventType === "TransferMethodsChanged") router.refresh();
   }), [subscribe, router]);
 
   // متابعة مستمرة من لحظة فتح الصفحة، مش بس لما الطابور يبقى مطلوب:

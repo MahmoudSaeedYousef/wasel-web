@@ -13,8 +13,8 @@ import {
   ACCOUNT_EVENTS, ADMIN_INBOX_EVENTS,
 } from "@/lib/realtime-logic";
 
-// طلب جديد مالوش حدث باك إند لسه (مسجل ناقص): الرجوع للتبويب
-// وإعادة الاتصال وزر «حدّث» بيجددوا بصمت، والسماع جاهز للحدث.
+// طلب جديد أو اتحسم بييجي بأحداثه النهائية (باك إند #87)،
+// والرجوع للتبويب وإعادة الاتصال وزر «حدّث» شبكة أمان.
 function useInboxRefresh(
   allowed: boolean, load: (silent?: boolean) => Promise<void>,
 ) {

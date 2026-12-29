@@ -1417,6 +1417,45 @@ try {
   }
   assert.ok(logic.DONATION_PLEDGE_EVENTS.has("FundDonationCreated"),
     "fund donation refreshes my impact and hakim counts");
+  // أسماء الباك إند النهائية (PR #87): إدارة الحكيم وحساب صاحبها
+  for (const ev of ["CaseNeedReportCreated", "CaseNeedReportStatusChanged",
+                    "FeedbackMessageCreated", "FeedbackMessageStatusChanged",
+                    "RegistrationRequestCreated", "RegistrationRequestReviewed",
+                    "PasswordResetRequestCreated",
+                    "PasswordResetRequestReviewed",
+                    "AppSettingChanged", "TransferMethodsChanged"])
+    assert.ok(logic.ADMIN_INBOX_EVENTS.has(ev), `admin inbox has ${ev}`);
+  for (const ev of ["PointsUpdated", "AccountSecurityChanged",
+                    "RegistrationRequestReviewed",
+                    "PasswordResetRequestReviewed"])
+    assert.ok(logic.ACCOUNT_EVENTS.has(ev), `account events has ${ev}`);
+  assert.ok(logic.CASE_REFRESH_EVENTS.has("CaseChanged"),
+    "case changed refreshes public lists and case page");
+  assert.ok(logic.CASE_STAGE_EVENTS.has("CaseChanged"),
+    "case changed refreshes hakim and researcher lists");
+  for (const ev of ["AppSettingChanged", "TransferMethodsChanged",
+                    "AppReleaseChanged"])
+    assert.ok(logic.PUBLIC_SETTINGS_EVENTS.has(ev), `public live has ${ev}`);
+  // AppSettingChanged بالمفتاح، ومرفقات CaseChanged ما تجددش القوائم
+  const settingEv = logic.parseCaseEvent({ eventType: "AppSettingChanged",
+    caseId: null, occurredAt: "", version: 1,
+    data: { key: "caseReports.enabled" } });
+  assert.ok(logic.isAppSettingChanged(settingEv, "caseReports.enabled"),
+    "setting key match");
+  assert.ok(!logic.isAppSettingChanged(settingEv, "feedback.enabled"),
+    "setting key mismatch");
+  const attachEv = logic.parseCaseEvent({ eventType: "CaseChanged",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", change: "Attachments" } });
+  assert.ok(logic.isAttachmentOnlyCaseChange(attachEv),
+    "attachment-only case change excluded from membership refresh");
+  const urgencyEv = logic.parseCaseEvent({ eventType: "CaseChanged",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", change: "Urgency" } });
+  assert.ok(!logic.isAttachmentOnlyCaseChange(urgencyEv),
+    "urgency case change refreshes membership");
+  assert.notEqual(logic.eventDedupeKey(attachEv),
+    logic.eventDedupeKey(urgencyEv), "case changed dedupe per change");
   // هويتان مختلفتان ما يلغيوش بعض في dedupe
   const idA = logic.parseCaseEvent({ eventType: "IdentitySubmitted",
     caseId: null, occurredAt: "", version: 1, data: { userId: "u1" } });

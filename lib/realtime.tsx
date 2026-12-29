@@ -17,7 +17,8 @@ import { apiFetch, getToken, updateAuthUser } from "./client";
 import { useAuth } from "./auth";
 import { egp } from "./format";
 import {
-  eventDedupeKey, parseCaseEvent, RECONNECTED_EVENT, toastForEvent,
+  eventDedupeKey, NO_DEDUPE_EVENTS, parseCaseEvent, RECONNECTED_EVENT,
+  toastForEvent,
   type AppNotification, type CaseEvent, type LiveToast,
 } from "./realtime-logic";
 
@@ -170,21 +171,26 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       const last = seenEvents.current.get(key);
       // النسخة التانية من نفس الحدث (منقّاة بعد خاصة) بتتلغي
       if (last !== undefined && now - last < 15000
-          && event.eventType !== "VillageStatsUpdated"
-          && event.eventType !== "DonationQueueChanged") return;
+          && !NO_DEDUPE_EVENTS.has(event.eventType)) return;
       seenEvents.current.set(key, now);
       if (seenEvents.current.size > 300) {
         for (const [k, t] of seenEvents.current) {
           if (now - t > 60000) seenEvents.current.delete(k);
         }
       }
-      if (event.eventType === "NotificationCreated") {
+      // إشعار جديد، أو قراءة/تفضيلات اتغيرت من جهاز تاني لنفس
+      // الحساب: القائمة والشارة وحالة التفعيل يتزامنوا من REST.
+      if (event.eventType === "NotificationCreated"
+          || event.eventType === "NotificationReadChanged"
+          || event.eventType === "NotificationPreferencesChanged") {
         void refreshNotifications();
       }
       // هوية اتحسمت أو حساب اتعدل (دور/تسجيل): جلسة الواجهة
       // تتزامن مع البروفايل فالهيدر والبوابات ما تفضلش قديمة
       if ((event.eventType === "IdentityReviewed"
-          || event.eventType === "UserUpdated") && getToken()) {
+          || event.eventType === "UserUpdated"
+          || event.eventType === "RegistrationRequestReviewed"
+          || event.eventType === "AccountSecurityChanged") && getToken()) {
         void apiFetch("/api/users/profile")
           .then((r) => r.json()).catch(() => null)
           .then((b) => {

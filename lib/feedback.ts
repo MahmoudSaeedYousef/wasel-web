@@ -6,6 +6,7 @@ import {
 } from "./donation-ui";
 import { hakimAction, jsonInit } from "./hakim";
 import { useDebouncedRefresh } from "./realtime";
+import { isAppSettingChanged } from "./realtime-logic";
 
 // «شكوى أو اقتراح» (قرار محمود 2026-12-28): رسالة واحدة للإدارة،
 // للزائر والمستخدم العادي، برقم تواصل اختياري (مجهول مسموح) وكود
@@ -70,8 +71,8 @@ export function useFeedbackEnabled(): boolean | null {
     void fetchFeedbackEnabled().then(setEnabled);
   }, []);
   useEffect(() => { load(); }, [load]);
-  // قفل/فتح الاستقبال مالوش حدث عام لسه: الرجوع للتبويب
-  // وإعادة الاتصال بيجددوا ظهور المدخل
+  // قفل/فتح الاستقبال بييجي للعامة بمفتاحه في AppSettingChanged،
+  // والرجوع للتبويب شبكة أمان
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") load();
@@ -79,7 +80,8 @@ export function useFeedbackEnabled(): boolean | null {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
-  useDebouncedRefresh(load, (e) => e.eventType === "AppSettingChanged");
+  useDebouncedRefresh(load,
+    (e) => isAppSettingChanged(e, "feedback.enabled"));
   return enabled;
 }
 
