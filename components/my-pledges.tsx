@@ -22,8 +22,8 @@ export default function MyPledges({ pledges, onChanged }: {
           && new Date(p.proofDeadline).getTime() < Date.now();
         const proofImg = imageUrl(p.proofPhotoUrl);
         return (
-          <div key={p.id} className="my-case">
-            <div className="case-item-head">
+          <div key={p.id} className="my-op">
+            <div className="my-op-head">
               <h3>
                 {p.caseId
                   ? <Link href={`/cases/${p.caseId}`}>{p.caseTitle}</Link>
@@ -35,7 +35,7 @@ export default function MyPledges({ pledges, onChanged }: {
                 {PLEDGE_STATUS_LABEL[p.status] ?? p.status}
               </span>
             </div>
-            <p className="meta">
+            <p className="my-op-meta">
               {p.quantity ? <>{p.quantity} </> : null}{p.itemName ?? "بند عيني"}
               {" · "}{new Date(p.createdAt).toLocaleDateString("ar-EG")}
             </p>
