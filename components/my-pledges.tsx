@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import Link from "next/link";
 import { imageUrl } from "@/lib/api";
 import { hoursFromDeadline } from "@/lib/donation-ui";
@@ -9,9 +10,19 @@ import { CancelPledgeButton, PledgeProofUpload } from "./pledge-actions";
 // لأي تعهد. الإثبات بعد قبول الحكيم خلال ٤٨ ساعة مع تذكير واحد
 // قبل ما تخلص، والمتأخر مقبول، وصورة الإثبات لصاحب التعهد بس
 // ومن غير كشف هوية الأسرة.
-export default function MyPledges({ pledges, onChanged }: {
+export default function MyPledges({ pledges, onChanged, highlightId }: {
   pledges: MyPledge[]; onChanged: () => void;
+  highlightId?: string | null;
 }) {
+  // جاي من ضغطة إشعار تعهد: الكارت نفسه يتميّز ويتفتح عليه.
+  useEffect(() => {
+    if (!highlightId || !pledges.some((p) => p.id === highlightId)) return;
+    const t = setTimeout(() => {
+      document.getElementById(`my-pledge-${highlightId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [highlightId, pledges]);
   if (!pledges.length) return null;
   return (
     <>
@@ -22,7 +33,10 @@ export default function MyPledges({ pledges, onChanged }: {
           && new Date(p.proofDeadline).getTime() < Date.now();
         const proofImg = imageUrl(p.proofPhotoUrl);
         return (
-          <div key={p.id} className="my-op">
+          <div key={p.id} id={`my-pledge-${p.id}`} className="my-op"
+            style={p.id === highlightId
+              ? { outline: "2px solid #C9A227", outlineOffset: 2 }
+              : undefined}>
             <div className="my-op-head">
               <h3>
                 {p.caseId

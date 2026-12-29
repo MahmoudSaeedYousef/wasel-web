@@ -2,7 +2,9 @@
 
 // قائمة الإشعارات: عنوان ومتن جاهزين من السيرفر، تجميع
 // اليوم/أمس/قبل ذلك، صف «تحديثاتك» دائم فوق، والضغط بيعلّم
-// مقروء ويفتح الحالة (قرار محمود)، و«تعليم الكل كمقروء» ظاهر.
+// مقروء ويودّي لمكان الإجراء المطلوب (تعليق التبرع مثلًا
+// يودّي «أثري» على الطلب المعلّق نفسه عشان يرفق الإيصال،
+// مش صفحة الحالة)، و«تعليم الكل كمقروء» ظاهر.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -10,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
 import {
-  notificationGroup, relativeArabicTime,
+  notificationGroup, notificationHref, relativeArabicTime,
 } from "@/lib/realtime-logic";
 import { fetchPersonalData, loadLocalBannerState, seenUpdateIds }
   from "@/lib/personal";
@@ -172,10 +174,11 @@ export default function NotificationsFlow() {
                     className={`notif-row ${n.isRead ? "read" : "unread"}`}
                     onClick={async () => {
                       await markNotificationRead(n.id);
-                      if ((n.type ?? "").includes("research")
-                          || n.title.includes("طلبات بحث"))
-                        router.push("/researcher");
-                      else if (n.caseId) router.push(`/cases/${n.caseId}`);
+                      const href = notificationHref(n)
+                        ?? (((n.type ?? "").includes("research")
+                            || n.title.includes("طلبات بحث"))
+                          ? "/researcher" : null);
+                      if (href) router.push(href);
                     }}>
                     <span className="account-row-icon" aria-hidden="true">🔔</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
@@ -192,7 +195,7 @@ export default function NotificationsFlow() {
             </div>
           ))}
           <p className="field-hint" style={{ marginTop: 14, textAlign: "center" }}>
-            اضغط على أي تنبيه لتعليمه كمقروء وفتح حالته.
+            اضغط على أي تنبيه لتعليمه كمقروء والذهاب لمكان الإجراء المطلوب.
           </p>
         </>
       )}
