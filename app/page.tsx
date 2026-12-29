@@ -6,6 +6,7 @@ import { VillageSun } from "@/components/brand";
 import HomeBanner from "@/components/home-banner";
 import HomeImpact from "@/components/home-impact";
 import LiveStats from "@/components/live-stats";
+import HomeLive from "@/components/home-live";
 import { imageUrl } from "@/lib/api";
 import { confirmedShare, itemTotals, progressShares } from "@/lib/format";
 import type { WaselCase } from "@/lib/types";
@@ -101,6 +102,7 @@ export default async function Home() {
   const urgentCount = urgentPage.error ? null : urgentPage.totalCount;
   return (
     <div className="wrap">
+      <HomeLive />
       <HomeBanner />
       <div className="hero">
         <div>

@@ -13,6 +13,8 @@ import {
 } from "@/lib/hakim-admin";
 import { GuestGate } from "./account-shared";
 import { ProtectedImage } from "./hakim-images";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { ACCOUNT_EVENTS } from "@/lib/realtime-logic";
 
 // إدارة الحكيم (الدفعة 8): مستخدمون وهوية وأدوار. قرارات محمود:
 // مدخل الإدارة من حسابي فقط، بلا زر حذف نهائي (مقفول في السيرفر)،
@@ -153,6 +155,11 @@ export function HakimUsersFlow() {
     };
   }, [allowed, load, page]);
 
+  // هوية اترفعت أو اتحسمت أو حساب اتعدل: القائمة تتحدث بصمت
+  useDebouncedRefresh(() => {
+    if (allowed) void load(page, true);
+  }, (e) => ACCOUNT_EVENTS.has(e.eventType));
+
   if (!allowed) return <AdminGateNotice returnTo="/hakim/admin/users" />;
 
   const pendingIds = new Set(pendingItems.map((u) => u.id));
@@ -288,8 +295,8 @@ export function HakimUserDetailFlow({ userId, phone }: {
   const [done, setDone] = useState<string | null>(null);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const [page, queue] = await Promise.all([
         fetchAdminUsers({
@@ -305,17 +312,23 @@ export function HakimUserDetailFlow({ userId, phone }: {
           }),
       ]);
       const found = page.items.find((u) => u.id === userId) ?? null;
-      if (!found) { setState("error"); return; }
+      if (!found) { if (!silent) setState("error"); return; }
       setUser(found);
-      setName(found.fullName);
-      setPhoneInput(found.phoneNumber);
-      setRole(found.role ?? "GeneralUser");
+      // الصامت ما يكتبش فوق اللي الحكيم بيكتبه في الحقول
+      if (!silent) {
+        setName(found.fullName);
+        setPhoneInput(found.phoneNumber);
+        setRole(found.role ?? "GeneralUser");
+      }
       setPending(queue.find((x) => x.userId === userId) ?? null);
       setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, [userId, phone]);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  useDebouncedRefresh(() => {
+    if (allowed) void load(true);
+  }, (e) => ACCOUNT_EVENTS.has(e.eventType));
 
   async function run(action: () => Promise<{ ok: boolean; message: string }>,
     success: string) {

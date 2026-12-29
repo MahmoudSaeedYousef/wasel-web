@@ -5,6 +5,8 @@ import { buildCasesPath, parseCasesPage, type CasesPage } from "@/lib/api";
 import { scanOpenCases, type ScanCursor } from "@/lib/cases-scan";
 import { apiFetch } from "@/lib/client";
 import CaseCard from "./case-card";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 
 // بحث وفلترة وترتيب وتصفح من الخادم على كل الحالات، مش أول 60.
 // «مفتوحة للتبرع» بتتجمع بمسح صفحات الخادم (المتبقي أكبر من صفر).
@@ -85,16 +87,19 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
 
   const load = useCallback(async (
     f: { q: string; type: number; scope: Scope; sort: Sort },
-    targetPage: number, cursor: ScanCursor,
+    targetPage: number, cursor: ScanCursor, silent = false,
   ) => {
     const seq = ++seqRef.current;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       if (f.scope === "open") {
         pageStarts.current[targetPage - 1] = cursor;
         const r = await scanOpenCases((p, ps) => fetchPage(p, ps, f), cursor, PAGE_SIZE);
         if (seq !== seqRef.current) return;
-        if (r.error && r.items.length === 0) { setError(true); return; }
+        if (r.error && r.items.length === 0) {
+          if (!silent) setError(true);
+          return;
+        }
         setError(false);
         setItems(r.items);
         setPage(targetPage);
@@ -104,7 +109,7 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
       } else {
         const r = await fetchPage(targetPage, PAGE_SIZE, f);
         if (seq !== seqRef.current) return;
-        if (r.error) { setError(true); return; }
+        if (r.error) { if (!silent) setError(true); return; }
         setError(false);
         setItems(r.cases);
         setPage(targetPage);
@@ -112,7 +117,7 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
         setHasMore(targetPage < r.totalPages);
       }
     } finally {
-      if (seq === seqRef.current) setLoading(false);
+      if (seq === seqRef.current && !silent) setLoading(false);
     }
   }, [fetchPage]);
 
@@ -128,6 +133,19 @@ export default function CasesBrowser({ initial }: { initial: CasesInitial }) {
   }, [q, type, scope, sort, load]);
 
   const filters = { q, type, scope, sort };
+
+  // عضوية القائمة حية: حالة اتنشرت أو اكتملت أو اتغطت تعهداتها
+  // تعيد جلب الصفحة الحالية بنفس الفلاتر بصمت، فالمفتوحة ما تفضلش
+  // عارضة حالة قفلت ولا مخبية حالة جديدة. أرقام الكارت نفسه حية لوحدها.
+  useDebouncedRefresh(() => {
+    const cursor = scope === "open"
+      ? pageStarts.current[page - 1] ?? { page: 1, skip: 0 }
+      : { page, skip: 0 };
+    void load(filters, page, cursor, true);
+  }, (e) => CASE_REFRESH_EVENTS.has(e.eventType)
+    && e.eventType !== "DonationQueueChanged"
+    && !e.eventType.startsWith("CaseAttachment")
+    && e.eventType !== "CaseDefaultImageChanged");
   function next() {
     if (loading || !hasMore) return;
     load(filters, page + 1, scope === "open" ? cursorRef.current : { page: page + 1, skip: 0 });

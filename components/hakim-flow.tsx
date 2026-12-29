@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
-import { DONATION_PLEDGE_EVENTS } from "@/lib/realtime-logic";
+import {
+  ACCOUNT_EVENTS, CASE_STAGE_EVENTS, DONATION_PLEDGE_EVENTS,
+  RECONNECTED_EVENT,
+} from "@/lib/realtime-logic";
 import {
   egp, progressShares, deliveredQuantity, reservedQuantity,
   remainingQuantity,
@@ -50,8 +53,7 @@ function GateNotice({ returnTo }: { returnTo: string }) {
 }
 
 const PAGE_SIZE = 10;
-const LIVE_EVENTS = ["CaseStatusChanged", "CaseResearchRequested",
-  "CasePublished", "CaseUpdated", "CaseCreated"];
+const LIVE_EVENTS = CASE_STAGE_EVENTS;
 
 export function HakimReviewFlow() {
   const { allowed } = useHakimGate();
@@ -111,8 +113,10 @@ export function HakimReviewFlow() {
   useEffect(() => {
     if (!allowed) return;
     return subscribe((e) => {
-      const caseEvent = LIVE_EVENTS.includes(e.eventType);
-      const donationEvent = DONATION_PLEDGE_EVENTS.has(e.eventType);
+      const reconnected = e.eventType === RECONNECTED_EVENT;
+      const caseEvent = reconnected || LIVE_EVENTS.has(e.eventType);
+      const donationEvent = reconnected
+        || DONATION_PLEDGE_EVENTS.has(e.eventType);
       if (!caseEvent && !donationEvent) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
@@ -271,7 +275,17 @@ export function HakimCaseFlow({ caseId }: { caseId: string }) {
   useEffect(() => {
     if (!allowed) return;
     return subscribe((e) => {
-      if (e.caseId !== caseId || !LIVE_EVENTS.includes(e.eventType)) return;
+      const mine = e.caseId === caseId
+        && (LIVE_EVENTS.has(e.eventType)
+          || DONATION_PLEDGE_EVENTS.has(e.eventType)
+          || e.eventType === "CaseAttachmentAdded"
+          || e.eventType === "CaseAttachmentRemoved"
+          || e.eventType === "CaseAttachmentsReordered"
+          || e.eventType === "CaseDefaultImageChanged");
+      // إثبات التعهد بييجي من غير caseId، والهوية بتخص صاحب الحالة
+      if (!mine && e.eventType !== RECONNECTED_EVENT
+          && e.eventType !== "PledgeProofSubmitted"
+          && !ACCOUNT_EVENTS.has(e.eventType)) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void load(true), 600);
     });

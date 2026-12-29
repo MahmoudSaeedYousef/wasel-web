@@ -13,11 +13,11 @@ import {
 import Link from "next/link";
 import * as signalR from "@microsoft/signalr";
 import { API_BASE } from "./api";
-import { apiFetch, getToken } from "./client";
+import { apiFetch, getToken, updateAuthUser } from "./client";
 import { useAuth } from "./auth";
 import { egp } from "./format";
 import {
-  eventDedupeKey, parseCaseEvent, toastForEvent,
+  eventDedupeKey, parseCaseEvent, RECONNECTED_EVENT, toastForEvent,
   type AppNotification, type CaseEvent, type LiveToast,
 } from "./realtime-logic";
 
@@ -39,6 +39,7 @@ interface RealtimeState {
   suppressedKeys: Set<string>;
   setBannerSurfaceKey: (key: string | null) => void;
   hakimQueueCount: number;
+  clearHakimQueueCount: () => void;
 }
 
 const RealtimeContext = createContext<RealtimeState | null>(null);
@@ -67,6 +68,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const [bannerKey, setBannerKey] = useState<string | null>(null);
   const [toastSuppressed, setToastSuppressed] = useState<Set<string>>(new Set());
   const [hakimQueueCount, setHakimQueueCount] = useState(0);
+  const hasConnected = useRef(false);
   const hakimRef = useRef(isHakim);
   hakimRef.current = isHakim;
   const enabledRef = useRef(notificationsEnabled);
@@ -179,6 +181,22 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       if (event.eventType === "NotificationCreated") {
         void refreshNotifications();
       }
+      // هوية اتحسمت أو حساب اتعدل (دور/تسجيل): جلسة الواجهة
+      // تتزامن مع البروفايل فالهيدر والبوابات ما تفضلش قديمة
+      if ((event.eventType === "IdentityReviewed"
+          || event.eventType === "UserUpdated") && getToken()) {
+        void apiFetch("/api/users/profile")
+          .then((r) => r.json()).catch(() => null)
+          .then((b) => {
+            if (b?.data) updateAuthUser({
+              fullName: b.data.fullName,
+              phoneNumber: b.data.phoneNumber,
+              role: b.data.role,
+              registrationStatus: b.data.registrationStatus,
+              village: b.data.village,
+            });
+          });
+      }
       const toast = toastForEvent(event, { isHakim: hakimRef.current }, egp);
       if (toast) {
         if (toast.hakimQueue && hakimRef.current) {
@@ -197,6 +215,20 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         await connection.start();
         backoff = 4000;
         await rejoin();
+        // إعادة اتصال بعد انقطاع: الأحداث اللي فاتت ما بتتلعبش،
+        // فبننبه كل المشتركين يعيدوا الجلب بصمت مرة واحدة،
+        // والشارة كمان. أول اتصال ما بيبعتش: البيانات لسه متجابة.
+        if (hasConnected.current && !stopped) {
+          void refreshNotifications();
+          const event: CaseEvent = {
+            eventType: RECONNECTED_EVENT, caseId: null,
+            occurredAt: new Date().toISOString(), version: 1, data: {},
+          };
+          for (const handler of handlers.current) {
+            try { handler(event); } catch { /* مشترك واحد ما يوقعش الباقي */ }
+          }
+        }
+        hasConnected.current = true;
       } catch {
         if (stopped) return;
         // رفض التوكن ما بيتصلحش بإعادة المحاولة بنفس التوكن؛
@@ -268,6 +300,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const clearHakimQueueCount = useCallback(() => {
+    setHakimQueueCount(0);
+  }, []);
+
   const suppressedKeys = useMemo(() => {
     const set = new Set(toastSuppressed);
     if (bannerKey) set.add(bannerKey);
@@ -286,10 +322,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     notifications, unreadCount, notificationsEnabled,
     refreshNotifications, markNotificationRead, markAllNotificationsRead,
     suppressedKeys, setBannerSurfaceKey: setBannerKey, hakimQueueCount,
+    clearHakimQueueCount,
   }), [subscribe, joinCase, leaveCase, joinDonationByCode, leaveDonation,
     notifications, unreadCount, notificationsEnabled, refreshNotifications,
     markNotificationRead, markAllNotificationsRead, suppressedKeys,
-    hakimQueueCount]);
+    hakimQueueCount, clearHakimQueueCount]);
 
   return (
     <RealtimeContext.Provider value={value}>
@@ -333,7 +370,7 @@ export function useDebouncedRefresh(
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const off = subscribe((e) => {
-      if (!shouldRef.current(e)) return;
+      if (e.eventType !== RECONNECTED_EVENT && !shouldRef.current(e)) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => refreshRef.current(), 500);
     });

@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { isStaffRole } from "@/lib/researcher";
 import { fetchCaseReportsEnabled } from "@/lib/case-reports";
+import { useDebouncedRefresh } from "@/lib/realtime";
 
 // مدخل هادي سطر واحد في صفحة الحالات (قرار محمود 2026-12-28):
 // للزائر والمستخدم العادي والمنتظر موافقة التسجيل، مش للباحث ولا
@@ -13,13 +14,20 @@ export default function CaseReportEntry() {
   const { status, user } = useAuth();
   const [enabled, setEnabled] = useState<boolean | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    void fetchCaseReportsEnabled().then((value) => {
-      if (alive) setEnabled(value);
-    });
-    return () => { alive = false; };
+  const load = useCallback(() => {
+    void fetchCaseReportsEnabled().then(setEnabled);
   }, []);
+  useEffect(() => { load(); }, [load]);
+  // الحكيم قفل/فتح الاستقبال: مفيش حدث عام لسه، فإعادة الاتصال
+  // والرجوع للتبويب بيجددوا ظهور المدخل
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+  useDebouncedRefresh(load, (e) => e.eventType === "AppSettingChanged");
 
   if (enabled !== true || status === "loading") return null;
   if (status === "authenticated" && isStaffRole(user?.role)) return null;

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
@@ -7,6 +7,7 @@ import { apiFetch, logout } from "@/lib/client";
 import { useSupportWhatsApp } from "./account-shared";
 import { FeedbackRow } from "./feedback-flow";
 import { ShareApp } from "./share-actions";
+import { useDebouncedRefresh } from "@/lib/realtime";
 import PwaInstall from "./pwa-install";
 
 // إعدادات الويب الجامعة بعربي فاتح ثابت (قرار محمود): إشعارات داخل
@@ -19,13 +20,23 @@ export default function SettingsFlow() {
   const [prefs, setPrefs] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const loadPrefs = useCallback(() => {
     if (status !== "authenticated") return;
     apiFetch("/api/notifications/preferences").then((r) => r.json())
       .then((b) => {
         if (b?.data) { setPrefs(b.data); setEnabled(!!b.data.enabled); }
       }).catch(() => {});
   }, [status]);
+  useEffect(() => { loadPrefs(); }, [loadPrefs]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadPrefs();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [loadPrefs]);
+  // إعادة الاتصال بس (مفيش حدث تغيير تفضيلات من الباك إند لسه)
+  useDebouncedRefresh(loadPrefs, () => false);
   const toggle = async (v: boolean) => {
     if (!prefs || busy) return;
     setBusy(true); setError(null);

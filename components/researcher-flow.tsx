@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, protectedFilePath } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
-import { useRealtime } from "@/lib/realtime";
+import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
+import {
+  CASE_REFRESH_EVENTS, CASE_STAGE_EVENTS, RECONNECTED_EVENT,
+} from "@/lib/realtime-logic";
 import { apiErrorMessage } from "@/lib/donation-ui";
 import {
   egp, progressShares, deliveredQuantity, remainingQuantity,
@@ -76,8 +79,8 @@ export function ResearcherTasksFlow() {
   useEffect(() => {
     if (!allowed) return;
     return subscribe((e) => {
-      if (!["CaseStatusChanged", "CaseResearchRequested", "CasePublished",
-            "CaseUpdated"].includes(e.eventType)) return;
+      if (e.eventType !== RECONNECTED_EVENT
+          && !CASE_STAGE_EVENTS.has(e.eventType)) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void load(page, true), 600);
     });
@@ -411,21 +414,25 @@ export function ResearcherTaskFlow({ caseId }: { caseId: string }) {
   const [done, setDone] = useState<string | null>(null);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const res = await apiFetch(`/api/cases/${caseId}`);
       const body = await res.json().catch(() => ({}));
       if (res.status === 403) { setState("forbidden"); return; }
       if (!res.ok || body?.isSuccess === false || !body?.data) {
-        setState("error"); return;
+        if (!silent) setState("error");
+        return;
       }
       setWaselCase(body.data as WaselCase);
       setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, [caseId]);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  // تفاصيل المهمة حية: حالة اتغيرت أو تقرير وصل يعيد الجلب بصمت
+  useDebouncedRefresh(() => { if (allowed) void load(true); }, (e) =>
+    e.caseId === caseId && CASE_REFRESH_EVENTS.has(e.eventType));
 
   async function unable() {
     if (submitting.current) return;

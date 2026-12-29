@@ -4,11 +4,13 @@
 // المساهمات المؤكدة بس (Verified/Delivered) في سجل تبرعاته.
 // الضيف ما يشوفوش، وفشل الجلب يخفيه بدل ما يقول «لم تساهم» كذبًا.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { apiFetch } from "@/lib/client";
 import { egp } from "@/lib/format";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { DONATION_PLEDGE_EVENTS } from "@/lib/realtime-logic";
 
 interface HistoryItem {
   amount?: number | null;
@@ -21,10 +23,9 @@ export default function HomeImpact() {
   const { status } = useAuth();
   const [impact, setImpact] = useState<{ total: number; cases: number } | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (status !== "authenticated") return;
-    let cancelled = false;
-    (async () => {
+    await (async () => {
       try {
         const res = await apiFetch("/api/donations/my-history");
         const body = await res.json().catch(() => ({}));
@@ -34,11 +35,15 @@ export default function HomeImpact() {
         const total = confirmed.reduce((sum, d) => sum + (d.amount ?? 0), 0);
         const cases = new Set(
           confirmed.map((d) => d.caseId ?? d.caseTitle).filter(Boolean)).size;
-        if (!cancelled) setImpact({ total, cases });
+        setImpact({ total, cases });
       } catch { /* السطر يختفي، والأرقام الغلط أسوأ من الغياب */ }
     })();
-    return () => { cancelled = true; };
   }, [status]);
+
+  useEffect(() => { void load(); }, [load]);
+  // تبرع اتأكد أو اتسلم وانت واقف: سطر أثرك يتحدث بصمت
+  useDebouncedRefresh(() => { void load(); }, (e) =>
+    DONATION_PLEDGE_EVENTS.has(e.eventType));
 
   if (status !== "authenticated" || !impact) return null;
   if (impact.total <= 0) {

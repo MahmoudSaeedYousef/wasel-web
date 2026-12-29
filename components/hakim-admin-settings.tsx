@@ -18,6 +18,7 @@ import {
 } from "@/lib/hakim-admin";
 import { AdminGateNotice, ConfirmSheet, useAdminGate } from "./hakim-admin";
 import { useProfile } from "./account-shared";
+import { useDebouncedRefresh } from "@/lib/realtime";
 
 // إعدادات الحكيم (الدفعة 8): إعدادات واصل، طرق تحويل وسجل تغييرها،
 // استثناءات تجربة ومفتاح حدود بتحذير أصفر، مفتاح موقع تسليم، وسجل
@@ -49,28 +50,35 @@ export function HakimAppSettingsFlow() {
   const [confirmLocationOff, setConfirmLocationOff] = useState(false);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const [list, loc] = await Promise.all([
         fetchAppSettings(),
         fetchDeliveryLocationEnabled().catch(() => null),
       ]);
       setSettings(list);
-      const get = (key: string) =>
-        list.find((s) => s.key === key)?.value ?? "";
-      const display = get("support.whatsappDisplay");
-      const number = get("support.whatsappNumber");
-      setWhatsapp(display || (number.startsWith("20")
-        ? "0" + number.slice(2) : number));
-      setVillage(get("village.name"));
-      setCommittee(get("committee.name"));
+      // الصامت ما يكتبش فوق اللي الحكيم بيعدّله في الحقول
+      if (!silent) {
+        const get = (key: string) =>
+          list.find((s) => s.key === key)?.value ?? "";
+        const display = get("support.whatsappDisplay");
+        const number = get("support.whatsappNumber");
+        setWhatsapp(display || (number.startsWith("20")
+          ? "0" + number.slice(2) : number));
+        setVillage(get("village.name"));
+        setCommittee(get("committee.name"));
+      }
       setLocationOn(loc);
       setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, []);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  // إعداد اتغير من حكيم تاني: القائمة والمفاتيح تتحدث بصمت
+  useDebouncedRefresh(() => {
+    if (allowed) void load(true);
+  }, (e) => e.eventType === "AppSettingChanged");
 
   async function save() {
     if (submitting.current) return;
@@ -245,18 +253,32 @@ export function HakimTransferMethodsFlow() {
   const [done, setDone] = useState<string | null>(null);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const [list, changeLogs] = await Promise.all([
         fetchTransferMethods(),
         fetchTransferChangeLogs().catch(() => [] as TransferChangeLog[]),
       ]);
       setMethods(list); setLogs(changeLogs); setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, []);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  // تغيير طرق التحويل مالوش حدث مخصص لسه (مسجل ناقص):
+  // AppSettingChanged والرجوع للتبويب وإعادة الاتصال بيجددوا بصمت
+  useEffect(() => {
+    if (!allowed) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [allowed, load]);
+  useDebouncedRefresh(() => {
+    if (allowed) void load(true);
+  }, (e) => e.eventType === "AppSettingChanged"
+    || e.eventType === "TransferMethodsChanged");
 
   async function run(action: () => Promise<{ ok: boolean; message: string }>,
     success: string) {
@@ -620,18 +642,21 @@ export function HakimTestExemptionsFlow() {
   const [confirmRateOff, setConfirmRateOff] = useState(false);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const [list, rate] = await Promise.all([
         fetchTestExemptions(),
         fetchRateLimitEnabled().catch(() => null),
       ]);
       setItems(list); setRateOn(rate); setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, []);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  useDebouncedRefresh(() => {
+    if (allowed) void load(true);
+  }, (e) => e.eventType === "AppSettingChanged");
 
   async function run(action: () => Promise<{ ok: boolean; message: string }>,
     success: string) {
@@ -821,8 +846,8 @@ export function HakimErrorLogsFlow() {
 
   const canView = profile?.canViewLogs === true;
 
-  const load = useCallback(async (p: number) => {
-    setState("loading");
+  const load = useCallback(async (p: number, silent = false) => {
+    if (!silent) setState("loading");
     try {
       const r = await fetchErrorLogs({
         pageNumber: p, pageSize: 25, category, search,
@@ -831,8 +856,10 @@ export function HakimErrorLogsFlow() {
       setTotalPages(r.totalPages); setPage(r.pageNumber);
       setState("ok");
     } catch (e) {
-      setState(e instanceof Error && e.message === "logs-forbidden"
-        ? "forbidden" : "error");
+      if (!silent || (e instanceof Error
+          && e.message === "logs-forbidden"))
+        setState(e instanceof Error && e.message === "logs-forbidden"
+          ? "forbidden" : "error");
     }
   }, [category, search]);
 
@@ -842,6 +869,11 @@ export function HakimErrorLogsFlow() {
     timer.current = setTimeout(() => void load(1), search ? 400 : 0);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [canView, load, search]);
+
+  // سطر خطأ جديد: الصفحة الحالية تتحدث بصمت بنفس البحث والتصنيف
+  useDebouncedRefresh(() => {
+    if (canView) void load(page, true);
+  }, (e) => e.eventType === "ErrorLogCreated");
 
   if (status === "loading" || profileState === "loading")
     return <div className="panel">بنحمّل…</div>;

@@ -8,6 +8,8 @@ import { FAVORITES_EVENT, readFavorites } from "@/lib/favorites";
 import type { WaselCase } from "@/lib/types";
 import CaseCard from "./case-card";
 import FavoriteButton from "./favorite-button";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 
 // «حالاتي المحفوظة»: مفضلة محلية، والأرقام طازجة من السيرفر عند الفتح.
 // الحالة غير المتاحة تفضل موجودة لحد ما صاحبها يشيلها بنفسه.
@@ -39,6 +41,10 @@ export default function FavoritesFlow() {
     window.addEventListener(FAVORITES_EVENT, onChange);
     return () => window.removeEventListener(FAVORITES_EVENT, onChange);
   }, [status, load]);
+  // حالة محفوظة اتغيرت أو بقت متاحة: القائمة تتحدث بصمت
+  // (أرقام الكارت الظاهر حية لوحدها، وده لصف «غير متاحة»)
+  useDebouncedRefresh(() => { void load(); }, (e) =>
+    CASE_REFRESH_EVENTS.has(e.eventType));
 
   return (
     <>

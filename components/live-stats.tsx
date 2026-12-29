@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { egp } from "@/lib/format";
 import type { VillageStats } from "@/lib/types";
 import { useRealtime } from "@/lib/realtime";
+import { RECONNECTED_EVENT } from "@/lib/realtime-logic";
+import { apiFetch } from "@/lib/client";
 
 export default function LiveStats({ initial, runningCount, urgentCount }: {
   initial: VillageStats;
@@ -20,8 +22,20 @@ export default function LiveStats({ initial, runningCount, urgentCount }: {
   const [flash, setFlash] = useState(false);
   const statsRef = useRef(stats);
   statsRef.current = stats;
+  // نسخة الخادم بعد تحديث الرئيسية تتزامن مع المعروض
+  useEffect(() => { setStats(initial); }, [initial]);
 
   useEffect(() => subscribe((e) => {
+    if (e.eventType === RECONNECTED_EVENT) {
+      // اللي فات أثناء الانقطاع يتعوض بجلب صامت من REST
+      void apiFetch("/api/cases/village-stats")
+        .then((r) => r.json()).catch(() => null)
+        .then((b) => {
+          if (b?.data && typeof b.data.totalDonationAmount === "number")
+            setStats(b.data as VillageStats);
+        });
+      return;
+    }
     if (e.eventType !== "VillageStatsUpdated") return;
     const d = e.data as Partial<VillageStats>;
     if (typeof d.totalDonationAmount !== "number") return;

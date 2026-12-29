@@ -1,9 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch, getToken } from "@/lib/client";
 import { arabicDate } from "@/lib/account";
 import { egp } from "@/lib/format";
 import type { CaseContribution } from "@/lib/types";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import {
+  CASE_REFRESH_EVENTS, DONATION_PLEDGE_EVENTS,
+} from "@/lib/realtime-logic";
 
 // مساهمات الحالة وتاريخ نشرها للمسجل بس (قرار محمود): الرد الموثّق
 // فيه قائمة المساهمات وتاريخ الاعتماد، ورد الزائر العام مفيهوش.
@@ -13,14 +17,13 @@ export default function CaseContributions({ caseId }: { caseId: string }) {
   const [approvedAt, setApprovedAt] = useState<string | null>(null);
   const [contributions, setContributions] = useState<CaseContribution[] | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!getToken()) return;
-    let cancelled = false;
-    (async () => {
+    await (async () => {
       try {
         const res = await apiFetch(`/api/cases/${caseId}`);
         const body = await res.json().catch(() => ({}));
-        if (cancelled || !res.ok || !body?.data) return;
+        if (!res.ok || !body?.data) return;
         setApprovedAt(body.data.approvedAt ?? null);
         const list = Array.isArray(body.data.donations)
           ? (body.data.donations as CaseContribution[])
@@ -29,8 +32,15 @@ export default function CaseContributions({ caseId }: { caseId: string }) {
         setContributions(list);
       } catch { /* غياب القسم أفضل من خطأ في صفحة الحالة */ }
     })();
-    return () => { cancelled = true; };
   }, [caseId]);
+
+  useEffect(() => { void load(); }, [load]);
+  // مساهمة وصلت أو اتحسمت: القائمة تتحدث بصمت، لأن تحديث
+  // الخادم للصفحة ما بيعيدش جلب هذا القسم العميل.
+  useDebouncedRefresh(() => { void load(); }, (e) =>
+    e.caseId === caseId
+    && (CASE_REFRESH_EVENTS.has(e.eventType)
+      || DONATION_PLEDGE_EVENTS.has(e.eventType)));
 
   if (!approvedAt && !contributions?.length) return null;
   const shown = (contributions ?? []).slice(0, 20);

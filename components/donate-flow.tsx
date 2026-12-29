@@ -6,7 +6,9 @@ import { egp, safePaymentLink, transferMethodLabel } from "@/lib/format";
 import { API_BASE } from "@/lib/api";
 import { apiFetch, deviceId, getToken } from "@/lib/client";
 import SurplusChoice from "./surplus-choice";
-import { useDebouncedRefresh } from "@/lib/realtime";
+import { useDebouncedRefresh, useRealtime } from "@/lib/realtime";
+import { RECONNECTED_EVENT } from "@/lib/realtime-logic";
+import { useRouter } from "next/navigation";
 import { CopyButton } from "./share-actions";
 import ReceiptPicker from "./receipt-picker";
 import RateLimitNotice from "./rate-limit-notice";
@@ -31,6 +33,8 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   // دفعته فائضًا بكود من نفس الصفحة — المسار ده ظاهر دايمًا.
   const covered = !!waselCase && waselCase.remainingToPledge <= 0;
   const { user: authUser } = useAuth();
+  const router = useRouter();
+  const { subscribe } = useRealtime();
   // المنتظر موافقة الحكيم بيتبرع كضيف (قرار 2): نفس مسار الضيف
   // وكود المتابعة، والتبرع باسم الحساب بيفتح بعد الموافقة.
   const [pendingGuestOverride, setPendingGuestOverride] = useState(false);
@@ -112,7 +116,17 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   useDebouncedRefresh(() => { void fetchQueue(); }, (e) =>
     !!waselCase && e.caseId === waselCase.id
     && ["DonationQueueChanged", "DonationQueueTurnStarted",
-        "DonationPendingCreated", "DonationVerified"].includes(e.eventType));
+        "DonationPendingCreated", "DonationVerified",
+        "DonationRejected", "DonationSuspended",
+        "DonationSuspensionReturned", "CaseFulfilled",
+        "CaseAwaitingConfirmation", "CaseStatusChanged",
+        "PledgeAccepted", "PledgeRejected", "PledgeCancelled",
+        "DeliveryConfirmed"].includes(e.eventType));
+  // وسائل التحويل من الخادم: بعد إعادة الاتصال تتجدد مع الصفحة
+  // بصمت (مفيش حدث باك إند عام لتغييرها لسه — مسجل ناقص).
+  useEffect(() => subscribe((e) => {
+    if (e.eventType === RECONNECTED_EVENT) router.refresh();
+  }), [subscribe, router]);
 
   // متابعة مستمرة من لحظة فتح الصفحة، مش بس لما الطابور يبقى مطلوب:
   // لو الحالة دخلت آخر 25% وانت واقف، الطابور يظهر والأدوات تتقفل قبل

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
+import {
+  CASE_STAGE_EVENTS, DONATION_PLEDGE_EVENTS, RECONNECTED_EVENT,
+} from "@/lib/realtime-logic";
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
 import { isHakimRole } from "@/lib/hakim";
 import { fetchHakimBadgeCount } from "@/lib/hakim-donations";
@@ -47,11 +50,9 @@ export default function BottomNav() {
   useEffect(() => {
     if (!researcher && !hakim) return;
     return subscribe((e) => {
-      if (!["CaseStatusChanged", "CaseResearchRequested", "CasePublished",
-            "CaseUpdated", "CaseCreated", "DonationPendingCreated",
-            "DonationVerified", "DonationRejected", "PledgeCreated",
-            "PledgeAccepted", "PledgeRejected",
-            "PledgeCancelled"].includes(e.eventType)) return;
+      if (e.eventType !== RECONNECTED_EVENT
+          && !CASE_STAGE_EVENTS.has(e.eventType)
+          && !DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(refreshCount, 600);
     });

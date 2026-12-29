@@ -35,9 +35,14 @@ const num = (v: unknown): number | null =>
 export function eventDedupeKey(e: CaseEvent): string {
   const d = e.data;
   const id = str(d.donationId) ?? str(d.pledgeId) ?? str(d.notificationId)
-    ?? str(d.itemId) ?? "";
+    ?? str(d.itemId) ?? str(d.reportId) ?? str(d.userId) ?? str(d.key) ?? "";
   return `${e.eventType}:${e.caseId ?? ""}:${id}`;
 }
+
+// حدث محلي مصطنع بيتبعت للمشتركين بعد إعادة اتصال SignalR
+// وانضمام المجموعات من جديد: اللي فات أثناء الانقطاع ما بيتلعبش،
+// فكل سطح يعيد الجلب بصمت مرة واحدة. مش حدث باك إند.
+export const RECONNECTED_EVENT = "RealtimeReconnected";
 
 export const CASE_REFRESH_EVENTS = new Set([
   "DonationPendingCreated", "DonationVerified", "DonationRejected",
@@ -46,7 +51,20 @@ export const CASE_REFRESH_EVENTS = new Set([
   "CasePublished", "CaseUpdated", "CaseStatusChanged",
   "CaseDefaultImageChanged", "CaseAttachmentAdded",
   "CaseAttachmentRemoved", "CaseAttachmentsReordered",
-  "DonationQueueChanged",
+  "DonationQueueChanged", "CaseCreated", "CaseResearchRequested",
+  "CaseReportSubmitted",
+]);
+
+// أحداث مرحلة الحالة لأسطح الحكيم والباحث وعدّاداتهم.
+export const CASE_STAGE_EVENTS = new Set([
+  "CaseCreated", "CaseStatusChanged", "CaseResearchRequested",
+  "CaseReportSubmitted", "CasePublished", "CaseUpdated",
+  "CaseFulfilled", "CaseAwaitingConfirmation",
+]);
+
+// أحداث الحساب والهوية: صاحبها والحكيم يعيدوا جلب البروفايل/القوائم.
+export const ACCOUNT_EVENTS = new Set([
+  "IdentitySubmitted", "IdentityReviewed", "UserUpdated",
 ]);
 
 export const TRACKING_EVENTS = new Set([
@@ -58,6 +76,9 @@ export const TRACKING_EVENTS = new Set([
   "DonationSuspended", "DonationReceiptUploaded",
   "DonationDeadlineExtended", "DonationSuspensionReturned",
   "PledgeProofSubmitted",
+  // حسم الفائض: لسه مش بيتبعت من الباك إند (مسجل ناقص)،
+  // والسماع جاهز له بالأسماء دي لما يتبعت لمجموعة التبرع.
+  "SurplusRedirected", "SurplusRefundRequested", "SurplusRefunded",
 ]);
 
 // قائمة مشتركة لأسطح التبرعات والتعهدات (مراجعة الحكيم وعدّاداتها
@@ -68,6 +89,18 @@ export const DONATION_PLEDGE_EVENTS = new Set([
   "DonationDeadlineExtended", "DonationSuspensionReturned",
   "PledgeCreated", "PledgeAccepted", "PledgeRejected",
   "PledgeCancelled", "PledgeProofSubmitted", "DeliveryConfirmed",
+  "FundDonationCreated",
+  "SurplusRedirected", "SurplusRefundRequested", "SurplusRefunded",
+]);
+
+// أحداث إدارة الحكيم اللي لسه مش بتتبعت من الباك إند (مسجلة ناقصة):
+// السماع جاهز بالأسماء دي، ولحد ما تتبعت الصفحات بتتجدد عند
+// الرجوع للتبويب وإعادة الاتصال وزر «حدّث».
+export const ADMIN_INBOX_EVENTS = new Set([
+  "CaseReportCreated", "CaseReportStatusChanged",
+  "FeedbackCreated", "FeedbackStatusChanged",
+  "RegistrationRequested", "PasswordResetRequested",
+  "AppSettingChanged", "TransferMethodsChanged",
 ]);
 
 export interface LiveToast {
