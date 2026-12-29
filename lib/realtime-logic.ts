@@ -484,6 +484,67 @@ export interface AppNotification {
   id: string; title: string; message: string; isRead: boolean;
   createdAt: string; caseId: string | null; type: string | null;
   eventKey: string | null; surfaceKey: string | null;
+  // وجهة الضغطة ومعرّف الطلب من الباك إند (إضافية؛ غايبة في
+  // الردود القديمة فبنستنتجها من النوع ومفتاح الحدث تحت).
+  target?: string | null;
+  donationId?: string | null;
+  pledgeId?: string | null;
+}
+
+// أنواع إجراءها في «أثري» على طلب صاحب الإشعار نفسه: رفع المرفق
+// الناقص للمعلّق، إثبات التعهد، ومعرفة حسم التبرع/التعهد. صفحة
+// الحالة ما فيهاش الإجراء ده، فالضغطة ما توديش لها.
+const DONATION_ATHRY_TYPES = new Set([
+  "donation_verified", "donation_rejected", "donation_suspended",
+  "donation_completion_reminder", "donation_reminder", "donation_expired",
+]);
+const PLEDGE_ATHRY_TYPES = new Set([
+  "pledge_accepted", "pledge_rejected", "pledge_cancelled",
+  "pledge_reminder", "pledge_expired", "pledge_proof_reminder",
+  "delivery_confirmed",
+]);
+
+/**
+ * وجهة ضغطة الإشعار: مكان الإجراء المطلوب. الباك إند بيبعت
+ * target جاهزة؛ ولو غايبة (رد قديم) بنستنتجها من النوع، ومعرّف
+ * الطلب من مفتاح الحدث الثابت (type:<id>[:...]) عشان «أثري»
+ * تفتح على الطلب نفسه وتميّزه. null يعني مفيش وجهة والضغطة
+ * تعلّم مقروء بس (رفض حالة سببه في نص الإشعار نفسه مثلًا).
+ */
+export function notificationHref(n: AppNotification): string | null {
+  const type = n.type ?? "";
+  const entityId = (id: string | null | undefined) =>
+    id ?? n.eventKey?.split(":")[1] ?? null;
+  const target = n.target
+    ?? (DONATION_ATHRY_TYPES.has(type) || PLEDGE_ATHRY_TYPES.has(type)
+      ? "athry"
+      : type === "review_queue_hakim" ? "review"
+      : type === "review_queue_researcher" ? "researcher"
+      : type === "identity_approved" || type === "identity_rejected"
+        ? "account"
+      : type === "case_published" || type === "case_reopened" ? "case"
+      : type ? "notifications"
+      : n.caseId ? "case" : "notifications");
+  switch (target) {
+    case "athry": {
+      if (PLEDGE_ATHRY_TYPES.has(type) || n.pledgeId) {
+        const id = entityId(n.pledgeId);
+        return id ? `/my?pledge=${id}` : "/my";
+      }
+      const id = entityId(n.donationId);
+      return id ? `/my?donation=${id}` : "/my";
+    }
+    case "case":
+      return n.caseId ? `/cases/${n.caseId}` : null;
+    case "review":
+      return "/hakim/donations?tab=pending";
+    case "researcher":
+      return "/researcher";
+    case "account":
+      return "/account";
+    default:
+      return null;
+  }
 }
 
 export function relativeArabicTime(iso: string, now = Date.now()): string {

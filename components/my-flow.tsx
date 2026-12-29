@@ -79,6 +79,28 @@ export default function MyFlow() {
   const [filter, setFilter] = useState<MyFilter>("all");
   const [page, setPage] = useState(1);
   const [openReceiptId, setOpenReceiptId] = useState<string | null>(null);
+  // جاي من ضغطة إشعار (?donation= / ?pledge=): الطلب نفسه يتميّز
+  // ويتفتح عليه، والمعلّق يفتح رفع المرفق الناقص على طول.
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [highlightPledgeId, setHighlightPledgeId] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setHighlightId(params.get("donation"));
+    setHighlightPledgeId(params.get("pledge"));
+  }, []);
+  useEffect(() => {
+    if (!highlightId || !history.length) return;
+    const idx = history.findIndex((d) => d.id === highlightId);
+    if (idx < 0) return;
+    setFilter("all");
+    setPage(Math.floor(idx / MY_PAGE_SIZE) + 1);
+    if (history[idx].isSuspended) setOpenReceiptId(highlightId);
+    const t = setTimeout(() => {
+      document.getElementById(`my-op-${highlightId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [highlightId, history]);
 
   // silent: إعادة جلب من غير وميض تحميل، وفشلها يسيب اللي معروض
   // زي ما هو بدل ما يبدله بخطأ أو فراغ.
@@ -253,7 +275,10 @@ export default function MyFlow() {
         </div>
       )}
       {pageItems.length ? pageItems.map((d) => (
-        <div key={d.id} className="my-op">
+        <div key={d.id} id={`my-op-${d.id}`} className="my-op"
+          style={d.id === highlightId
+            ? { outline: "2px solid #C9A227", outlineOffset: 2 }
+            : undefined}>
           <div className="my-op-head">
             <h3>{d.caseTitle ?? d.itemName ?? (d.purpose ? PURPOSE_LABEL[d.purpose] ?? d.purpose : "تبرع")}</h3>
             <span className={`badge ${d.isSuspended ? "wait"
@@ -339,7 +364,8 @@ export default function MyFlow() {
         </div>
       )}
       {showPledges && (
-        <MyPledges pledges={pledges} onChanged={refreshSilent} />
+        <MyPledges pledges={pledges} onChanged={refreshSilent}
+          highlightId={highlightPledgeId} />
       )}
     </div>
   );
