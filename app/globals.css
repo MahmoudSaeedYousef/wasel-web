@@ -767,3 +767,12 @@ footer.site a{color:#fff;text-decoration:none}
   .home-cases-sec-focus .cards,.home-cases-sec-focus .notice{display:none}
   .home-cases-sec-focus .home-cases-all{margin-top:0}
 }
+
+/* أثري: كل عملية (تبرع أو تعهد) كارت منفصل بحدود ومسافة واضحة،
+   فالمحتوى ما يسيحش على بعضه وإجراء كل عملية جوه كارتها بس */
+.my-op{border:1.5px solid #DCE9EA;border-radius:16px;padding:16px;margin-bottom:14px;background:#fff}
+.my-op-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.my-op-head h3{font-size:18px;line-height:1.5;margin:0}
+.my-op-meta{color:#5B6B70;font-size:14.5px;margin-top:6px}
+.my-op-meta b{color:#0E6F7E;font-size:17px}
+.my-op-action{margin-top:12px;border-top:1px solid #E6EFEF;padding-top:12px}

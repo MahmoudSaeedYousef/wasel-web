@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { apiFetch, logout } from "@/lib/client";
+import { apiFetch } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
 import { arabicDate } from "@/lib/account";
@@ -78,6 +78,7 @@ export default function MyFlow() {
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<MyFilter>("all");
   const [page, setPage] = useState(1);
+  const [openReceiptId, setOpenReceiptId] = useState<string | null>(null);
 
   // silent: إعادة جلب من غير وميض تحميل، وفشلها يسيب اللي معروض
   // زي ما هو بدل ما يبدله بخطأ أو فراغ.
@@ -252,41 +253,63 @@ export default function MyFlow() {
         </div>
       )}
       {pageItems.length ? pageItems.map((d) => (
-        <div key={d.id} style={rowStyle}>
-          <span>{d.caseTitle ?? d.itemName ?? (d.purpose ? PURPOSE_LABEL[d.purpose] ?? d.purpose : "تبرع")}</span>
-          <b>{typeof d.amount === "number" ? egp(d.amount) : ""}</b>
-          <span style={{ color: "#5B6B70" }}>{DONATION_STATUS_LABEL[d.status] ?? d.status}</span>
-          {(d.date ?? d.createdAt) && (
-            <span className="my-date">{arabicDate((d.date ?? d.createdAt) as string)}</span>
-          )}
-          {d.referenceCode && <Link href={`/track?code=${d.referenceCode}`}>{d.referenceCode}</Link>}
+        <div key={d.id} className="my-op">
+          <div className="my-op-head">
+            <h3>{d.caseTitle ?? d.itemName ?? (d.purpose ? PURPOSE_LABEL[d.purpose] ?? d.purpose : "تبرع")}</h3>
+            <span className={`badge ${d.isSuspended ? "wait"
+              : d.status === "Delivered" || d.status === "Verified" ? "done"
+              : d.status === "Rejected" || d.status === "Cancelled" ? "rejected"
+              : "wait"}`}>
+              {d.isSuspended ? "معلّقة لاستكمال المرفقات"
+                : DONATION_STATUS_LABEL[d.status] ?? d.status}
+            </span>
+          </div>
+          <p className="my-op-meta">
+            {typeof d.amount === "number" && <b>{egp(d.amount)}</b>}
+            {(d.date ?? d.createdAt) && <> · {arabicDate((d.date ?? d.createdAt) as string)}</>}
+            {d.referenceCode && <> · <Link href={`/track?code=${d.referenceCode}`}>{d.referenceCode}</Link></>}
+          </p>
           {authStatus === "authenticated" && d.status === "Pending"
-            && d.type !== "InKind" && (
-            <div style={{ flexBasis: "100%", marginTop: 8 }}>
-              {d.isSuspended ? (
-                <p style={{ color: "#7A5A12", fontWeight: 600, fontSize: 14.5, marginBottom: 8 }}>
-                  عملية الدفع معلّقة لاستكمال المرفقات، والمبلغ محجوز.
-                  {d.suspensionReason ? ` الناقص: ${d.suspensionReason}` : ""}
-                  {d.isSuspensionOverdue
-                    ? " عدت مهلة الإكمال (٧٢ ساعة) والطلب رجع للحكيم يحسمه، ومفيش رفض تلقائي."
-                    : d.completionDeadlineUtc
-                      ? ` كمّل المرفق قبل ${arabicDate(d.completionDeadlineUtc)} (٧٢ ساعة من التعليق)، وهنفكرك قبلها بيوم.`
-                      : ""}
-                </p>
+            && d.type !== "InKind" && d.isSuspended && (
+            <div className="my-op-action">
+              <p style={{ color: "#7A5A12", fontWeight: 600, fontSize: 14.5, marginBottom: 8 }}>
+                عملية الدفع معلّقة لاستكمال المرفقات، والمبلغ محجوز.
+                {d.suspensionReason ? ` الناقص: ${d.suspensionReason}` : ""}
+                {d.isSuspensionOverdue
+                  ? " عدت مهلة الإكمال (٧٢ ساعة) والطلب رجع للحكيم يحسمه، ومفيش رفض تلقائي."
+                  : d.completionDeadlineUtc
+                    ? ` كمّل المرفق قبل ${arabicDate(d.completionDeadlineUtc)} (٧٢ ساعة من التعليق)، وهنفكرك قبلها بيوم.`
+                    : ""}
+              </p>
+              {openReceiptId === d.id ? (
+                <ReceiptUpload donationId={d.id}
+                  label="ارفع المرفق الناقص"
+                  successText="اترفع المرفق الجديد ورجع طلب الدفع للحكيم يراجعه."
+                  onUploaded={refreshSilent} />
               ) : (
-                <p style={{ color: "#3E5A60", fontSize: 14.5, marginBottom: 8 }}>
-                  {d.receiptUrl
-                    ? "الإيصال مرفوع، وتقدر تستبدله قبل ما الحكيم يراجعه."
-                    : "الإيصال لسه ما اترفعش. ارفعه عشان الحكيم يقدر يطابق التحويل."}
-                </p>
+                <button type="button" className="btn btn-ghost"
+                  onClick={() => setOpenReceiptId(d.id)}>
+                  ارفع المرفق الناقص
+                </button>
               )}
-              <ReceiptUpload donationId={d.id}
-                label={d.isSuspended ? "ارفع المرفق الناقص"
-                  : d.receiptUrl ? "استبدل صورة التحويل" : "ارفع صورة التحويل"}
-                successText={d.isSuspended
-                  ? "اترفع المرفق الجديد ورجع طلب الدفع للحكيم يراجعه."
-                  : undefined}
-                onUploaded={refreshSilent} />
+            </div>
+          )}
+          {authStatus === "authenticated" && d.status === "Pending"
+            && d.type !== "InKind" && !d.isSuspended && !d.receiptUrl && (
+            <div className="my-op-action">
+              <p style={{ color: "#3E5A60", fontSize: 14.5, marginBottom: 8 }}>
+                الإيصال لسه ما اترفعش. ارفعه عشان الحكيم يقدر يطابق التحويل.
+              </p>
+              {openReceiptId === d.id ? (
+                <ReceiptUpload donationId={d.id}
+                  label="ارفع صورة التحويل"
+                  onUploaded={refreshSilent} />
+              ) : (
+                <button type="button" className="btn btn-ghost"
+                  onClick={() => setOpenReceiptId(d.id)}>
+                  ارفع صورة التحويل
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -317,11 +340,6 @@ export default function MyFlow() {
       )}
       {showPledges && (
         <MyPledges pledges={pledges} onChanged={refreshSilent} />
-      )}
-      {authStatus === "authenticated" && (
-        <p style={{ marginTop: 18 }}>
-          <button className="btn btn-ghost" onClick={async () => { await logout(); }}>تسجيل الخروج</button>
-        </p>
       )}
     </div>
   );
