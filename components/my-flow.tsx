@@ -5,6 +5,8 @@ import { apiFetch, logout } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
 import { arabicDate } from "@/lib/account";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { DONATION_PLEDGE_EVENTS } from "@/lib/realtime-logic";
 import { DONATION_STATUS_LABEL, PURPOSE_LABEL, type MyPledge } from "@/lib/types";
 import MyPledges from "./my-pledges";
 import ReceiptUpload from "./receipt-upload";
@@ -73,11 +75,16 @@ export default function MyFlow() {
   const [pledges, setPledges] = useState<MyPledge[]>([]);
   const [guestTotal, setGuestTotal] = useState<number | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<MyFilter>("all");
   const [page, setPage] = useState(1);
 
-  const load = useCallback(async (isCancelled: () => boolean) => {
-    setState("loading"); setPartial(false);
+  // silent: إعادة جلب من غير وميض تحميل، وفشلها يسيب اللي معروض
+  // زي ما هو بدل ما يبدله بخطأ أو فراغ.
+  const load = useCallback(async (
+    isCancelled: () => boolean, silent = false,
+  ) => {
+    if (!silent) { setState("loading"); setPartial(false); }
     try {
       if (authStatus === "guest") {
         const res = await apiFetch("/api/donations/guest-mine");
@@ -86,7 +93,7 @@ export default function MyFlow() {
         const data = body?.data;
         // فشل التحميل مش فراغ: ما نقولش «لسه ما ساهمتش» ولا نطلب دخول
         if (!res.ok || body?.isSuccess === false || !data || !Array.isArray(data.donations)) {
-          setState("error");
+          if (!silent) setState("error");
           return;
         }
         setSummary(null); setPledges([]);
@@ -101,7 +108,10 @@ export default function MyFlow() {
         apiFetch("/api/donations/my-pledges"),
       ]);
       if (isCancelled()) return;
-      if (s.status === 401 && h.status === 401) { setState("guest"); return; }
+      if (s.status === 401 && h.status === 401) {
+        if (!silent) setState("guest");
+        return;
+      }
       const [sb, hb, pb] = await Promise.all([
         s.json().catch(() => ({})), h.json().catch(() => ({})), p.json().catch(() => ({})),
       ]);
@@ -109,15 +119,19 @@ export default function MyFlow() {
       const summaryOk = s.ok && sb?.isSuccess !== false && sb?.data && typeof sb.data === "object";
       const historyOk = h.ok && hb?.isSuccess !== false && Array.isArray(hb?.data);
       const pledgesOk = p.ok && pb?.isSuccess !== false && Array.isArray(pb?.data);
-      if (!summaryOk && !historyOk && !pledgesOk) { setState("error"); return; }
-      // فشل جزئي بيبان كتحذير، واللي اتحمّل بيظهر زي ما هو
+      if (!summaryOk && !historyOk && !pledgesOk) {
+        if (!silent) setState("error");
+        return;
+      }
+      // فشل جزئي بيبان كتحذير، واللي اتحمّل بيظهر زي ما هو؛
+      // وفي الصامت الجزء اللي فشل يفضل بقيمته المعروضة.
       setPartial(!(summaryOk && historyOk && pledgesOk));
       setGuestTotal(null);
-      setSummary(summaryOk ? sb.data : null);
-      setHistory(historyOk ? hb.data : []);
-      setPledges(pledgesOk ? pb.data : []);
+      setSummary((prev) => summaryOk ? sb.data : silent ? prev : null);
+      setHistory((prev) => historyOk ? hb.data : silent ? prev : []);
+      setPledges((prev) => pledgesOk ? pb.data : silent ? prev : []);
       setState("ready");
-    } catch { if (!isCancelled()) setState("error"); }
+    } catch { if (!isCancelled() && !silent) setState("error"); }
   }, [authStatus]);
 
   useEffect(() => {
@@ -126,6 +140,20 @@ export default function MyFlow() {
     load(() => cancelled);
     return () => { cancelled = true; };
   }, [authStatus, load, reloadTick]);
+
+  // تحديث حي: تعليق أو إعادة رفع أو حسم تبرع/تعهد يعيد الجلب
+  // بصمت، فالحالة المعروضة ما تفضلش قديمة لحد ما الصفحة تتفتح تاني.
+  const refreshSilent = useCallback(() => {
+    if (authStatus !== "loading") void load(() => false, true);
+  }, [authStatus, load]);
+  useDebouncedRefresh(refreshSilent,
+    (e) => DONATION_PLEDGE_EVENTS.has(e.eventType));
+
+  const refreshManual = useCallback(async () => {
+    setRefreshing(true);
+    try { await load(() => false, true); }
+    finally { setRefreshing(false); }
+  }, [load]);
 
   if (tab === "requests") return <div className="panel wide">{tabs}<MyCases /></div>;
   if (state === "loading") return <div className="panel wide">{tabs}بنحمّل أثرك…</div>;
@@ -167,6 +195,12 @@ export default function MyFlow() {
   return (
     <div className="panel wide">
       {tabs}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+        <button className="btn btn-ghost" disabled={refreshing}
+          onClick={() => void refreshManual()}>
+          {refreshing ? "بنحدّث…" : "حدّث"}
+        </button>
+      </div>
       {registrationPending && (
         <div className="notice warn">
           حسابك بانتظار موافقة الحكيم. تبرعاتك في الفترة دي بتتسجل كضيف،
@@ -178,7 +212,8 @@ export default function MyFlow() {
           <b>جزء من بياناتك ما اتحمّلش.</b> اللي شايفه تحت ممكن يكون ناقص،
           وده مش معناه إن مساهماتك ضاعت.{" "}
           <button className="btn btn-ghost" style={{ padding: "4px 14px" }}
-            onClick={() => setReloadTick((t) => t + 1)}>حدّث</button>
+            disabled={refreshing}
+            onClick={() => void refreshManual()}>حدّث</button>
         </div>
       )}
       {summary?.grandTotal !== undefined && (
@@ -251,7 +286,7 @@ export default function MyFlow() {
                 successText={d.isSuspended
                   ? "اترفع المرفق الجديد ورجع طلب الدفع للحكيم يراجعه."
                   : undefined}
-                onUploaded={() => setReloadTick((t) => t + 1)} />
+                onUploaded={refreshSilent} />
             </div>
           )}
         </div>
@@ -281,7 +316,7 @@ export default function MyFlow() {
         </div>
       )}
       {showPledges && (
-        <MyPledges pledges={pledges} onChanged={() => setReloadTick((t) => t + 1)} />
+        <MyPledges pledges={pledges} onChanged={refreshSilent} />
       )}
       {authStatus === "authenticated" && (
         <p style={{ marginTop: 18 }}>
