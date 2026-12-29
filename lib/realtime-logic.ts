@@ -494,14 +494,15 @@ export interface AppNotification {
 // أنواع إجراءها في «أثري» على طلب صاحب الإشعار نفسه: رفع المرفق
 // الناقص للمعلّق، إثبات التعهد، ومعرفة حسم التبرع/التعهد. صفحة
 // الحالة ما فيهاش الإجراء ده، فالضغطة ما توديش لها.
+// الرفض والإلغاء والانتهاء مش هنا: مفيش إجراء بعدهم وسبب الرفض
+// في نص الإشعار المحفوظ، فوجهتهم قائمة الإشعارات (من غير وجهة).
 const DONATION_ATHRY_TYPES = new Set([
-  "donation_verified", "donation_rejected", "donation_suspended",
-  "donation_completion_reminder", "donation_reminder", "donation_expired",
+  "donation_verified", "donation_suspended",
+  "donation_completion_reminder", "donation_reminder",
 ]);
 const PLEDGE_ATHRY_TYPES = new Set([
-  "pledge_accepted", "pledge_rejected", "pledge_cancelled",
-  "pledge_reminder", "pledge_expired", "pledge_proof_reminder",
-  "delivery_confirmed",
+  "pledge_accepted", "pledge_reminder",
+  "pledge_proof_reminder", "delivery_confirmed",
 ]);
 
 /**
