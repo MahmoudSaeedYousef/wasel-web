@@ -17,6 +17,9 @@ export default function LiveCase({ caseId }: { caseId: string }) {
     return () => leaveCase(caseId);
   }, [caseId, joinCase, leaveCase]);
   useDebouncedRefresh(() => router.refresh(), (e) =>
-    e.caseId === caseId && CASE_REFRESH_EVENTS.has(e.eventType));
+    (e.caseId === caseId && CASE_REFRESH_EVENTS.has(e.eventType))
+    // قنوات الدفع في خطوة التبرع، ورابط تنزيل التطبيق في الصفحة
+    || e.eventType === "TransferMethodsChanged"
+    || e.eventType === "AppReleaseChanged");
   return null;
 }

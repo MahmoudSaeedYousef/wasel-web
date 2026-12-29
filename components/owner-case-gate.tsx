@@ -1,10 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch, getToken } from "@/lib/client";
 import { egp, itemTotals } from "@/lib/format";
 import { CASE_STATUS_LABEL, CASE_TYPE_SHORT_LABEL, type WaselCase } from "@/lib/types";
 import { CaseAmounts } from "./case-card";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import {
+  ACCOUNT_EVENTS, CASE_REFRESH_EVENTS,
+} from "@/lib/realtime-logic";
 
 // منظور صاحب الحالة في صفحة التفاصيل: شريط «طلبك» بدل نموذج التبرع
 // (صاحب الحالة ما يتبرعش لحالته)، وبيانات التواصل الخاصة بيه في كارت
@@ -23,7 +27,10 @@ const OWNER_STATUS_TEXT: Record<string, string> = {
 
 const ownerCache = new Map<string, Promise<WaselCase | null>>();
 
-function fetchOwnerCase(caseId: string): Promise<WaselCase | null> {
+function fetchOwnerCase(
+  caseId: string, force = false,
+): Promise<WaselCase | null> {
+  if (force) ownerCache.delete(caseId);
   const hit = ownerCache.get(caseId);
   if (hit) return hit;
   const pending = fetchOwnerCaseUncached(caseId);
@@ -98,14 +105,17 @@ export function OwnerStrip({ waselCase }: { waselCase: WaselCase }) {
 // لا يظهر إلا لصاحب الحالة، والبيانات الخاصة له وحده كما هي.
 export function OwnerStripSlot({ caseId }: { caseId: string }) {
   const [owner, setOwner] = useState<WaselCase | null>(null);
-  useEffect(() => {
+  const load = useCallback((force = false) => {
     if (!getToken()) return;
-    let cancelled = false;
-    void fetchOwnerCase(caseId).then((c) => {
-      if (!cancelled) setOwner(c);
-    });
-    return () => { cancelled = true; };
+    void fetchOwnerCase(caseId, force).then(setOwner);
   }, [caseId]);
+  useEffect(() => { load(); }, [load]);
+  // مرحلة طلبك أو هويتك اتغيرت وانت واقف: الشريط يتحدث بصمت
+  // متجاوزًا كاش الجلسة اللي كان بيجمّد الحالة القديمة.
+  useDebouncedRefresh(() => load(true), (e) =>
+    (e.caseId === caseId && CASE_REFRESH_EVENTS.has(e.eventType))
+    || ACCOUNT_EVENTS.has(e.eventType)
+    || e.eventType === "NotificationCreated");
   if (!owner) return null;
   return <OwnerStrip waselCase={owner} />;
 }
@@ -144,16 +154,18 @@ export function OwnerCaseFallback({ caseId }: { caseId: string }) {
   const [owner, setOwner] = useState<WaselCase | null>(null);
   const [checked, setChecked] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback((force = false) => {
     if (!getToken()) { setChecked(true); return; }
-    let cancelled = false;
-    void fetchOwnerCase(caseId).then((c) => {
-      if (cancelled) return;
+    void fetchOwnerCase(caseId, force).then((c) => {
       setOwner(c);
       setChecked(true);
     });
-    return () => { cancelled = true; };
   }, [caseId]);
+  useEffect(() => { load(); }, [load]);
+  useDebouncedRefresh(() => load(true), (e) =>
+    (e.caseId === caseId && CASE_REFRESH_EVENTS.has(e.eventType))
+    || ACCOUNT_EVENTS.has(e.eventType)
+    || e.eventType === "NotificationCreated");
 
   if (!checked) return <div className="panel wide">بنحمّل…</div>;
   if (!owner) return (

@@ -8,13 +8,15 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
-import { useRealtime } from "@/lib/realtime";
+import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
 import {
   notificationGroup, relativeArabicTime,
 } from "@/lib/realtime-logic";
 import { fetchPersonalData, loadLocalBannerState, seenUpdateIds }
   from "@/lib/personal";
-import { buildPersonalUpdates } from "@/lib/realtime-logic";
+import {
+  buildPersonalUpdates, CASE_STAGE_EVENTS, DONATION_PLEDGE_EVENTS,
+} from "@/lib/realtime-logic";
 import { egp } from "@/lib/format";
 
 export default function NotificationsFlow() {
@@ -45,6 +47,24 @@ export default function NotificationsFlow() {
   useEffect(() => {
     if (authStatus === "authenticated") void load();
   }, [authStatus, load]);
+
+  // عدّاد «تحديثاتك» فوق القائمة يتحدث بصمت مع أي حدث شخصي،
+  // وقائمة الإشعارات نفسها من مركز الإشعارات الحي.
+  const refreshUpdatesCount = useCallback(async () => {
+    try {
+      const data = await fetchPersonalData();
+      if (!data.ok) return;
+      const updates = buildPersonalUpdates(
+        data.pledges, data.history, data.myCases,
+        seenUpdateIds(loadLocalBannerState()), egp);
+      setUpdatesNew(updates.filter((u) =>
+        u.unread && u.kind !== "archived").length);
+    } catch { /* العدّاد القديم أفضل من صفر كاذب */ }
+  }, []);
+  useDebouncedRefresh(() => { void refreshUpdatesCount(); }, (e) =>
+    e.eventType === "NotificationCreated"
+    || DONATION_PLEDGE_EVENTS.has(e.eventType)
+    || CASE_STAGE_EVENTS.has(e.eventType));
 
   if (authStatus === "guest") {
     return (

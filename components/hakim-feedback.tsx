@@ -10,6 +10,8 @@ import {
   type FeedbackMessage, type FeedbackStatus,
 } from "@/lib/feedback";
 import { AdminGateNotice, ConfirmSheet, useAdminGate } from "./hakim-admin";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { ADMIN_INBOX_EVENTS } from "@/lib/realtime-logic";
 
 // «شكاوى واقتراحات» عند الحكيم بس (قرار محمود 2026-12-28): قائمة
 // أحدث أولًا بفلتر حالة ونوع، وعدّاد جديد من غير إشعار فوري،
@@ -44,8 +46,8 @@ export function HakimFeedbackFlow() {
   const [done, setDone] = useState<string | null>(null);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const [list, count, setting] = await Promise.all([
         fetchAdminFeedback(statusFilter, typeFilter),
@@ -57,10 +59,22 @@ export function HakimFeedbackFlow() {
       setEnabled(setting);
       setEnabledKnown(setting !== null);
       setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, [statusFilter, typeFilter]);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  // رسالة جديدة مالها حدث باك إند لسه (مسجل ناقص): الرجوع
+  // للتبويب وإعادة الاتصال وزر «حدّث» بيجددوا بصمت.
+  useEffect(() => {
+    if (!allowed) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [allowed, load]);
+  useDebouncedRefresh(() => { if (allowed) void load(true); }, (e) =>
+    ADMIN_INBOX_EVENTS.has(e.eventType));
 
   async function changeStatus(item: FeedbackMessage, status: FeedbackStatus) {
     if (submitting.current || item.status === status) return;
@@ -119,6 +133,10 @@ export function HakimFeedbackFlow() {
         {newCount !== null && newCount > 0
           ? ` فيه ${newCount} رسالة جديدة مستنية.`
           : newCount === 0 ? " مفيش رسائل جديدة." : ""}
+      </p>
+      <p style={{ marginBottom: 12 }}>
+        <button type="button" className="btn btn-ghost"
+          onClick={() => void load(true)}>حدّث</button>
       </p>
       {done && <div className="notice ok" role="status">✓ {done}</div>}
       {error && !confirmOff && (

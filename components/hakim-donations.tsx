@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { apiFetch, protectedFilePath } from "@/lib/client";
 import { useRealtime } from "@/lib/realtime";
-import { DONATION_PLEDGE_EVENTS } from "@/lib/realtime-logic";
+import {
+  DONATION_PLEDGE_EVENTS, RECONNECTED_EVENT,
+} from "@/lib/realtime-logic";
 import {
   egp, progressShares, deliveredQuantity, reservedQuantity,
   remainingQuantity,
@@ -385,7 +387,9 @@ type TabKey = (typeof TABS)[number]["key"];
 
 export function HakimDonationsFlow() {
   const { allowed } = useHakimGate();
-  const { subscribe } = useRealtime();
+  const { subscribe, clearHakimQueueCount } = useRealtime();
+  // فتح المراجعة بيصفّر عدّاد «من ساعة ما فتحت الموقع» في الإشعارات
+  useEffect(() => { clearHakimQueueCount(); }, [clearHakimQueueCount]);
   const [tab, setTab] = useState<TabKey>("pending");
   const [pending, setPending] = useState<PendingDonation[]>([]);
   const [pledges, setPledges] = useState<AdminPledge[]>([]);
@@ -454,10 +458,10 @@ export function HakimDonationsFlow() {
     } catch { if (!append && !silent) setState("error"); }
   }, [statusFilter, purposeFilter, generalOnly, search]);
 
-  const loadFunds = useCallback(async () => {
-    setState("loading");
+  const loadFunds = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try { setFunds(await fetchFundsReport()); setState("ok"); }
-    catch { setState("error"); }
+    catch { if (!silent) setState("error"); }
   }, []);
 
   useEffect(() => {
@@ -475,15 +479,17 @@ export function HakimDonationsFlow() {
   useEffect(() => {
     if (!allowed) return;
     return subscribe((e) => {
-      if (!DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
+      if (e.eventType !== RECONNECTED_EVENT
+          && !DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
         if (tab === "pending") void loadPending(true);
         else if (tab === "pledges") void loadPledges(true);
         else if (tab === "all") void loadAdmin(1, false, true);
+        else void loadFunds(true);
       }, 600);
     });
-  }, [allowed, subscribe, tab, loadPending, loadPledges, loadAdmin]);
+  }, [allowed, subscribe, tab, loadPending, loadPledges, loadAdmin, loadFunds]);
 
   async function run(path: string, init: RequestInit,
                      success: string, fallback: string,
@@ -1105,8 +1111,9 @@ export function HakimCaseDonations({ caseId, items, onChanged }: {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => subscribe((e) => {
-    if (e.caseId !== caseId) return;
-    if (!DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
+    if (e.eventType !== RECONNECTED_EVENT && e.caseId !== caseId) return;
+    if (e.eventType !== RECONNECTED_EVENT
+        && !DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void load(true), 600);
   }), [subscribe, load, caseId]);
@@ -1333,7 +1340,8 @@ export function HakimPendingReview({ axis, onChanged }: {
   axis: "donations" | "pledges";
   onChanged?: () => void;
 }) {
-  const { subscribe } = useRealtime();
+  const { subscribe, clearHakimQueueCount } = useRealtime();
+  useEffect(() => { clearHakimQueueCount(); }, [clearHakimQueueCount]);
   const [pending, setPending] = useState<PendingDonation[]>([]);
   const [pledges, setPledges] = useState<PendingPledge[]>([]);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
@@ -1356,7 +1364,8 @@ export function HakimPendingReview({ axis, onChanged }: {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => subscribe((e) => {
-    if (!DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
+    if (e.eventType !== RECONNECTED_EVENT
+        && !DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       void load(true);

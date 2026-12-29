@@ -10,6 +10,10 @@ import {
 } from "@/lib/types";
 import { CaseAmounts } from "./case-card";
 import { useAddCaseAccess } from "@/lib/phase-one";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import {
+  ACCOUNT_EVENTS, CASE_REFRESH_EVENTS, DONATION_PLEDGE_EVENTS,
+} from "@/lib/realtime-logic";
 
 // «طلباتي»: حالات المساعدة اللي صاحب الحساب قدمها، بأي حالة طلب.
 // GET /api/cases/mine — الرد PagedResult، وسبب الرفض وبانتظار
@@ -55,6 +59,29 @@ export default function MyCases() {
     void loadPage(1).then((ok) => { if (!cancelled) setState(ok ? "ready" : "error"); });
     return () => { cancelled = true; };
   }, [authStatus, loadPage]);
+
+  // طلباتي حية: مرحلة اتغيرت أو تبرع وصل لحالتك أو هوية اتحسمت
+  // يعيد جلب اللي ظاهر بصمت بنفس عدد الصفحات المحمّلة.
+  const refreshSilent = useCallback(async () => {
+    if (authStatus !== "authenticated") return;
+    try {
+      const size = page * PAGE_SIZE;
+      const res = await apiFetch(
+        `/api/cases/mine?pageNumber=1&pageSize=${size}`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || body?.isSuccess === false
+          || !Array.isArray(body?.data)) return;
+      setCases(body.data);
+      if (typeof body.totalCount === "number")
+        setTotalPages(Math.max(1, Math.ceil(body.totalCount / PAGE_SIZE)));
+      setState("ready");
+    } catch { /* اللي ظاهر يفضل زي ما هو */ }
+  }, [authStatus, page]);
+  useDebouncedRefresh(() => { void refreshSilent(); }, (e) =>
+    CASE_REFRESH_EVENTS.has(e.eventType)
+    || DONATION_PLEDGE_EVENTS.has(e.eventType)
+    || ACCOUNT_EVENTS.has(e.eventType)
+    || e.eventType === "NotificationCreated");
 
   if (authStatus === "guest") return (
     <div style={{ textAlign: "center", padding: "10px 0" }}>

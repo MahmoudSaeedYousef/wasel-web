@@ -5,6 +5,8 @@ import { egp } from "@/lib/format";
 import { buildCasesPath, parseCasesPage } from "@/lib/api";
 import { apiFetch } from "@/lib/client";
 import { apiErrorMessage, supportWhatsApp, whatsAppLink } from "@/lib/donation-ui";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 
 // حسم الفائض بعقد الباك إند:
 // POST /api/donations/surplus/redirect { donationId?, paymentCode?, targetCaseId }
@@ -43,8 +45,8 @@ export default function SurplusChoice({
   // اكتمال، المتبقي يكفي المبلغ، مش الحالة الأصلية، والمشابهة
   // والمستعجلة الأول وبعدها الأقرب للاكتمال، حد ٨. بنمسح صفحات
   // الخادم كلها مش أول ٦٠.
-  const loadCases = useCallback(async () => {
-    setCases(null); setLoadError(false);
+  const loadCases = useCallback(async (silent = false) => {
+    if (!silent) { setCases(null); setLoadError(false); }
     try {
       let similarityKey = intendedCaseType?.toLowerCase() ?? null;
       if (!similarityKey && intendedCaseId) {
@@ -81,12 +83,17 @@ export default function SurplusChoice({
         || (a.remainingToPledge - b.remainingToPledge));
       setCases(eligible.slice(0, 8));
     } catch {
-      setCases([]);
-      setLoadError(true);
+      if (!silent) { setCases([]); setLoadError(true); }
     }
   }, [amount, intendedCaseId, intendedCaseType]);
 
-  useEffect(() => { if (stage === "choosing") loadCases(); }, [stage, loadCases]);
+  useEffect(() => { if (stage === "choosing") void loadCases(); },
+    [stage, loadCases]);
+  // حالة مشابهة اكتملت أو اتفتحت وانت بتختار: القائمة تتحدث بصمت
+  // من غير ما اختيارك الحالي يضيع إلا لو الحالة خرجت من القائمة.
+  useDebouncedRefresh(() => {
+    if (stage === "choosing") void loadCases(true);
+  }, (e) => CASE_REFRESH_EVENTS.has(e.eventType));
 
   async function choose(kind: "redirect" | "refund") {
     if (submitting.current) return;
@@ -119,7 +126,7 @@ export default function SurplusChoice({
       } else {
         setError(apiErrorMessage(body,
           "ما قدرناش نسجل اختيارك دلوقتي. كود المتابعة محفوظ، جرّب تاني أو كلمنا واتساب بالكود."));
-        if (kind === "redirect") loadCases();
+        if (kind === "redirect") void loadCases();
       }
     } catch { setError("الاتصال قطع. كود المتابعة محفوظ، جرّب تاني."); }
     finally { submitting.current = false; setBusy(false); }
@@ -200,7 +207,7 @@ export default function SurplusChoice({
             <div className="notice err">
               <b>ما قدرناش نجيب الحالات المفتوحة دلوقتي.</b> كودك محفوظ واختيارك لسه متاح.{" "}
               <button type="button" className="btn btn-ghost" style={{ padding: "4px 14px" }}
-                onClick={loadCases}>حاول تاني</button>
+                onClick={() => void loadCases()}>حاول تاني</button>
             </div>
           )}
           {cases !== null && cases.length === 0 && !loadError && (

@@ -14,7 +14,8 @@ import { buildCasesPath, parseCasesPage } from "@/lib/api";
 import { egp } from "@/lib/format";
 import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
 import {
-  bannerCandidatesFromUpdates, bannerSnoozeMs, buildPersonalUpdates,
+  ACCOUNT_EVENTS, bannerCandidatesFromUpdates, bannerSnoozeMs,
+  buildPersonalUpdates, CASE_STAGE_EVENTS, DONATION_PLEDGE_EVENTS,
   resolveBanner, type BannerCandidate, type BannerState,
 } from "@/lib/realtime-logic";
 import {
@@ -107,9 +108,11 @@ export default function HomeBanner() {
   useEffect(() => () => setBannerSurfaceKey(null), [setBannerSurfaceKey]);
   // حدث شخصي أو حالة بانر من جهاز تاني: إعادة تقييم صامتة
   useDebouncedRefresh(() => { void evaluate(); }, (e) =>
-    ["NotificationCreated", "HomeBannerStateChanged", "PledgeAccepted",
-     "PledgeRejected", "DonationVerified", "DeliveryConfirmed",
-     "CaseStatusChanged", "CasePublished"].includes(e.eventType));
+    e.eventType === "NotificationCreated"
+    || e.eventType === "HomeBannerStateChanged"
+    || DONATION_PLEDGE_EVENTS.has(e.eventType)
+    || CASE_STAGE_EVENTS.has(e.eventType)
+    || ACCOUNT_EVENTS.has(e.eventType));
 
   if (!winner && updatesNew === 0) return null;
 

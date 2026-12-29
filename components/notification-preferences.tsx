@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { apiFetch } from "@/lib/client";
-import { useRealtime } from "@/lib/realtime";
+import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
 
 interface Prefs {
   enabled: boolean;
@@ -66,20 +66,36 @@ export default function NotificationPreferences() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const res = await apiFetch("/api/notifications/preferences");
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body?.data) { setState("error"); return; }
+      if (!res.ok || !body?.data) {
+        if (!silent) setState("error");
+        return;
+      }
       setPrefs(body.data as Prefs);
       setState("ready");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, []);
 
   useEffect(() => {
     if (authStatus === "authenticated") void load();
   }, [authStatus, load]);
+  // تغيير من جهاز تاني بييجي بـNotificationPreferencesChanged،
+  // والرجوع للتبويب وإعادة الاتصال شبكة أمان.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible"
+          && authStatus === "authenticated") void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [authStatus, load]);
+  useDebouncedRefresh(() => {
+    if (authStatus === "authenticated") void load(true);
+  }, (e) => e.eventType === "NotificationPreferencesChanged");
 
   const save = async (next: Prefs) => {
     const prev = prefs;

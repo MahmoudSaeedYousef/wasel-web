@@ -1398,8 +1398,71 @@ try {
   for (const str of ["/hubs/cases", "accessTokenFactory", "ReceiveCaseEvent",
                      "JoinCase", "LeaveCase", "JoinDonationByCode",
                      "LeaveDonation", "eventDedupeKey", "30000",
-                     "/api/notifications/read-all"])
+                     "/api/notifications/read-all", "RECONNECTED_EVENT",
+                     "hasConnected", "clearHakimQueueCount"])
     assert.ok(realtime.includes(str), `realtime missing ${str}`);
+  // فحص شامل للتحديث اللحظي: مجموعات الأحداث المشتركة وإعادة الاتصال
+  assert.equal(logic.RECONNECTED_EVENT, "RealtimeReconnected",
+    "reconnect synthetic event name");
+  for (const ev of ["CaseCreated", "CaseResearchRequested",
+                    "CaseReportSubmitted", "CaseFulfilled"])
+    assert.ok(logic.CASE_STAGE_EVENTS.has(ev), `stage events has ${ev}`);
+  for (const ev of ["IdentitySubmitted", "IdentityReviewed", "UserUpdated"])
+    assert.ok(logic.ACCOUNT_EVENTS.has(ev), `account events has ${ev}`);
+  for (const ev of ["SurplusRedirected", "SurplusRefundRequested",
+                    "SurplusRefunded"]) {
+    assert.ok(logic.TRACKING_EVENTS.has(ev), `tracking surplus ${ev}`);
+    assert.ok(logic.DONATION_PLEDGE_EVENTS.has(ev),
+      `donation list surplus ${ev}`);
+  }
+  assert.ok(logic.DONATION_PLEDGE_EVENTS.has("FundDonationCreated"),
+    "fund donation refreshes my impact and hakim counts");
+  // أسماء الباك إند النهائية (PR #87): إدارة الحكيم وحساب صاحبها
+  for (const ev of ["CaseNeedReportCreated", "CaseNeedReportStatusChanged",
+                    "FeedbackMessageCreated", "FeedbackMessageStatusChanged",
+                    "RegistrationRequestCreated", "RegistrationRequestReviewed",
+                    "PasswordResetRequestCreated",
+                    "PasswordResetRequestReviewed",
+                    "AppSettingChanged", "TransferMethodsChanged"])
+    assert.ok(logic.ADMIN_INBOX_EVENTS.has(ev), `admin inbox has ${ev}`);
+  for (const ev of ["PointsUpdated", "AccountSecurityChanged",
+                    "RegistrationRequestReviewed",
+                    "PasswordResetRequestReviewed"])
+    assert.ok(logic.ACCOUNT_EVENTS.has(ev), `account events has ${ev}`);
+  assert.ok(logic.CASE_REFRESH_EVENTS.has("CaseChanged"),
+    "case changed refreshes public lists and case page");
+  assert.ok(logic.CASE_STAGE_EVENTS.has("CaseChanged"),
+    "case changed refreshes hakim and researcher lists");
+  for (const ev of ["AppSettingChanged", "TransferMethodsChanged",
+                    "AppReleaseChanged"])
+    assert.ok(logic.PUBLIC_SETTINGS_EVENTS.has(ev), `public live has ${ev}`);
+  // AppSettingChanged بالمفتاح، ومرفقات CaseChanged ما تجددش القوائم
+  const settingEv = logic.parseCaseEvent({ eventType: "AppSettingChanged",
+    caseId: null, occurredAt: "", version: 1,
+    data: { key: "caseReports.enabled" } });
+  assert.ok(logic.isAppSettingChanged(settingEv, "caseReports.enabled"),
+    "setting key match");
+  assert.ok(!logic.isAppSettingChanged(settingEv, "feedback.enabled"),
+    "setting key mismatch");
+  const attachEv = logic.parseCaseEvent({ eventType: "CaseChanged",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", change: "Attachments" } });
+  assert.ok(logic.isAttachmentOnlyCaseChange(attachEv),
+    "attachment-only case change excluded from membership refresh");
+  const urgencyEv = logic.parseCaseEvent({ eventType: "CaseChanged",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", change: "Urgency" } });
+  assert.ok(!logic.isAttachmentOnlyCaseChange(urgencyEv),
+    "urgency case change refreshes membership");
+  assert.notEqual(logic.eventDedupeKey(attachEv),
+    logic.eventDedupeKey(urgencyEv), "case changed dedupe per change");
+  // هويتان مختلفتان ما يلغيوش بعض في dedupe
+  const idA = logic.parseCaseEvent({ eventType: "IdentitySubmitted",
+    caseId: null, occurredAt: "", version: 1, data: { userId: "u1" } });
+  const idB = logic.parseCaseEvent({ eventType: "IdentitySubmitted",
+    caseId: null, occurredAt: "", version: 1, data: { userId: "u2" } });
+  assert.notEqual(logic.eventDedupeKey(idA), logic.eventDedupeKey(idB),
+    "identity events dedupe per user");
   const bell = readFileSync("components/notification-bell.tsx", "utf8");
   assert.ok(bell.includes("99+") && bell.includes("/notifications"),
     "bell badge cap and target");
@@ -1443,7 +1506,8 @@ try {
   assert.ok(!researcherLib.includes("/tasks"),
     "tasks must not use conflicting /tasks endpoint");
   const bottomNav5 = readFileSync("components/bottom-nav.tsx", "utf8");
-  for (const str of ["مهامي", "/researcher", "tab-badge", "CaseStatusChanged"])
+  for (const str of ["مهامي", "/researcher", "tab-badge", "CASE_STAGE_EVENTS",
+                     "DONATION_PLEDGE_EVENTS", "RECONNECTED_EVENT"])
     assert.ok(bottomNav5.includes(str), `bottom-nav missing ${str}`);
   const staffGate5 = readFileSync("components/staff-gate.tsx", "utf8");
   assert.ok(staffGate5.includes("التبرع والتعهد مش متاحين لحسابات الطاقم"),

@@ -8,6 +8,28 @@ import {
   type PasswordResetRequest, type RegistrationRequest,
 } from "@/lib/hakim-requests";
 import { AdminGateNotice, ConfirmSheet, useAdminGate } from "./hakim-admin";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import {
+  ACCOUNT_EVENTS, ADMIN_INBOX_EVENTS,
+} from "@/lib/realtime-logic";
+
+// طلب جديد أو اتحسم بييجي بأحداثه النهائية (باك إند #87)،
+// والرجوع للتبويب وإعادة الاتصال وزر «حدّث» شبكة أمان.
+function useInboxRefresh(
+  allowed: boolean, load: (silent?: boolean) => Promise<void>,
+) {
+  useEffect(() => {
+    if (!allowed) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [allowed, load]);
+  useDebouncedRefresh(() => { if (allowed) void load(true); }, (e) =>
+    ADMIN_INBOX_EVENTS.has(e.eventType)
+    || ACCOUNT_EVENTS.has(e.eventType));
+}
 
 // طلبات التسجيل واسترداد كلمة السر في إدارة الحكيم (قرارا 2 و12)،
 // بره محاور المراجعة الثلاثة: دي حسابات مش حالات ولا تبرعات.
@@ -70,15 +92,16 @@ export function HakimRegistrationRequestsFlow() {
   const [done, setDone] = useState<string | null>(null);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       setItems(await fetchRegistrationRequests(tab));
       setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, [tab]);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  useInboxRefresh(allowed, load);
 
   async function run(approve: boolean, r: RegistrationRequest, reason: string | null) {
     if (submitting.current) return;
@@ -105,6 +128,10 @@ export function HakimRegistrationRequestsFlow() {
       <p className="section-sub">
         التسجيل من غير كود تحقق: كل حساب جديد بيستنى موافقتك، ولحد ما
         توافق صاحبه بيتصفح ويتبرع كضيف بس.
+      </p>
+      <p style={{ marginBottom: 12 }}>
+        <button type="button" className="btn btn-ghost"
+          onClick={() => void load(true)}>حدّث</button>
       </p>
       {done && <div className="notice ok" role="status">✓ {done}</div>}
       {error && !sheet && <div className="notice err" role="alert">{error}</div>}
@@ -224,15 +251,16 @@ export function HakimPasswordResetRequestsFlow() {
   const [done, setDone] = useState<string | null>(null);
   const submitting = useRef(false);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       setItems(await fetchPasswordResetRequests());
       setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, []);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  useInboxRefresh(allowed, load);
 
   async function run(approve: boolean, r: PasswordResetRequest, reason: string | null) {
     if (submitting.current) return;
@@ -283,6 +311,10 @@ export function HakimPasswordResetRequestsFlow() {
       <p className="section-sub">
         اللي نسي كلمة سره بيطلب من صفحة الدخول، وموافقتك بتطلع رابط
         تعيين جديد صالح ٣٠ دقيقة تبعته لصاحبه واتساب.
+      </p>
+      <p style={{ marginBottom: 12 }}>
+        <button type="button" className="btn btn-ghost"
+          onClick={() => void load(true)}>حدّث</button>
       </p>
       {done && <div className="notice ok" role="status">✓ {done}</div>}
       {error && !sheet && <div className="notice err" role="alert">{error}</div>}

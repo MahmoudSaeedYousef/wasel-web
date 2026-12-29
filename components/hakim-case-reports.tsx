@@ -9,6 +9,8 @@ import {
   type CaseReport, type CaseReportStatus,
 } from "@/lib/case-reports";
 import { AdminGateNotice, ConfirmSheet, useAdminGate } from "./hakim-admin";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { ADMIN_INBOX_EVENTS } from "@/lib/realtime-logic";
 
 // بلاغات «بلّغ عن حالة» عند الحكيم بس (قرار محمود 2026-12-28):
 // قائمة أحدث أولًا بفلتر حالة، عدّاد جديد من غير إشعار فوري، تنبيه
@@ -63,6 +65,19 @@ export function HakimCaseReportsFlow() {
   }, [filter]);
 
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
+  // بلاغ جديد مالوش حدث باك إند لسه (مسجل ناقص، والعدّاد من غير
+  // إشعار فوري بقرار محمود): الرجوع للتبويب وإعادة الاتصال وزر
+  // «حدّث» بيجددوا بصمت، والسماع جاهز لما الحدث يتبعت.
+  useEffect(() => {
+    if (!allowed) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [allowed, load]);
+  useDebouncedRefresh(() => { if (allowed) void load(true); }, (e) =>
+    ADMIN_INBOX_EVENTS.has(e.eventType));
 
   async function changeStatus(report: CaseReport, status: CaseReportStatus) {
     if (submitting.current || report.status === status) return;
@@ -106,6 +121,10 @@ export function HakimCaseReportsFlow() {
           && ` عندك ${newCount} ${newCount === 1 ? "بلاغ جديد" : "بلاغات جديدة"}.`}
         {" "}البلاغ مش حالة منشورة — انت اللي تقرر تكلم الأسرة أو تبعت
         باحث يضيف الحالة الرسمية.
+      </p>
+      <p style={{ marginBottom: 12 }}>
+        <button type="button" className="btn btn-ghost"
+          onClick={() => void load(true)}>حدّث</button>
       </p>
       {done && <div className="notice ok" role="status">✓ {done}</div>}
       {error && !confirmOff && <div className="notice err" role="alert">{error}</div>}

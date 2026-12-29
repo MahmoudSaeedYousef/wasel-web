@@ -44,6 +44,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     // بمنظوره من OwnerCaseFallback، وغيره يشوف رسالة المشكلة المؤقتة.
     return (
       <div className="wrap">
+        <LiveCase caseId={id} />
         <section>
           <HakimCaseBar caseId={id} />
           <OwnerCaseFallback caseId={id} />

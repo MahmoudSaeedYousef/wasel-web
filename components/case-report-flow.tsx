@@ -5,6 +5,8 @@ import { isEgyptianMobile, normalizePhone } from "@/lib/account";
 import {
   fetchCaseReportsEnabled, submitCaseReport,
 } from "@/lib/case-reports";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import { isAppSettingChanged } from "@/lib/realtime-logic";
 
 // فورم «بلّغ عن حالة» خطوة واحدة، من غير حساب ولا صور ولا مستندات
 // (قرار محمود 2026-12-28). التوقع مكتوب صريح قبل الإرسال: البلاغ
@@ -55,6 +57,10 @@ export default function CaseReportFlow() {
     });
     return () => { alive = false; };
   }, []);
+  // الحكيم قفل/فتح الاستقبال والفورم مفتوح: المفتاح بييجي للعامة
+  useDebouncedRefresh(() => {
+    void fetchCaseReportsEnabled().then(setEnabled);
+  }, (e) => isAppSettingChanged(e, "caseReports.enabled"));
 
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => {
     setForm((f) => ({ ...f, [key]: value }));

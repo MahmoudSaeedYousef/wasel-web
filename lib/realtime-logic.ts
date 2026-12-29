@@ -35,9 +35,49 @@ const num = (v: unknown): number | null =>
 export function eventDedupeKey(e: CaseEvent): string {
   const d = e.data;
   const id = str(d.donationId) ?? str(d.pledgeId) ?? str(d.notificationId)
-    ?? str(d.itemId) ?? "";
-  return `${e.eventType}:${e.caseId ?? ""}:${id}`;
+    ?? str(d.itemId) ?? str(d.reportId) ?? str(d.feedbackId)
+    ?? str(d.requestId) ?? str(d.userId) ?? str(d.key)
+    ?? str(d.channel) ?? "";
+  const change = str(d.change);
+  return `${e.eventType}:${e.caseId ?? ""}:${id}${change ? `:${change}` : ""}`;
 }
+
+// أحداث إشارة واحدة النشر (مش نسخة خاصة ومنقّاة): تكرارها
+// الحقيقي لازم يعدي، فمفيش قمع 15 ثانية عليها.
+export const NO_DEDUPE_EVENTS = new Set([
+  "VillageStatsUpdated", "DonationQueueChanged",
+  "CaseChanged", "CaseNoteAdded", "TransferMethodsChanged",
+  "AppReleaseChanged", "AppSettingChanged",
+  "NotificationReadChanged", "NotificationPreferencesChanged",
+  "PointsUpdated", "AccountSecurityChanged",
+  "CaseNeedReportCreated", "CaseNeedReportStatusChanged",
+  "FeedbackMessageCreated", "FeedbackMessageStatusChanged",
+  "RegistrationRequestCreated", "RegistrationRequestReviewed",
+  "PasswordResetRequestCreated", "PasswordResetRequestReviewed",
+  "SurplusRedirected", "SurplusRefundRequested", "SurplusRefunded",
+]);
+
+// AppSettingChanged بييجي بالمفتاح بس (باك إند #87): المفاتيح
+// العامة بتوصل للعامة، والداخلية للحكيم. من غير مفاتيح = أي مفتاح.
+export function isAppSettingChanged(e: CaseEvent, ...keys: string[]): boolean {
+  if (e.eventType !== "AppSettingChanged") return false;
+  return keys.length === 0 || keys.includes(String(e.data.key ?? ""));
+}
+
+// تغيير مرفقات بس من CaseChanged: عضوية القوائم ما اتغيرتش،
+// وكارت الحالة نفسه بيجدد صورته من حدثه الخاص.
+export function isAttachmentOnlyCaseChange(e: CaseEvent): boolean {
+  return e.eventType.startsWith("CaseAttachment")
+    || e.eventType === "CaseDefaultImageChanged"
+    || (e.eventType === "CaseChanged"
+      && (e.data.change === "Attachments"
+        || e.data.change === "AttachmentKind"));
+}
+
+// حدث محلي مصطنع بيتبعت للمشتركين بعد إعادة اتصال SignalR
+// وانضمام المجموعات من جديد: اللي فات أثناء الانقطاع ما بيتلعبش،
+// فكل سطح يعيد الجلب بصمت مرة واحدة. مش حدث باك إند.
+export const RECONNECTED_EVENT = "RealtimeReconnected";
 
 export const CASE_REFRESH_EVENTS = new Set([
   "DonationPendingCreated", "DonationVerified", "DonationRejected",
@@ -46,7 +86,27 @@ export const CASE_REFRESH_EVENTS = new Set([
   "CasePublished", "CaseUpdated", "CaseStatusChanged",
   "CaseDefaultImageChanged", "CaseAttachmentAdded",
   "CaseAttachmentRemoved", "CaseAttachmentsReordered",
-  "DonationQueueChanged",
+  "DonationQueueChanged", "CaseCreated", "CaseResearchRequested",
+  "CaseReportSubmitted",
+  // إشارة الحالة العامة (باك إند #87): تفاصيل/نشر/حجب/استعجال/
+  // مرفقات/حذف/حالة، للعامة لو ظاهرة وللحكيم والباحث دايمًا.
+  "CaseChanged",
+]);
+
+// أحداث مرحلة الحالة لأسطح الحكيم والباحث وعدّاداتهم.
+export const CASE_STAGE_EVENTS = new Set([
+  "CaseCreated", "CaseStatusChanged", "CaseResearchRequested",
+  "CaseReportSubmitted", "CasePublished", "CaseUpdated",
+  "CaseFulfilled", "CaseAwaitingConfirmation", "CaseChanged",
+]);
+
+// أحداث الحساب والهوية: صاحبها والحكيم يعيدوا جلب البروفايل/القوائم.
+export const ACCOUNT_EVENTS = new Set([
+  "IdentitySubmitted", "IdentityReviewed", "UserUpdated",
+  // لصاحب الحساب (والحكيم في النقاط والتسجيل): نقاط، أمان،
+  // وحسم طلب التسجيل/استرداد كلمة السر (باك إند #87).
+  "PointsUpdated", "AccountSecurityChanged",
+  "RegistrationRequestReviewed", "PasswordResetRequestReviewed",
 ]);
 
 export const TRACKING_EVENTS = new Set([
@@ -58,6 +118,8 @@ export const TRACKING_EVENTS = new Set([
   "DonationSuspended", "DonationReceiptUploaded",
   "DonationDeadlineExtended", "DonationSuspensionReturned",
   "PledgeProofSubmitted",
+  // حسم الفائض (باك إند #87): للحكيم وصاحبه ومتابع الكود.
+  "SurplusRedirected", "SurplusRefundRequested", "SurplusRefunded",
 ]);
 
 // قائمة مشتركة لأسطح التبرعات والتعهدات (مراجعة الحكيم وعدّاداتها
@@ -68,6 +130,24 @@ export const DONATION_PLEDGE_EVENTS = new Set([
   "DonationDeadlineExtended", "DonationSuspensionReturned",
   "PledgeCreated", "PledgeAccepted", "PledgeRejected",
   "PledgeCancelled", "PledgeProofSubmitted", "DeliveryConfirmed",
+  "FundDonationCreated",
+  "SurplusRedirected", "SurplusRefundRequested", "SurplusRefunded",
+]);
+
+// أحداث إدارة الحكيم (باك إند #87 بالأسماء النهائية): بلّغ عن
+// حالة، شكاوى، طلبات تسجيل واسترداد كلمة سر، إعدادات وقنوات دفع.
+export const ADMIN_INBOX_EVENTS = new Set([
+  "CaseNeedReportCreated", "CaseNeedReportStatusChanged",
+  "FeedbackMessageCreated", "FeedbackMessageStatusChanged",
+  "RegistrationRequestCreated", "RegistrationRequestReviewed",
+  "PasswordResetRequestCreated", "PasswordResetRequestReviewed",
+  "AppSettingChanged", "TransferMethodsChanged",
+]);
+
+// إشارات عامة بتوصل للزائر كمان: إعدادات عامة بالمفتاح، قنوات
+// دفع بحدث مستقل، ونشر/إيقاف إصدار التطبيق (باك إند #87).
+export const PUBLIC_SETTINGS_EVENTS = new Set([
+  "AppSettingChanged", "TransferMethodsChanged", "AppReleaseChanged",
 ]);
 
 export interface LiveToast {

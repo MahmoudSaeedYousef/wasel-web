@@ -1,10 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "./client";
 import {
   apiErrorCode, apiErrorMessage, rateLimitRetrySeconds, rateLimitText,
 } from "./donation-ui";
 import { hakimAction, jsonInit } from "./hakim";
+import { useDebouncedRefresh } from "./realtime";
+import { isAppSettingChanged } from "./realtime-logic";
 
 // «شكوى أو اقتراح» (قرار محمود 2026-12-28): رسالة واحدة للإدارة،
 // للزائر والمستخدم العادي، برقم تواصل اختياري (مجهول مسموح) وكود
@@ -65,11 +67,21 @@ export async function fetchFeedbackEnabled(): Promise<boolean | null> {
 // null = لسه بنتحقق أو التحقق فشل، فالمدخل يفضل مخفي.
 export function useFeedbackEnabled(): boolean | null {
   const [enabled, setEnabled] = useState<boolean | null>(enabledCache);
-  useEffect(() => {
-    let alive = true;
-    void fetchFeedbackEnabled().then((v) => { if (alive) setEnabled(v); });
-    return () => { alive = false; };
+  const load = useCallback(() => {
+    void fetchFeedbackEnabled().then(setEnabled);
   }, []);
+  useEffect(() => { load(); }, [load]);
+  // قفل/فتح الاستقبال بييجي للعامة بمفتاحه في AppSettingChanged،
+  // والرجوع للتبويب شبكة أمان
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+  useDebouncedRefresh(load,
+    (e) => isAppSettingChanged(e, "feedback.enabled"));
   return enabled;
 }
 

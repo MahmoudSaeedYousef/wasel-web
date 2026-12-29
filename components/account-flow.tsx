@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
@@ -16,6 +16,11 @@ import { FeedbackRow } from "./feedback-flow";
 import {
   isRegistrationPending, REGISTRATION_PENDING_MESSAGE,
 } from "@/lib/account";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import {
+  ACCOUNT_EVENTS, ADMIN_INBOX_EVENTS, CASE_STAGE_EVENTS,
+  DONATION_PLEDGE_EVENTS,
+} from "@/lib/realtime-logic";
 
 function Row({ href, icon, title, sub, danger, count }: {
   href: string; icon: string; title: string; sub: string; danger?: boolean;
@@ -51,7 +56,7 @@ export default function AccountFlow() {
   const [feedbackCount, setFeedbackCount] = useState<number | null>(null);
   const researcher = isResearcherRole(profile?.role);
   const hakim = isHakimRole(profile?.role);
-  useEffect(() => {
+  const loadCounts = useCallback(() => {
     if (researcher)
       void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
     if (hakim) {
@@ -80,6 +85,22 @@ export default function AccountFlow() {
       });
     }
   }, [researcher, hakim]);
+  useEffect(() => { loadCounts(); }, [loadCounts]);
+  // عدّادات «حسابي» حية: شغل وصل أو اتحسم يعيد العد بصمت،
+  // وبلاغ/شكوى/طلب تسجيل/استرداد بأحداثهم النهائية (باك إند #87).
+  // الرجوع للتبويب وإعادة الاتصال شبكة أمان.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadCounts();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [loadCounts]);
+  useDebouncedRefresh(loadCounts, (e) =>
+    CASE_STAGE_EVENTS.has(e.eventType)
+    || DONATION_PLEDGE_EVENTS.has(e.eventType)
+    || ACCOUNT_EVENTS.has(e.eventType)
+    || ADMIN_INBOX_EVENTS.has(e.eventType));
 
   if (status === "loading") return <div className="panel">بنحمّل حسابك…</div>;
   if (status === "guest") return (

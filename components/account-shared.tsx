@@ -2,6 +2,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/client";
+import { useDebouncedRefresh } from "@/lib/realtime";
+import {
+  ACCOUNT_EVENTS, DONATION_PLEDGE_EVENTS, isAppSettingChanged,
+} from "@/lib/realtime-logic";
 import { useAuth } from "@/lib/auth";
 import {
   isRegistrationPending, memberSince, type UserProfile,
@@ -12,17 +16,27 @@ export function useProfile() {
   const { status } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const res = await apiFetch("/api/users/profile");
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || body?.isSuccess === false || !body?.data) { setState("error"); return; }
+      if (!res.ok || body?.isSuccess === false || !body?.data) {
+        if (!silent) setState("error");
+        return;
+      }
       setProfile(body.data as UserProfile);
       setState("ok");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, []);
   useEffect(() => { if (status === "authenticated") void load(); }, [status, load]);
+  // هوية اتحسمت أو حساب اتعدل أو نقاط اتغيرت بتبرع: البروفايل
+  // (حسابي/الهوية/الملف) يتحدث بصمت من غير وميض تحميل.
+  useDebouncedRefresh(() => {
+    if (status === "authenticated") void load(true);
+  }, (e) => ACCOUNT_EVENTS.has(e.eventType)
+    || DONATION_PLEDGE_EVENTS.has(e.eventType)
+    || e.eventType === "NotificationCreated");
   return { profile, state, reload: load, setProfile };
 }
 
@@ -70,13 +84,18 @@ export function ProfileCard({ profile }: { profile: UserProfile }) {
 // رقم واتساب الدعم من إعدادات الموقع العامة، مش مكتوب في الكود.
 export function useSupportWhatsApp(): string | null {
   const [wa, setWa] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
+  const load = useCallback(() => {
     apiFetch("/api/settings/public")
       .then((r) => r.json())
-      .then((b) => { if (alive && b?.data?.supportWhatsAppNumber) setWa(String(b.data.supportWhatsAppNumber)); })
+      .then((b) => {
+        if (b?.data?.supportWhatsAppNumber)
+          setWa(String(b.data.supportWhatsAppNumber));
+      })
       .catch(() => {});
-    return () => { alive = false; };
   }, []);
+  useEffect(() => { load(); }, [load]);
+  // رقم الدعم اتغير: المفتاح بييجي للعامة في AppSettingChanged
+  useDebouncedRefresh(load,
+    (e) => isAppSettingChanged(e, "supportWhatsAppNumber"));
   return wa;
 }

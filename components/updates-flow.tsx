@@ -10,7 +10,8 @@ import { useAuth } from "@/lib/auth";
 import { egp } from "@/lib/format";
 import { useDebouncedRefresh } from "@/lib/realtime";
 import {
-  arabicDateSafe, buildPersonalUpdates, type PersonalUpdate,
+  ACCOUNT_EVENTS, arabicDateSafe, buildPersonalUpdates,
+  CASE_STAGE_EVENTS, DONATION_PLEDGE_EVENTS, type PersonalUpdate,
 } from "@/lib/realtime-logic";
 import {
   fetchPersonalData, pullBannerState, recordBannerActions,
@@ -46,9 +47,10 @@ export default function UpdatesFlow() {
     if (authStatus === "authenticated") void load(true);
   }, [authStatus, load]);
   useDebouncedRefresh(() => { void load(false); }, (e) =>
-    ["NotificationCreated", "PledgeAccepted", "PledgeRejected",
-     "DonationVerified", "DeliveryConfirmed", "CaseStatusChanged"]
-      .includes(e.eventType));
+    e.eventType === "NotificationCreated"
+    || DONATION_PLEDGE_EVENTS.has(e.eventType)
+    || CASE_STAGE_EVENTS.has(e.eventType)
+    || ACCOUNT_EVENTS.has(e.eventType));
 
   if (authStatus === "guest") {
     return (
