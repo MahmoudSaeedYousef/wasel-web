@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
+import { DONATION_PLEDGE_EVENTS } from "@/lib/realtime-logic";
 import {
   egp, progressShares, deliveredQuantity, reservedQuantity,
   remainingQuantity,
@@ -111,9 +112,7 @@ export function HakimReviewFlow() {
     if (!allowed) return;
     return subscribe((e) => {
       const caseEvent = LIVE_EVENTS.includes(e.eventType);
-      const donationEvent = ["DonationPendingCreated", "DonationVerified",
-        "DonationRejected", "PledgeCreated", "PledgeAccepted",
-        "PledgeRejected", "PledgeCancelled"].includes(e.eventType);
+      const donationEvent = DONATION_PLEDGE_EVENTS.has(e.eventType);
       if (!caseEvent && !donationEvent) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {

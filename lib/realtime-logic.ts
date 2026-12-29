@@ -53,6 +53,21 @@ export const TRACKING_EVENTS = new Set([
   "DonationPendingCreated", "DonationVerified", "DonationRejected",
   "FundDonationCreated", "PledgeAccepted", "PledgeRejected",
   "PledgeCancelled", "DeliveryConfirmed",
+  // تعليق لاستكمال المرفقات وإعادة الرفع وما يتبعهما (باك إند #84):
+  // إشارة بس، والحقيقة بتتجاب من REST بعدها.
+  "DonationSuspended", "DonationReceiptUploaded",
+  "DonationDeadlineExtended", "DonationSuspensionReturned",
+  "PledgeProofSubmitted",
+]);
+
+// قائمة مشتركة لأسطح التبرعات والتعهدات (مراجعة الحكيم وعدّاداتها
+// و«أثري»): أي حدث منها يعيد الجلب بصمت من REST.
+export const DONATION_PLEDGE_EVENTS = new Set([
+  "DonationPendingCreated", "DonationVerified", "DonationRejected",
+  "DonationSuspended", "DonationReceiptUploaded",
+  "DonationDeadlineExtended", "DonationSuspensionReturned",
+  "PledgeCreated", "PledgeAccepted", "PledgeRejected",
+  "PledgeCancelled", "PledgeProofSubmitted", "DeliveryConfirmed",
 ]);
 
 export interface LiveToast {
@@ -108,6 +123,26 @@ export function toastForEvent(
       return { id, icon: "🔔", title: "تبرعك ما اتقبلش",
         body: str(d.reason) ?? "كلمنا واتساب بالكود وهنساعدك",
         href: "/track", surfaceKey: null };
+    }
+    case "DonationSuspended": {
+      // النسخة الخاصة بس: المتبرع نفسه يعرف إن طلبه معلّق والمبلغ
+      // محجوز، والحكيم هو اللي علّق فما يتنبهش بفعله.
+      if (!mine || ctx.isHakim) return null;
+      return { id, icon: "📎", title: "تبرعك معلّق لاستكمال المرفقات",
+        body: str(d.reason)
+          ?? "ارفع المرفق الناقص من أثري، والمبلغ يفضل محجوز لحد ما تكمله.",
+        href: "/my", surfaceKey: null };
+    }
+    case "DonationReceiptUploaded": {
+      // إعادة رفع بعد تعليق: الطلب رجع للحكيم يراجعه.
+      if (!ctx.isHakim) return null;
+      const amount = num(d.amount);
+      return { id, icon: "📎",
+        title: "مرفق جديد بانتظار مراجعتك",
+        body: [amount ? egp(amount) : null,
+          title ? `لحالة ${title}` : null].filter(Boolean).join(" ")
+          || "المتبرع رفع المرفق الناقص ورجع الطلب لمراجعتك",
+        href: "/hakim/donations?tab=pending", surfaceKey: null, hakimQueue: true };
     }
     case "DonationPendingCreated": {
       if (!ctx.isHakim) return null;

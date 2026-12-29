@@ -1322,6 +1322,35 @@ try {
     data: { itemId: "i1", donorName: "فاعل خير", itemName: "بطانية", quantity: 2 } });
   assert.equal(logic.toastForEvent(pledgePub, { isHakim: false }, egpFmt), null,
     "public pledge makes no toast");
+  // تعليق وإعادة رفع (باك إند #84): الأحداث الخمسة في المتابعة
+  // وقائمة التبرعات/التعهدات، والتنبيه للخاصة والحكيم بس
+  for (const ev of ["DonationSuspended", "DonationReceiptUploaded",
+                    "DonationDeadlineExtended",
+                    "DonationSuspensionReturned", "PledgeProofSubmitted"]) {
+    assert.ok(logic.TRACKING_EVENTS.has(ev), `tracking has ${ev}`);
+    assert.ok(logic.DONATION_PLEDGE_EVENTS.has(ev), `donation list has ${ev}`);
+  }
+  const suspended = logic.parseCaseEvent({ eventType: "DonationSuspended",
+    caseId, occurredAt: "", version: 1,
+    data: { donationId: "d3", donorId: "u1", reason: "الإيصال مش واضح" } });
+  const suspendedToast = logic.toastForEvent(suspended, { isHakim: false }, egpFmt);
+  assert.equal(suspendedToast.href, "/my", "suspended toast goes to my");
+  assert.ok(suspendedToast.body.includes("الإيصال مش واضح"),
+    "suspended toast shows reason");
+  assert.equal(logic.toastForEvent(suspended, { isHakim: true }, egpFmt), null,
+    "hakim not toasted for own suspension");
+  const suspendedPub = logic.parseCaseEvent({ eventType: "DonationSuspended",
+    caseId, occurredAt: "", version: 1, data: { donationId: "d3" } });
+  assert.equal(logic.toastForEvent(suspendedPub, { isHakim: false }, egpFmt),
+    null, "public suspension copy makes no toast");
+  const reuploaded = logic.parseCaseEvent({
+    eventType: "DonationReceiptUploaded", caseId, occurredAt: "", version: 1,
+    data: { donationId: "d3", amount: 300, title: "حالة" } });
+  const reuploadToast = logic.toastForEvent(reuploaded, { isHakim: true }, egpFmt);
+  assert.equal(reuploadToast.href, "/hakim/donations?tab=pending",
+    "reupload toast goes to hakim pending");
+  assert.equal(logic.toastForEvent(reuploaded, { isHakim: false }, egpFmt),
+    null, "reupload toast is hakim only");
   // بانر: الأولوية والإغلاق بيكشف اللي بعده والتأجيل بيخفي مؤقتًا
   const now = Date.now();
   const cands = [
