@@ -25,7 +25,14 @@ export type FetchResult<T> =
 
 async function getJson<T>(path: string): Promise<FetchResult<T>> {
   try {
-    const res = await fetch(`${API_BASE}${path}`, { next: { revalidate: 60 } });
+    // بيانات الحالات ما تتخزنش على الخادم: التنقل بين الرئيسية
+    // وصفحة الحالات بعد تبرع كان بيرجع أرقام لحد 60 ثانية قديمة،
+    // فالصفحة اللي ما كانتش مفتوحة وقت الحدث تفضل على القديم.
+    // الإعدادات وطرق الدفع ثابتة نسبيًا فتفضل مخزنة.
+    const res = await fetch(`${API_BASE}${path}`,
+      path.startsWith("/api/cases")
+        ? { cache: "no-store" }
+        : { next: { revalidate: 60 } });
     if (!res.ok) return { ok: false, status: res.status };
     return { ok: true, data: (await res.json()) as T };
   } catch { return { ok: false, status: null }; }
@@ -66,9 +73,41 @@ export function buildCasesPath(q: CasesQuery): string {
 // تنقية دفاعية: بيانات صاحب الحالة الخاصة وسبب الرفض ما يدخلوش أبدًا
 // نسخة الخادم العامة ولا حمولة الصفحة، حتى لو الباك إند رجّعهم.
 // صاحب الحالة بيجيبهم بجلب موثّق من المتصفح بس.
+function isProtectedUpload(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    const path = url.startsWith("http") ? new URL(url).pathname : url;
+    return path.startsWith("/uploads/");
+  } catch { return false; }
+}
+
 export function sanitizePublicCase(c: WaselCase): WaselCase {
+  // التحميل الأول من الخادم من غير توكن فيرجع رابط الصورة العام
+  // /c/{id}/images/{attachmentId}، لكن إعادة الجلب اللحظية من
+  // المتصفح بالتوكن ترجع الرد الموثّق وغلافه /uploads/... المحمي:
+  // nginx ما بيوجّهش /uploads للباك إند أصلًا (404) و/api/files
+  // محتاج توكن ما بيتبعتش مع وسم img، فالصورة كانت بتتكسر بعد
+  // أول تحديث لحظي للمسجل. بنرجّع صور العرض للمسار العام نفسه،
+  // وللحالة المنشورة بس؛ غير المنشورة بلا غلاف بدل رابط مكسور.
+  const displayImages = (c.attachments ?? []).filter((a) =>
+    a.kind !== "Evidence" && a.contentType?.startsWith("image/"));
+  const cover = displayImages.find((a) => a.isDefault) ?? displayImages[0];
+  const published = c.isPublished
+    ?? (c.status === "Published" || c.status === "Fulfilled");
   return { ...c, beneficiaryContact: null, beneficiaryAddress: null,
-    rejectionReason: null, donations: undefined, approvedAt: null };
+    rejectionReason: null, donations: undefined, approvedAt: null,
+    defaultImageUrl: isProtectedUpload(c.defaultImageUrl)
+      ? (published
+          ? (cover ? `/c/${c.id}/images/${cover.id}` : `/c/${c.id}/image`)
+          : null)
+      : c.defaultImageUrl,
+    attachmentUrls: c.attachmentUrls?.some(isProtectedUpload)
+      ? (published
+          ? (displayImages.length
+              ? displayImages.map((a) => `/c/${c.id}/images/${a.id}`)
+              : [`/c/${c.id}/image`])
+          : [])
+      : c.attachmentUrls };
 }
 
 export function parseCasesPage(body: unknown, page: number): CasesPage {
