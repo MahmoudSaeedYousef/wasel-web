@@ -250,7 +250,7 @@ footer.site a{color:#fff;text-decoration:none}
 .home-banner{position:relative;background:#fff;border:1.5px solid #C9DDDE;border-radius:18px;padding:16px 44px 16px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 6px 20px rgba(18,59,66,.07)}
 .home-banner p{flex:1;min-width:220px;font-size:16.5px;line-height:1.65}
 .home-banner-dot{flex:0 0 auto;width:12px;height:12px;border-radius:50%;background:#0E6F7E}
-.home-banner.kind-urgentConfirm .home-banner-dot,.home-banner.kind-urgentProof .home-banner-dot{background:#E07B24}
+.home-banner.kind-suspendedDonation .home-banner-dot,.home-banner.kind-urgentConfirm .home-banner-dot,.home-banner.kind-urgentProof .home-banner-dot{background:#E07B24}
 .home-banner.kind-urgentReturned .home-banner-dot{background:#B3261E}
 .home-banner.kind-newResult .home-banner-dot{background:#1E7A46}
 .home-banner.kind-intro .home-banner-dot{background:#C79A45}
@@ -767,6 +767,7 @@ footer.site a{color:#fff;text-decoration:none}
 /* أثري: كل عملية (تبرع أو تعهد) كارت منفصل بحدود ومسافة واضحة،
    فالمحتوى ما يسيحش على بعضه وإجراء كل عملية جوه كارتها بس */
 .my-op{border:1.5px solid #DCE9EA;border-radius:16px;padding:16px;margin-bottom:14px;background:#fff}
+.my-op.target{border-color:#E07B24;box-shadow:0 0 0 3px rgba(224,123,36,.18)}
 .my-op-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .my-op-head h3{font-size:18px;line-height:1.5;margin:0}
 .my-op-meta{color:#5B6B70;font-size:14.5px;margin-top:6px}

@@ -1341,7 +1341,10 @@ try {
     caseId, occurredAt: "", version: 1,
     data: { donationId: "d3", donorId: "u1", reason: "الإيصال مش واضح" } });
   const suspendedToast = logic.toastForEvent(suspended, { isHakim: false }, egpFmt);
-  assert.equal(suspendedToast.href, "/my", "suspended toast goes to my");
+  assert.equal(suspendedToast.href, "/my?donation=d3",
+    "suspended toast opens my impact on the operation itself");
+  assert.equal(suspendedToast.surfaceKey, "suspended:d3",
+    "suspended toast surface key matches banner candidate");
   assert.ok(suspendedToast.body.includes("الإيصال مش واضح"),
     "suspended toast shows reason");
   assert.equal(logic.toastForEvent(suspended, { isHakim: true }, egpFmt), null,
@@ -1364,14 +1367,14 @@ try {
     { kind: "intro", eventKey: "intro", seenKey: "intro", sortValue: 0,
       text: "تعريف", actionLabel: null, actionHref: null },
     { kind: "urgentConfirm", eventKey: "confirm:p1", seenKey: null,
-      sortValue: now, text: "تأكيد", actionLabel: "أكمل الآن", actionHref: "/my" },
+      sortValue: now, text: "تأكيد", actionLabel: "شوف التعهد", actionHref: "/my" },
     { kind: "noHistory", eventKey: "near:c1", seenKey: null, sortValue: -0.9,
       text: "قريبة", actionLabel: "ساهم", actionHref: "/cases/c1" },
   ];
   const emptyState = { seen: new Set(), dismissed: new Set(),
     snoozedUntil: new Map() };
   assert.equal(logic.resolveBanner(cands, emptyState, new Set(), new Set(), now)
-    .eventKey, "confirm:p1", "banner priority confirm first");
+    .eventKey, "confirm:p1", "waiting pledge still beats intro");
   const dismissedState = { seen: new Set(),
     dismissed: new Set(["confirm:p1"]), snoozedUntil: new Map() };
   assert.equal(logic.resolveBanner(cands, dismissedState, new Set(), new Set(), now)
@@ -1380,6 +1383,10 @@ try {
     snoozedUntil: new Map([["intro", now + 3600000]]) };
   assert.equal(logic.resolveBanner(cands, snoozedState, new Set(), new Set(), now)
     .eventKey, "near:c1", "snoozed intro yields to near-complete");
+  assert.equal(logic.bannerSnoozeMs("suspendedDonation"), 2 * 3600000,
+    "suspended receipt snooze 2h like proof");
+  assert.equal(logic.bannerSnoozeMs("urgentProof"), 2 * 3600000,
+    "proof snooze 2h");
   assert.equal(logic.bannerSnoozeMs("urgentConfirm"), 2 * 3600000,
     "urgent snooze 2h");
   assert.equal(logic.bannerSnoozeMs("intro"), 24 * 3600000, "intro snooze 24h");
@@ -1400,6 +1407,63 @@ try {
     "confirm candidate key matches mobile");
   assert.ok(bannerCands.some((c) => c.eventKey === "request:c9:needsresearch"),
     "in-review key carries stage");
+  assert.equal(bannerCands.find((c) => c.eventKey === "confirm:p1")
+    .actionLabel, "شوف التعهد",
+    "waiting pledge button is view, not complete now");
+  // ترتيب البانر النهائي: إجراء المستخدم قبل اللي مستني غيره
+  const orderedKinds = ["suspendedDonation", "urgentProof",
+    "urgentReturned", "urgentConfirm", "newResult", "inReview",
+    "intro", "noHistory"];
+  assert.deepEqual(orderedKinds.map((k) => logic.BANNER_PRIORITY[k]),
+    [0, 1, 2, 3, 4, 5, 6, 7], "banner priority order");
+  const allCands = [...orderedKinds].reverse().map((kind) => ({
+    kind, eventKey: `k:${kind}`, seenKey: null, sortValue: 0,
+    text: kind, actionLabel: null, actionHref: null }));
+  const dismissedSoFar = new Set();
+  for (const kind of orderedKinds) {
+    const winner = logic.resolveBanner(allCands,
+      { seen: new Set(), dismissed: dismissedSoFar, snoozedUntil: new Map() },
+      new Set(), new Set(), now);
+    assert.equal(winner.kind, kind, `banner winner ${kind}`);
+    dismissedSoFar.add(winner.eventKey); // الإغلاق بيكشف اللي بعده
+  }
+  // المعلّق لاستكمال الإيصال مرشح أول، والأقرب لنهاية ٧٢ ساعة الأول
+  const suspendedUpdates = logic.buildPersonalUpdates([], [
+    { id: "d-late", status: "Pending", type: "Financial", amount: 200,
+      caseTitle: "حالة بعيدة", date: "2026-12-29T00:00:00Z",
+      isSuspended: true, suspensionReason: "الصورة مهزوزة",
+      completionDeadlineUtc: new Date(now + 70 * 3600000).toISOString() },
+    { id: "d-soon", status: "Pending", type: "Financial", amount: 300,
+      caseTitle: "حالة قريبة", date: "2026-12-27T00:00:00Z",
+      isSuspended: true, suspensionReason: "الإيصال مش واضح",
+      completionDeadlineUtc: new Date(now + 5 * 3600000).toISOString() },
+    { id: "d-plain", status: "Pending", type: "Financial", amount: 100,
+      caseTitle: "مستني الحكيم", date: "2026-12-29T00:00:00Z" },
+    { id: "d-done", status: "Verified", type: "Financial", amount: 100,
+      caseTitle: "اتأكد", date: "2026-12-29T00:00:00Z", isSuspended: true,
+      completionDeadlineUtc: new Date(now + 3600000).toISOString() },
+  ], [], new Set(), egpFmt);
+  const suspendedCands = logic.bannerCandidatesFromUpdates(suspendedUpdates)
+    .filter((c) => c.kind === "suspendedDonation");
+  assert.equal(suspendedCands.length, 2,
+    "only pending suspended donations are banner candidates");
+  const suspendedWinner = logic.resolveBanner(suspendedCands, emptyState,
+    new Set(), new Set(), now);
+  assert.equal(suspendedWinner.eventKey, "suspended:d-soon",
+    "nearest 72h deadline first");
+  assert.equal(suspendedWinner.actionLabel, "كمّل إرفاق الإيصال",
+    "suspended banner button");
+  assert.equal(suspendedWinner.actionHref, "/my?donation=d-soon",
+    "suspended banner opens my impact on the operation itself");
+  assert.ok(suspendedWinner.text.includes("الإيصال مش واضح")
+    && suspendedWinner.text.includes("٧٢ ساعة"),
+    "suspended banner shows missing item and deadline");
+  const snoozedSuspended = logic.resolveBanner(suspendedCands,
+    { seen: new Set(), dismissed: new Set(),
+      snoozedUntil: new Map([["suspended:d-soon", now + 2 * 3600000]]) },
+    new Set(), new Set(), now);
+  assert.equal(snoozedSuspended.eventKey, "suspended:d-late",
+    "snoozing nearest suspended reveals the next one");
   // فحوص مصدر: عميل SignalR والانضمامات وقمع التكرار
   const realtime = readFileSync("lib/realtime.tsx", "utf8");
   for (const str of ["/hubs/cases", "accessTokenFactory", "ReceiveCaseEvent",
@@ -1481,6 +1545,10 @@ try {
   for (const str of ["حرجة بموعد", "ساعات الهدوء", "إيقاف الهدوء",
                      "العودة إلى الافتراضي 12–8", "الحد الأقصى 10"])
     assert.ok(prefsFlow.includes(str), `preferences missing ${str}`);
+  const myFlowDeepLink = readFileSync("components/my-flow.tsx", "utf8");
+  for (const str of ['params.get("donation")', "my-op-${targetDonationId}",
+                     "scrollIntoView", "setOpenReceiptId(d.id)"])
+    assert.ok(myFlowDeepLink.includes(str), `my-flow deep link missing ${str}`);
   const banner = readFileSync("components/home-banner.tsx", "utf8");
   for (const str of ["ذكّرني لاحقا", "مرحبا بك في واصل", "pullBannerState",
                      "recordBannerAction"])
