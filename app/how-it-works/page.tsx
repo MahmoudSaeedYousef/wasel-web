@@ -4,7 +4,6 @@ import { fetchSettings, fetchTransferMethods } from "@/lib/api";
 import { TEXTS } from "@/lib/site-texts";
 import { CopyButton } from "@/components/share-actions";
 import { transferMethodLabel } from "@/lib/format";
-import PublicLive from "@/components/public-live";
 
 export const metadata: Metadata = { title: "كيف يعمل واصل؟" };
 
@@ -28,7 +27,6 @@ export default async function HowItWorksPage() {
   }));
   return (
     <div className="wrap">
-      <PublicLive />
       <section className="prose" style={{ maxWidth: 760, margin: "0 auto" }}>
         <h2>{T.howItWorksTitle}</h2>
         <p><b>{T.hiwHeroTitle}</b></p>
