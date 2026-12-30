@@ -83,6 +83,10 @@ export const CASE_REFRESH_EVENTS = new Set([
   "DonationPendingCreated", "DonationVerified", "DonationRejected",
   "PledgeCreated", "PledgeAccepted", "PledgeRejected", "PledgeCancelled",
   "DeliveryConfirmed", "CaseFulfilled", "CaseAwaitingConfirmation",
+  // حسم الفائض: التحويل بيحرّك أرقام الحالة المستقبلة (ومعه
+  // DonationPendingCreated)، والاسترداد بيقفل العملية عند الحكيم
+  // وصاحبها — الكروت وحملة الأسبوع يعيدوا الجلب زي الموبايل.
+  "SurplusRedirected", "SurplusRefundRequested", "SurplusRefunded",
   "CasePublished", "CaseUpdated", "CaseStatusChanged",
   "CaseDefaultImageChanged", "CaseAttachmentAdded",
   "CaseAttachmentRemoved", "CaseAttachmentsReordered",

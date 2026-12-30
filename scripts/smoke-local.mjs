@@ -103,7 +103,8 @@ try {
                      "stat-urgent", "حالات عاجلة"])
     assert.equal(home.includes(str), showVillageStats,
       `home village-stats element visibility must follow flag: ${str}`);
-  assert.ok(homePageSrc.includes("كن أول من يتبرع")
+  assert.ok(readFileSync("components/featured-urgent.tsx", "utf8")
+      .includes("كن أول من يتبرع")
     && homePageSrc.includes("c.id !== featured?.id")
     && homePageSrc.includes("urgent: true"),
     "featured urgent: first-donor text, grid dedupe, urgent filter");
@@ -172,7 +173,8 @@ try {
   // حملة الأسبوع شيب جوه البانر مش عنوان فوقه، والكارت كله قابل
   // للدوس وزر التبرع فوق الرابط الممتد بيشتغل لوحده
   assert.ok(!homePageSrc.includes("<h2>حملة الأسبوع</h2>")
-    && homePageSrc.includes("home-featured-chip")
+    && readFileSync("components/featured-urgent.tsx", "utf8")
+      .includes("home-featured-chip")
     && home.includes("⚡ حملة الأسبوع"),
     "campaign of week is a chip inside the banner, not a heading");
   assert.ok(homeCss.includes(".home-featured h3 a::after")
@@ -1538,6 +1540,22 @@ try {
     assert.ok(logic.ACCOUNT_EVENTS.has(ev), `account events has ${ev}`);
   assert.ok(logic.CASE_REFRESH_EVENTS.has("CaseChanged"),
     "case changed refreshes public lists and case page");
+  // أرقام الكروت وحملة الأسبوع: كل حدث بيحرّك مبلغ أو كمية لازم
+  // يكون في مجموعة تحديث الحالة، بما فيه حسم الفائض
+  for (const ev of ["DonationPendingCreated", "DonationVerified",
+                    "DonationRejected", "PledgeCreated", "PledgeAccepted",
+                    "PledgeRejected", "PledgeCancelled",
+                    "DeliveryConfirmed", "CaseAwaitingConfirmation",
+                    "SurplusRedirected", "SurplusRefundRequested",
+                    "SurplusRefunded"])
+    assert.ok(logic.CASE_REFRESH_EVENTS.has(ev),
+      `case amounts refresh on ${ev}`);
+  // حملة الأسبوع حية من المتصفح زي الكارت، مش لقطة خادم مخزنة
+  const featuredSrc = readFileSync("components/featured-urgent.tsx", "utf8");
+  assert.ok(featuredSrc.includes("useDebouncedRefresh")
+    && featuredSrc.includes("CASE_REFRESH_EVENTS")
+    && featuredSrc.includes("/api/cases/"),
+    "featured urgent amounts refresh live from the browser");
   assert.ok(logic.CASE_STAGE_EVENTS.has("CaseChanged"),
     "case changed refreshes hakim and researcher lists");
   for (const ev of ["AppSettingChanged", "TransferMethodsChanged",
