@@ -227,6 +227,9 @@ export function toastForEvent(
     }
     case "DonationPendingCreated": {
       if (!ctx.isHakim) return null;
+      // تبرع الصندوق بييجي معاه FundDonationCreated بتنبيهه الخاص،
+      // فالعام من غير حالة ما يعملش تنبيه تاني مكرر.
+      if (!e.caseId) return null;
       const amount = num(d.amount);
       return { id, icon: "🎁",
         title: "تبرع جديد بانتظار مراجعتك",
@@ -269,6 +272,37 @@ export function toastForEvent(
         body: title ? `وصلت مساهمتك في حالة «${title}»` : "وصلت مساهمتك وتم تأكيد التسليم",
         href: "/my", surfaceKey: null };
     }
+    // صندوق الإدارة: تنبيه فوري للحكيم زي باقي أحداث المراجعة،
+    // بيفتح القائمة اللي فيها الشغل نفسه. من غير أي بيانات حساسة
+    // في النص: لا اسم ولا رقم ولا نص بلاغ أو شكوى.
+    case "FundDonationCreated": {
+      if (!ctx.isHakim) return null;
+      const amount = num(d.amount);
+      return { id, icon: "🎁", title: "تبرع صندوق جديد بانتظار مراجعتك",
+        body: amount ? egp(amount) : "تبرع عام جديد مستني تأكيدك",
+        href: "/hakim/donations?tab=pending", surfaceKey: null,
+        hakimQueue: true };
+    }
+    case "CaseNeedReportCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "📣", title: "بلاغ حالة جديد",
+        body: "أسرة اتبلّغ عنها وبانتظار تواصلك",
+        href: "/hakim/admin/case-reports", surfaceKey: null };
+    case "FeedbackMessageCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "✉️", title: "شكوى أو اقتراح جديد",
+        body: "رسالة جديدة وصلت للإدارة",
+        href: "/hakim/admin/feedback", surfaceKey: null };
+    case "RegistrationRequestCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "📝", title: "طلب تسجيل جديد",
+        body: "حساب جديد بانتظار موافقتك",
+        href: "/hakim/admin/registration-requests", surfaceKey: null };
+    case "PasswordResetRequestCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "🔑", title: "طلب استرداد كلمة سر جديد",
+        body: "موافقتك بتطلع رابط تعيين جديد لصاحبه",
+        href: "/hakim/admin/password-reset-requests", surfaceKey: null };
     case "DonationQueueTurnStarted":
       return { id, icon: "⏰", title: "دورك دلوقتي",
         body: str(d.message) ?? "عندك ٣ دقائق تكمل الدفع فيهم.",

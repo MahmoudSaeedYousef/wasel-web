@@ -5,8 +5,12 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { useRealtime } from "@/lib/realtime";
 import {
-  CASE_STAGE_EVENTS, DONATION_PLEDGE_EVENTS, RECONNECTED_EVENT,
+  ADMIN_INBOX_EVENTS, CASE_STAGE_EVENTS, DONATION_PLEDGE_EVENTS,
+  RECONNECTED_EVENT,
 } from "@/lib/realtime-logic";
+import { fetchCaseReportsNewCount } from "@/lib/case-reports";
+import { fetchFeedbackNewCount } from "@/lib/feedback";
+import { fetchHakimRequestCounts } from "@/lib/hakim-requests";
 import { fetchResearchTasksCount, isResearcherRole } from "@/lib/researcher";
 import { isHakimRole } from "@/lib/hakim";
 import { fetchHakimBadgeCount } from "@/lib/hakim-donations";
@@ -34,13 +38,31 @@ export default function BottomNav() {
   // لغير المستحق قبل ما الجلسة تتحل (lib/phase-one).
   const canAddCase = useAddCaseAccess() === "yes";
   const [tasksCount, setTasksCount] = useState<number | null>(null);
+  // شارة صندوق الإدارة على «حسابي» للحكيم: بلاغات وشكاوى وطلبات
+  // تسجيل واسترداد جديدة، بتتعد من القوائم الفعلية زي شارات
+  // صفحة حسابي نفسها، فالحسم من جهاز تاني بينقصها.
+  const [inboxCount, setInboxCount] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshCount = useCallback(() => {
     if (researcher)
       void fetchResearchTasksCount().then((n) => { if (n !== null) setTasksCount(n); });
-    if (hakim)
+    if (hakim) {
       void fetchHakimBadgeCount().then((n) => { if (n !== null) setTasksCount(n); });
+      void Promise.allSettled([
+        fetchCaseReportsNewCount(), fetchFeedbackNewCount(),
+        fetchHakimRequestCounts(),
+      ]).then(([reports, feedback, requests]) => {
+        const parts = [
+          reports.status === "fulfilled" ? reports.value : null,
+          feedback.status === "fulfilled" ? feedback.value : null,
+          requests.status === "fulfilled" ? requests.value.registration : null,
+          requests.status === "fulfilled" ? requests.value.passwordReset : null,
+        ];
+        if (parts.some((n) => n !== null))
+          setInboxCount(parts.reduce<number>((sum, n) => sum + (n ?? 0), 0));
+      });
+    }
   }, [researcher, hakim]);
 
   useEffect(() => { refreshCount(); }, [refreshCount, pathname]);
@@ -52,7 +74,8 @@ export default function BottomNav() {
     return subscribe((e) => {
       if (e.eventType !== RECONNECTED_EVENT
           && !CASE_STAGE_EVENTS.has(e.eventType)
-          && !DONATION_PLEDGE_EVENTS.has(e.eventType)) return;
+          && !DONATION_PLEDGE_EVENTS.has(e.eventType)
+          && !ADMIN_INBOX_EVENTS.has(e.eventType)) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(refreshCount, 600);
     });
@@ -84,13 +107,15 @@ export default function BottomNav() {
     active: pathname.startsWith("/account") || pathname === "/login" || pathname === "/register",
     icon: <svg {...iconProps}><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5" /></svg>,
   };
-  const render = (t: typeof home, badge?: number | null) => (
+  const render = (t: typeof home, badge?: number | null,
+    badgeLabel?: string) => (
     <Link key={t.label} href={t.href} className={`tab ${t.active ? "active" : ""}`}
       aria-current={t.active ? "page" : undefined}>
       <span className="tab-icon">
         {t.icon}
         {badge != null && badge > 0 && (
-          <span className="tab-badge" aria-label={hakim ? `${badge} بانتظار مراجعتك` : `${badge} حالة مطلوب بحثها`}>
+          <span className="tab-badge" aria-label={badgeLabel
+            ?? (hakim ? `${badge} بانتظار مراجعتك` : `${badge} حالة مطلوب بحثها`)}>
             {badge > 99 ? "99+" : badge}
           </span>
         )}
@@ -115,7 +140,8 @@ export default function BottomNav() {
           </Link>
         )}
         {researcher || hakim ? render(cases) : render(my)}
-        {render(account)}
+        {render(account, hakim ? inboxCount : null,
+          inboxCount ? `${inboxCount} جديد في صندوق الإدارة` : undefined)}
       </div>
     </nav>
   );
