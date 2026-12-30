@@ -117,14 +117,14 @@ export default function IdentityFlow() {
         <div className="identity-state">
           <div className="identity-icon ok" aria-hidden="true">✓</div>
           <h3>الهوية مؤكدة</h3>
-          <p>تم تأكيد هويتك، ويمكنك إرسال طلباتك.</p>
+          <p>تم تأكيد هويتك.</p>
           <span className="badge done">الهوية موثّقة</span>
         </div>
       ) : profile.identityStatus === "Pending" ? (
         <div className="identity-state">
           <div className="identity-icon wait" aria-hidden="true">⏳</div>
           <h3>بانتظار مراجعة الحكيم</h3>
-          <p>وصلت صورة الهوية وهي بانتظار مراجعة الحكيم. وبعد اعتمادها يمكنك إرسال الطلب.</p>
+          <p>وصلت صورة الهوية وهي بانتظار مراجعة الحكيم.</p>
           <span className="badge">الهوية بانتظار المراجعة</span>
           {error && <div className="notice err" role="alert">{error}</div>}
         </div>
@@ -144,7 +144,7 @@ export default function IdentityFlow() {
         <>
           <h3 style={{ marginBottom: 8 }}>وثّق هويتك</h3>
           <p style={{ color: "#3E5A60", marginBottom: 16 }}>
-            يؤكد التوثيق أن صاحب الطلب شخص حقيقي، مما يحمي الحالات من الطلبات الوهمية.
+            يؤكد التوثيق أن صاحب الحساب شخص حقيقي، مما يحمي الحالات من الطلبات الوهمية.
             ولا تُراجع إلا صورة بطاقة الهوية، ويراجعها الحكيم، ولا تظهر لأي شخص آخر.
           </p>
           {uploadBox("اختر صورة البطاقة", "إرسال للمراجعة")}

@@ -130,7 +130,7 @@ export default function AuthFlow({ mode, returnTo }: {
       <h3 style={{ fontSize: 21 }}>طلب تسجيلك وصل للحكيم</h3>
       <p style={{ color: "#3E5A60", margin: "10px 0 18px" }}>
         حسابك بانتظار موافقة الحكيم. لحد ما يوافق تقدر تتصفح الحالات
-        وتتبرع كضيف وتاخد كود متابعة، وإنشاء الحالات والتعهد العيني
+        وتتبرع كضيف وتاخد كود متابعة، والتعهد العيني
         والتبرع باسم حسابك بيفتحوا بعد الموافقة. هنبلغك أول ما يقرر.
       </p>
       <p style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
@@ -212,7 +212,7 @@ export default function AuthFlow({ mode, returnTo }: {
           : <>هل لديك حساب بالفعل؟ <Link href={switchHref}>تسجيل الدخول</Link></>}
       </p>
       <p style={{ fontSize: 14, color: "#5B6B70", textAlign: "center" }}>
-        تقدر تتصفح وتتبرع من غير حساب، الحساب بيخليك تتابع أثرك وتطلب مساعدة.
+        تقدر تتصفح وتتبرع وتبلّغ عن أسرة محتاجة من غير حساب، والحساب بيخليك تتابع أثرك ومساهماتك.
       </p>
 
       {forgotOpen && (

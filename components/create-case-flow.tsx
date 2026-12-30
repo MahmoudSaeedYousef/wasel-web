@@ -367,7 +367,6 @@ export default function CreateCaseFlow() {
       </div>
       {registrationPending && (
         <div className="notice warn" role="status">
-          <b>إنشاء الحالات بيفتح بعد موافقة الحكيم على حسابك.</b>{" "}
           {REGISTRATION_PENDING_MESSAGE}
         </div>
       )}

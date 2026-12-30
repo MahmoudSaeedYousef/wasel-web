@@ -216,7 +216,7 @@ export function HakimRegistrationRequestsFlow() {
           onConfirm={() => void run(true, sheet.r, null)}>
           <p>
             حساب {sheet.r.fullName ?? "صاحب الطلب"} هيتفعل بالكامل:
-            يقدر يطلب مساعدة ويتعهد عيني ويتبرع باسم حسابه.
+            يقدر يتعهد عيني ويتبرع باسم حسابه.
           </p>
         </ConfirmSheet>
       )}

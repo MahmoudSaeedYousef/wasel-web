@@ -13,7 +13,7 @@ import {
 export function HeaderAddCaseLink() {
   const access = useAddCaseAccess();
   if (access !== "yes") return null;
-  return <Link href="/create-case">اطلب مساعدة</Link>;
+  return <Link href="/create-case">إضافة حالة</Link>;
 }
 
 export default function CreateCaseGate({ children }: {
@@ -29,9 +29,13 @@ export default function CreateCaseGate({ children }: {
       <p style={{ color: "#3E5A60", margin: "10px 0 18px" }}>
         اللجنة شغالة دلوقتي على الحالات اللي عندها، وتقديم الحالات
         هيتفتح لكل الناس بعدين. تقدر في الوقت ده تشوف الحالات
-        المنشورة وتساهم فيها.
+        المنشورة وتساهم فيها، ولو تعرف أسرة محتاجة مساعدة تقدر
+        تستخدم «بلّغ عن حالة» من غير حساب.
       </p>
-      <Link className="btn btn-primary" href="/cases">شوف الحالات</Link>
+      <p style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+        <Link className="btn btn-primary" href="/cases">شوف الحالات</Link>
+        <Link className="btn btn-ghost" href="/report-case">بلّغ عن حالة</Link>
+      </p>
     </div>
   );
 }

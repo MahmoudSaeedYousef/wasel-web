@@ -121,10 +121,46 @@ try {
                      "ماذا يحدث بعد الإرسال؟",
                      "تصل البيانات إلى إدارة اللجنة لمراجعتها والتحقق منها. إرسال",
                      "الحالة لا يعني اعتمادها أو نشرها.",
-                     "إرسال الحالة للمراجعة"])
+                     "إرسال البلاغ"])
     assert.ok(reportSrc.includes(str), `report-case text missing: ${str}`);
-  for (const gone of ["إيه اللي محتاجينه؟", "ابعت البلاغ", "البلاغ بيوصل للإدارة"])
+  for (const gone of ["إيه اللي محتاجينه؟", "ابعت البلاغ", "البلاغ بيوصل للإدارة", "إرسال الحالة للمراجعة"])
     assert.ok(!reportSrc.includes(gone), `report-case old text remains: ${gone}`);
+  // نصوص المرحلة الأولى (2026-12-30): الإضافة للفريق، والزائر
+  // والمستخدم العادي عندهم «بلّغ عن حالة» — لا وعد بإرسال طلب
+  const phaseOneTexts = readFileSync("lib/site-texts.ts", "utf8");
+  for (const str of ["أعرف أسرة محتاجة مساعدة، أعمل إيه؟",
+                     "تصل الحالات إلى اللجنة من أهل القرية، ويضيفها فريق اللجنة",
+                     "يبلّغ عن أسرة محتاجة عبر «بلّغ عن حالة»، ويتابع تبرعاته",
+                     "الباحث والحكيم وحدهما من يضيفان الحالات رسميًا",
+                     "البلاغ عن حالة ودراسة الحالة",
+                     "البلاغ عبر «بلّغ عن حالة» لا يعني فتح حالة، ولا يعد بتواصل",
+                     "تفاصيل يجمعها الباحث أو تصل عبر بلاغ",
+                     "قد تتردد في طلب المساعدة من اللجنة"])
+    assert.ok(phaseOneTexts.includes(str), `phase-one site text missing: ${str}`);
+  for (const gone of ["كيف أقدّم حالة؟", "يمكن لأي مستخدم تقديم حالة",
+                      "يقدم أهل القرية الحالات", "يطلب مساعدة، ويتابع تبرعاته وحالاته",
+                      "طلب المساعدة ودراسة الحالة", "قد يقدمها صاحب الطلب"])
+    assert.ok(!phaseOneTexts.includes(gone), `phase-one old site text remains: ${gone}`);
+  const phaseOnePendingSrc = readFileSync("lib/account.ts", "utf8")
+    + readFileSync("components/auth-flow.tsx", "utf8");
+  assert.ok(!phaseOnePendingSrc.includes("إنشاء الحالات والتعهد العيني")
+    && phaseOnePendingSrc.includes("تبلّغ عن أسرة محتاجة من غير حساب"),
+    "pending/login copy must not promise case creation, must mention report");
+  const phaseOneIdentitySrc = readFileSync("components/identity-flow.tsx", "utf8")
+    + readFileSync("components/profile-flow.tsx", "utf8");
+  for (const gone of ["إرسال طلباتك", "يمكنك إرسال الطلب", "تبعت طلب مساعدة", "صاحب الطلب شخص حقيقي"])
+    assert.ok(!phaseOneIdentitySrc.includes(gone), `identity old text remains: ${gone}`);
+  assert.ok(phaseOneIdentitySrc.includes("صاحب الحساب شخص حقيقي"),
+    "identity copy must say account owner");
+  const phaseOneMyCasesSrc = readFileSync("components/my-cases.tsx", "utf8");
+  assert.ok(phaseOneMyCasesSrc.includes("لا توجد حالات مسجلة باسمك حتى الآن")
+    && !phaseOneMyCasesSrc.includes("لسه ما قدمتش أي طلب مساعدة"),
+    "my-cases empty text");
+  const phaseOneGateSrc = readFileSync("components/add-case-gate.tsx", "utf8");
+  assert.ok(phaseOneGateSrc.includes('href="/report-case">بلّغ عن حالة</Link>')
+    && !phaseOneGateSrc.includes("اطلب مساعدة"), "gate must offer report-case");
+  assert.ok(readFileSync("app/create-case/page.tsx", "utf8")
+    .includes('title: "إضافة حالة"'), "create-case tab title");
   const impactSrc = readFileSync("components/home-impact.tsx", "utf8");
   for (const str of ["لم تساهم بعد. ابدأ بحالة واحدة", "شوف أثرك",
                      '"Verified"', '"Delivered"', 'status !== "authenticated"'])
