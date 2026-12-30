@@ -32,12 +32,18 @@ const num = (v: unknown): number | null =>
 // أحداث التبرع والتعهد بتوصل بنسختين لمن ينتمي للمجموعتين:
 // خاصة الأول (فيها الاسم/المعرّف) ثم منقّاة. أول نسخة تكسب
 // والتانية بتتلغي، فلا تنبيه مكرر ولا تحديث مزدوج.
-export function eventDedupeKey(e: CaseEvent): string {
+// القمع على نفس الحدث بنفس الرقم بس: حدث بلا رقم يميّزه
+// (زي ErrorLogCreated) مفتاحه null وما يتقمعش أصلًا، عشان
+// حدثين حقيقيين ورا بعض ما يبتلعش التاني في نافذة الـ15 ثانية.
+export function eventDedupeKey(e: CaseEvent): string | null {
   const d = e.data;
   const id = str(d.donationId) ?? str(d.pledgeId) ?? str(d.notificationId)
-    ?? str(d.itemId) ?? str(d.reportId) ?? str(d.feedbackId)
-    ?? str(d.requestId) ?? str(d.userId) ?? str(d.key)
-    ?? str(d.channel) ?? "";
+    ?? str(d.itemId) ?? str(d.attachmentId) ?? str(d.reportId)
+    ?? str(d.feedbackId) ?? str(d.requestId) ?? str(d.userId)
+    ?? str(d.errorLogId) ?? str(d.surplusId) ?? str(d.noteId)
+    ?? str(d.eventKey) ?? str(d.id) ?? str(d.key)
+    ?? str(d.channel) ?? e.caseId ?? str(d.caseId);
+  if (!id) return null;
   const change = str(d.change);
   return `${e.eventType}:${e.caseId ?? ""}:${id}${change ? `:${change}` : ""}`;
 }
@@ -176,7 +182,7 @@ export function toastForEvent(
   const d = e.data;
   const title = str(d.title) ?? ctx.knownCaseTitle ?? null;
   const caseHref = e.caseId ? `/cases/${e.caseId}` : null;
-  const id = eventDedupeKey(e);
+  const id = eventDedupeKey(e) ?? `${e.eventType}:${e.caseId ?? ""}`;
   const mine = !!str(d.donorId); // النسخة الخاصة: أنا المتبرع أو الحكيم
 
   switch (e.eventType) {
