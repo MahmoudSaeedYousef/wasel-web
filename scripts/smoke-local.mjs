@@ -1659,6 +1659,20 @@ try {
     "attachment events dedupe per attachment");
   assert.equal(logic.eventDedupeKey(attA), logic.eventDedupeKey(attA),
     "same attachment copy dedupes");
+  // صفحات بلا سماع بقت تسمع حدثها وتعيد قراءة بياناتها
+  for (const [file, ev] of [
+    ["components/delete-account-flow.tsx", "UserUpdated"],
+    ["components/create-case-flow.tsx", "IdentityReviewed"],
+    ["components/auth-flow.tsx", "RegistrationRequestReviewed"],
+    ["components/reset-password-flow.tsx", "PasswordResetRequestReviewed"],
+    ["components/receipt-picker.tsx", "AppSettingChanged"],
+  ]) {
+    const src = readFileSync(file, "utf8");
+    assert.ok(src.includes("useDebouncedRefresh") && src.includes(ev),
+      `${file} listens for ${ev}`);
+  }
+  assert.ok(readFileSync("lib/donation-ui.ts", "utf8")
+    .includes("force = false"), "upload limits cache can be bypassed");
   const bell = readFileSync("components/notification-bell.tsx", "utf8");
   assert.ok(bell.includes("99+") && bell.includes("/notifications"),
     "bell badge cap and target");

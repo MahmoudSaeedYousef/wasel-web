@@ -1,7 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { apiFetch, CASE_DRAFT_KEY, getAuthUser, getToken } from "@/lib/client";
+import {
+  apiFetch, CASE_DRAFT_KEY, getAuthUser, getToken, updateAuthUser,
+} from "@/lib/client";
+import { useDebouncedRefresh } from "@/lib/realtime";
 import { useAuth } from "@/lib/auth";
 import {
   isEgyptianMobile, isRegistrationPending, normalizePhone,
@@ -61,6 +64,34 @@ export default function CreateCaseFlow() {
   const registrationPending = authStatus === "authenticated"
     && isRegistrationPending(authUser?.registrationStatus);
   const draftOwner = useRef<string | null>(null);
+
+  // قرار الحكيم على التسجيل/الهوية أو تغيير الدور من جهاز تاني
+  // يوصل والصفحة مفتوحة: البروفايل يتعاد قراءته صامت فبوابة
+  // الانتظار تتفتح/تتقفل لحظياً، من غير ما نمس المسودة المكتوبة.
+  const refreshProfile = useCallback(async () => {
+    if (!getToken()) return;
+    try {
+      const res = await apiFetch("/api/users/profile");
+      const profile = (await res.json().catch(() => ({})))?.data;
+      if (!profile) return;
+      updateAuthUser({
+        fullName: profile.fullName, phoneNumber: profile.phoneNumber,
+        role: profile.role,
+        registrationStatus: profile.registrationStatus,
+        village: profile.village,
+      });
+      if (!isRegistrationPending(profile.registrationStatus))
+        setMsg((m) => (m?.text === REGISTRATION_PENDING_MESSAGE ? null : m));
+      if (profile.identityStatus !== "Rejected") {
+        setIdentityReason(null);
+        setSheet((s) => (s === "identity-rejected" ? null : s));
+      }
+    } catch { /* الشاشة تفضل على آخر حالة معروفة */ }
+  }, []);
+  useDebouncedRefresh(() => void refreshProfile(),
+    (e) => e.eventType === "RegistrationRequestReviewed"
+      || e.eventType === "IdentityReviewed"
+      || e.eventType === "UserUpdated");
   const idempotencyKey = useRef<string | null>(null);
   const msgRef = useRef<HTMLDivElement>(null);
 

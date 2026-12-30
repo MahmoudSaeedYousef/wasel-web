@@ -92,8 +92,10 @@ export const DEFAULT_UPLOAD_LIMITS: UploadLimits = {
   documentMaxBytes: 5 * 1024 * 1024,
 };
 let uploadLimitsCache: UploadLimits | null = null;
-export async function fetchUploadLimits(): Promise<UploadLimits> {
-  if (uploadLimitsCache) return uploadLimitsCache;
+export async function fetchUploadLimits(
+  force = false,
+): Promise<UploadLimits> {
+  if (uploadLimitsCache && !force) return uploadLimitsCache;
   try {
     const res = await apiFetch("/api/settings/uploads");
     const body = await res.json().catch(() => ({}));
@@ -104,7 +106,10 @@ export async function fetchUploadLimits(): Promise<UploadLimits> {
       documentMaxBytes: typeof d.documentMaxBytes === "number" && d.documentMaxBytes > 0
         ? d.documentMaxBytes : DEFAULT_UPLOAD_LIMITS.documentMaxBytes,
     };
-  } catch { uploadLimitsCache = DEFAULT_UPLOAD_LIMITS; }
+  } catch {
+    // إعادة قراءة فاشلة ما تمسحش حدود معروفة من السيرفر.
+    uploadLimitsCache ??= DEFAULT_UPLOAD_LIMITS;
+  }
   return uploadLimitsCache;
 }
 
