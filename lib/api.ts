@@ -97,10 +97,16 @@ export function sanitizePublicCase(c: WaselCase): WaselCase {
   return { ...c, beneficiaryContact: null, beneficiaryAddress: null,
     rejectionReason: null, donations: undefined, approvedAt: null,
     defaultImageUrl: isProtectedUpload(c.defaultImageUrl)
-      ? (published && cover ? `/c/${c.id}/images/${cover.id}` : null)
+      ? (published
+          ? (cover ? `/c/${c.id}/images/${cover.id}` : `/c/${c.id}/image`)
+          : null)
       : c.defaultImageUrl,
     attachmentUrls: c.attachmentUrls?.some(isProtectedUpload)
-      ? (published ? displayImages.map((a) => `/c/${c.id}/images/${a.id}`) : [])
+      ? (published
+          ? (displayImages.length
+              ? displayImages.map((a) => `/c/${c.id}/images/${a.id}`)
+              : [`/c/${c.id}/image`])
+          : [])
       : c.attachmentUrls };
 }
 
