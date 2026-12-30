@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { apiFetch, logout } from "@/lib/client";
 import { arabicDate, type AccountDeletionStatus } from "@/lib/account";
 import { GuestGate } from "./account-shared";
+import { useDebouncedRefresh } from "@/lib/realtime";
 
 // طلب حذف الحساب: شرح كامل قبل أي خطوة، تأكيد بكلمة السر، وبعد
 // الطلب شاشة الحالة وإلغاء الطلب بس (الشل مقفول عليها).
@@ -18,17 +19,24 @@ export default function DeleteAccountFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setState("loading");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setState("loading");
     try {
       const res = await apiFetch("/api/account/deletion-request");
       if (res.status === 404) { setDeletion(null); setState("none"); return; }
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body?.data) { setState("error"); return; }
+      if (!res.ok || !body?.data) { if (!silent) setState("error"); return; }
       setDeletion(body.data as AccountDeletionStatus);
       setState("scheduled");
-    } catch { setState("error"); }
+    } catch { if (!silent) setState("error"); }
   }, []);
+
+  // طلب الحذف اتعمل/اتلغى من جهاز تاني أو الحساب اتوقف: الحالة
+  // تتعاد قراءتها صامت وهي مفتوحة (وإعادة الاتصال بتعوّض).
+  useDebouncedRefresh(
+    () => { if (status === "authenticated") void load(true); },
+    (e) => e.eventType === "UserUpdated"
+      || e.eventType === "AccountSecurityChanged");
 
   useEffect(() => { if (status === "authenticated") void load(); }, [status, load]);
 

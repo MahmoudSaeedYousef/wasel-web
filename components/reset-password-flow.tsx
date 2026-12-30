@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/client";
 import { apiErrorCode, apiErrorMessage } from "@/lib/donation-ui";
+import { useDebouncedRefresh } from "@/lib/realtime";
 
 // صفحة رابط استرداد كلمة السر (قرار 12): الحكيم يوافق على الطلب
 // ويبعت الرابط واتساب، والرابط صالح ٣٠ دقيقة ولمرة واحدة. بنتحقق
@@ -20,25 +21,38 @@ export default function ResetPasswordFlow() {
   const [error, setError] = useState<string | null>(null);
   const checked = useRef(false);
 
+  const validate = useCallback(async (silent = false) => {
+    if (!token) { setState("invalid"); return; }
+    try {
+      const res = await apiFetch("/api/auth/password-reset/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const body = await res.json().catch(() => ({}));
+      const data = body?.data ?? body;
+      // ما نرجعش من «اتعيّنت» ولا نمس نموذج بيتبعت دلوقتي.
+      setState((s) => {
+        if (s === "done") return s;
+        if (data?.valid) return "valid";
+        if (data?.expired) return "expired";
+        return "invalid";
+      });
+    } catch { if (!silent) setState("invalid"); }
+  }, [token]);
+
   useEffect(() => {
     if (checked.current) return;
     checked.current = true;
-    if (!token) { setState("invalid"); return; }
-    (async () => {
-      try {
-        const res = await apiFetch("/api/auth/password-reset/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        const body = await res.json().catch(() => ({}));
-        const data = body?.data ?? body;
-        if (data?.valid) setState("valid");
-        else if (data?.expired) setState("expired");
-        else setState("invalid");
-      } catch { setState("invalid"); }
-    })();
-  }, [token]);
+    void validate();
+  }, [validate]);
+
+  // الرابط اتستخدم/اتلغى من جهاز تاني أو كلمة السر اتغيّرت:
+  // صلاحية الرابط تتعاد قراءتها والصفحة مفتوحة (وإعادة الاتصال
+  // بتعوّض اللي فات أثناء الانقطاع).
+  useDebouncedRefresh(() => { if (!busy) void validate(true); },
+    (e) => e.eventType === "PasswordResetRequestReviewed"
+      || e.eventType === "AccountSecurityChanged");
 
   async function submit() {
     if (busy) return;
