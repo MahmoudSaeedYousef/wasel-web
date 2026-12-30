@@ -1588,6 +1588,39 @@ try {
     "setting key match");
   assert.ok(!logic.isAppSettingChanged(settingEv, "feedback.enabled"),
     "setting key mismatch");
+  // رقم واتساب الدعم حي في خطوة التبرع والفائض والتتبع: الهوك
+  // بيسمع مفتاح الباك إند support.whatsappNumber، ومفيش جلب
+  // مخزّن مرة واحدة يفضل على رقم قديم طول الجلسة.
+  const waEv = logic.parseCaseEvent({ eventType: "AppSettingChanged",
+    caseId: null, occurredAt: "", version: 1,
+    data: { key: "support.whatsappNumber" } });
+  assert.ok(logic.isAppSettingChanged(waEv,
+    "support.whatsappNumber", "support.whatsappDisplay"),
+    "support whatsapp setting key match");
+  const accountShared = readFileSync("components/account-shared.tsx", "utf8");
+  assert.ok(accountShared.includes('"support.whatsappNumber"'),
+    "useSupportWhatsApp listens to backend key");
+  for (const path of ["components/donate-flow.tsx",
+                      "components/surplus-choice.tsx",
+                      "components/track-flow.tsx",
+                      "components/rate-limit-notice.tsx"]) {
+    const src = readFileSync(path, "utf8");
+    assert.ok(src.includes("useSupportWhatsApp()"),
+      `${path} uses live support whatsapp`);
+    assert.ok(!src.includes("supportWhatsApp()"),
+      `${path} must not fetch support whatsapp once`);
+  }
+  assert.ok(!readFileSync("lib/donation-ui.ts", "utf8")
+    .includes("whatsAppCache"), "no stale whatsapp cache");
+  // الهيدر والفوتر حيين في كل الصفحات: PublicLive في الـlayout
+  // نفسه، وبالمفاتيح العامة بس فإعداد داخلي ما يحدّثش صفحة الحكيم.
+  assert.ok(readFileSync("app/layout.tsx", "utf8").includes("<PublicLive />"),
+    "layout mounts PublicLive for header/footer on every page");
+  const publicLive = readFileSync("components/public-live.tsx", "utf8");
+  for (const key of ["support.whatsappNumber", "village.name",
+                     "committee.name"])
+    assert.ok(publicLive.includes(`"${key}"`),
+      `public live listens to ${key}`);
   const attachEv = logic.parseCaseEvent({ eventType: "CaseChanged",
     caseId: "c1", occurredAt: "", version: 1,
     data: { caseId: "c1", change: "Attachments" } });
