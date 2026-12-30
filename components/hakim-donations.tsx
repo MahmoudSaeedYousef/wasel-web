@@ -353,7 +353,8 @@ function PendingCard({ d, busy, onSheet }: {
             )}
             <button className="btn btn-danger" disabled={busy}
               onClick={() => onSheet({ kind: "reject", d })}>رفض</button>
-            {(d.isSuspended || d.confirmDeadline) && (
+            {((d.isSuspended && d.isSuspensionOverdue)
+              || (!d.isSuspended && d.confirmDeadline && d.isExpired)) && (
               <button className="btn btn-ghost" disabled={busy}
                 onClick={() => onSheet({ kind: "extend", d })}>تمديد ٧٢ ساعة</button>
             )}
@@ -819,7 +820,7 @@ export function HakimDonationsFlow() {
                         تعليق لاستكمال المرفقات
                       </button>
                     )}
-                    {d.isSuspended && (
+                    {d.isSuspended && d.isSuspensionOverdue && (
                       <button className="btn btn-ghost" disabled={busy}
                         onClick={() => openSheet({ kind: "extend", d })}>
                         تمديد ٧٢ ساعة
@@ -1060,7 +1061,7 @@ export function HakimDonationsFlow() {
                       تعليق لاستكمال المرفقات
                     </button>
                   )}
-                  {sheet.d.isSuspended && (
+                  {sheet.d.isSuspended && sheet.d.isSuspensionOverdue && (
                     <button className="btn btn-ghost" disabled={busy}
                       onClick={() => openSheet(
                         { kind: "extend", d: sheet.d })}>
