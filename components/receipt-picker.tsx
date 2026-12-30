@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_UPLOAD_LIMITS, fetchUploadLimits, fileSizeText, isReceiptImage,
   isReceiptPdf, receiptFileError, type UploadLimits,
 } from "@/lib/donation-ui";
+import { useDebouncedRefresh } from "@/lib/realtime";
 
 // اختيار إيصال التحويل بمعاينة قبل الإرسال: صورة JPG/PNG أو PDF،
 // والحجم يتحقق على الجهاز بحدود السيرفر نفسها فالرفض يبان قبل البعث.
@@ -19,6 +20,17 @@ export default function ReceiptPicker({ id, file, onChange, disabled }: {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { void fetchUploadLimits().then(setLimits); }, []);
+
+  // حدود الرفع اتغيّرت في إعدادات السيرفر والصفحة مفتوحة:
+  // تتعاد قراءتها (تجاوز الكاش) والملف المختار يتعاد فحصه عليها،
+  // وإعادة الاتصال بتعوّض أي تغيير فات أثناء الانقطاع.
+  const refreshLimits = useCallback(async () => {
+    const next = await fetchUploadLimits(true);
+    setLimits(next);
+    if (file) setError(receiptFileError(file, next));
+  }, [file]);
+  useDebouncedRefresh(() => void refreshLimits(),
+    (e) => e.eventType === "AppSettingChanged");
 
   useEffect(() => {
     if (!file || !isReceiptImage(file)) { setPreview(null); return; }

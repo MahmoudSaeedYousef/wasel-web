@@ -9,13 +9,14 @@ import { egp, transferMethodLabel } from "@/lib/format";
 import { PURPOSE_LABEL } from "@/lib/types";
 import {
   apiErrorMessage, rateLimitRetrySeconds,
-  supportWhatsApp, whatsAppLink,
+  whatsAppLink,
 } from "@/lib/donation-ui";
 import RateLimitNotice from "./rate-limit-notice";
 import SurplusChoice from "./surplus-choice";
 import { useRealtime, useDebouncedRefresh } from "@/lib/realtime";
 import { TRACKING_EVENTS } from "@/lib/realtime-logic";
 import ReceiptUpload from "./receipt-upload";
+import { useSupportWhatsApp } from "./account-shared";
 
 // DonationTrackingDto من GET /api/donations/track?code=
 // الإيصال إجباري من الأول ومفيش مهلة على المتبرع ولا انتهاء
@@ -74,11 +75,9 @@ export default function TrackFlow() {
   const [rateWait, setRateWait] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [whatsApp, setWhatsApp] = useState<string | null>(null);
+  const whatsApp = useSupportWhatsApp();
   const [deliveryPhoto, setDeliveryPhoto] = useState<string | null>(null);
   const searching = useRef(false);
-
-  useEffect(() => { supportWhatsApp().then(setWhatsApp); }, []);
 
   const lookup = useCallback(async (c: string, keepData = false) => {
     if (!c.trim() || searching.current) return;

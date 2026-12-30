@@ -32,12 +32,18 @@ const num = (v: unknown): number | null =>
 // أحداث التبرع والتعهد بتوصل بنسختين لمن ينتمي للمجموعتين:
 // خاصة الأول (فيها الاسم/المعرّف) ثم منقّاة. أول نسخة تكسب
 // والتانية بتتلغي، فلا تنبيه مكرر ولا تحديث مزدوج.
-export function eventDedupeKey(e: CaseEvent): string {
+// القمع على نفس الحدث بنفس الرقم بس: حدث بلا رقم يميّزه
+// (زي ErrorLogCreated) مفتاحه null وما يتقمعش أصلًا، عشان
+// حدثين حقيقيين ورا بعض ما يبتلعش التاني في نافذة الـ15 ثانية.
+export function eventDedupeKey(e: CaseEvent): string | null {
   const d = e.data;
   const id = str(d.donationId) ?? str(d.pledgeId) ?? str(d.notificationId)
-    ?? str(d.itemId) ?? str(d.reportId) ?? str(d.feedbackId)
-    ?? str(d.requestId) ?? str(d.userId) ?? str(d.key)
-    ?? str(d.channel) ?? "";
+    ?? str(d.itemId) ?? str(d.attachmentId) ?? str(d.reportId)
+    ?? str(d.feedbackId) ?? str(d.requestId) ?? str(d.userId)
+    ?? str(d.errorLogId) ?? str(d.surplusId) ?? str(d.noteId)
+    ?? str(d.eventKey) ?? str(d.id) ?? str(d.key)
+    ?? str(d.channel) ?? e.caseId ?? str(d.caseId);
+  if (!id) return null;
   const change = str(d.change);
   return `${e.eventType}:${e.caseId ?? ""}:${id}${change ? `:${change}` : ""}`;
 }
@@ -83,6 +89,10 @@ export const CASE_REFRESH_EVENTS = new Set([
   "DonationPendingCreated", "DonationVerified", "DonationRejected",
   "PledgeCreated", "PledgeAccepted", "PledgeRejected", "PledgeCancelled",
   "DeliveryConfirmed", "CaseFulfilled", "CaseAwaitingConfirmation",
+  // حسم الفائض: التحويل بيحرّك أرقام الحالة المستقبلة (ومعه
+  // DonationPendingCreated)، والاسترداد بيقفل العملية عند الحكيم
+  // وصاحبها — الكروت وحملة الأسبوع يعيدوا الجلب زي الموبايل.
+  "SurplusRedirected", "SurplusRefundRequested", "SurplusRefunded",
   "CasePublished", "CaseUpdated", "CaseStatusChanged",
   "CaseDefaultImageChanged", "CaseAttachmentAdded",
   "CaseAttachmentRemoved", "CaseAttachmentsReordered",
@@ -176,7 +186,7 @@ export function toastForEvent(
   const d = e.data;
   const title = str(d.title) ?? ctx.knownCaseTitle ?? null;
   const caseHref = e.caseId ? `/cases/${e.caseId}` : null;
-  const id = eventDedupeKey(e);
+  const id = eventDedupeKey(e) ?? `${e.eventType}:${e.caseId ?? ""}`;
   const mine = !!str(d.donorId); // النسخة الخاصة: أنا المتبرع أو الحكيم
 
   switch (e.eventType) {
@@ -227,6 +237,9 @@ export function toastForEvent(
     }
     case "DonationPendingCreated": {
       if (!ctx.isHakim) return null;
+      // تبرع الصندوق بييجي معاه FundDonationCreated بتنبيهه الخاص،
+      // فالعام من غير حالة ما يعملش تنبيه تاني مكرر.
+      if (!e.caseId) return null;
       const amount = num(d.amount);
       return { id, icon: "🎁",
         title: "تبرع جديد بانتظار مراجعتك",
@@ -269,6 +282,37 @@ export function toastForEvent(
         body: title ? `وصلت مساهمتك في حالة «${title}»` : "وصلت مساهمتك وتم تأكيد التسليم",
         href: "/my", surfaceKey: null };
     }
+    // صندوق الإدارة: تنبيه فوري للحكيم زي باقي أحداث المراجعة،
+    // بيفتح القائمة اللي فيها الشغل نفسه. من غير أي بيانات حساسة
+    // في النص: لا اسم ولا رقم ولا نص بلاغ أو شكوى.
+    case "FundDonationCreated": {
+      if (!ctx.isHakim) return null;
+      const amount = num(d.amount);
+      return { id, icon: "🎁", title: "تبرع صندوق جديد بانتظار مراجعتك",
+        body: amount ? egp(amount) : "تبرع عام جديد مستني تأكيدك",
+        href: "/hakim/donations?tab=pending", surfaceKey: null,
+        hakimQueue: true };
+    }
+    case "CaseNeedReportCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "📣", title: "بلاغ حالة جديد",
+        body: "أسرة اتبلّغ عنها وبانتظار تواصلك",
+        href: "/hakim/admin/case-reports", surfaceKey: null };
+    case "FeedbackMessageCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "✉️", title: "شكوى أو اقتراح جديد",
+        body: "رسالة جديدة وصلت للإدارة",
+        href: "/hakim/admin/feedback", surfaceKey: null };
+    case "RegistrationRequestCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "📝", title: "طلب تسجيل جديد",
+        body: "حساب جديد بانتظار موافقتك",
+        href: "/hakim/admin/registration-requests", surfaceKey: null };
+    case "PasswordResetRequestCreated":
+      if (!ctx.isHakim) return null;
+      return { id, icon: "🔑", title: "طلب استرداد كلمة سر جديد",
+        body: "موافقتك بتطلع رابط تعيين جديد لصاحبه",
+        href: "/hakim/admin/password-reset-requests", surfaceKey: null };
     case "DonationQueueTurnStarted":
       return { id, icon: "⏰", title: "دورك دلوقتي",
         body: str(d.message) ?? "عندك ٣ دقائق تكمل الدفع فيهم.",

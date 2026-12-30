@@ -67,19 +67,9 @@ export function apiErrorMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
-let whatsAppCache: string | null | undefined;
-
-// رقم واتساب الدعم من إعدادات الموقع العامة، مش مكتوب في الكود.
-export async function supportWhatsApp(): Promise<string | null> {
-  if (whatsAppCache !== undefined) return whatsAppCache;
-  try {
-    const res = await apiFetch("/api/settings/public");
-    const body = await res.json().catch(() => ({}));
-    const num = String(body?.data?.supportWhatsAppNumber ?? "").replace(/\D/g, "");
-    whatsAppCache = num || null;
-  } catch { whatsAppCache = null; }
-  return whatsAppCache;
-}
+// رقم واتساب الدعم الحي من useSupportWhatsApp
+// (components/account-shared): بيسمع AppSettingChanged فما
+// يفضلش رقم قديم مخزّن طول الجلسة.
 
 export function whatsAppLink(number: string, message: string): string {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
@@ -102,8 +92,10 @@ export const DEFAULT_UPLOAD_LIMITS: UploadLimits = {
   documentMaxBytes: 5 * 1024 * 1024,
 };
 let uploadLimitsCache: UploadLimits | null = null;
-export async function fetchUploadLimits(): Promise<UploadLimits> {
-  if (uploadLimitsCache) return uploadLimitsCache;
+export async function fetchUploadLimits(
+  force = false,
+): Promise<UploadLimits> {
+  if (uploadLimitsCache && !force) return uploadLimitsCache;
   try {
     const res = await apiFetch("/api/settings/uploads");
     const body = await res.json().catch(() => ({}));
@@ -114,7 +106,10 @@ export async function fetchUploadLimits(): Promise<UploadLimits> {
       documentMaxBytes: typeof d.documentMaxBytes === "number" && d.documentMaxBytes > 0
         ? d.documentMaxBytes : DEFAULT_UPLOAD_LIMITS.documentMaxBytes,
     };
-  } catch { uploadLimitsCache = DEFAULT_UPLOAD_LIMITS; }
+  } catch {
+    // إعادة قراءة فاشلة ما تمسحش حدود معروفة من السيرفر.
+    uploadLimitsCache ??= DEFAULT_UPLOAD_LIMITS;
+  }
   return uploadLimitsCache;
 }
 

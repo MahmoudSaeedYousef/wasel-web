@@ -1,8 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { apiFetch, deviceId, setTokens } from "@/lib/client";
+import {
+  apiFetch, deviceId, getToken, setTokens, updateAuthUser,
+} from "@/lib/client";
+import { useDebouncedRefresh } from "@/lib/realtime";
 import { useAuth } from "@/lib/auth";
 import {
   isEgyptianMobile, isRegistrationPending, normalizePhone, safeReturnTo,
@@ -36,6 +39,7 @@ export default function AuthFlow({ mode, returnTo }: {
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotBusy, setForgotBusy] = useState(false);
   const [registeredPending, setRegisteredPending] = useState(false);
+  const [registrationRejected, setRegistrationRejected] = useState<string | null>(null);
   const [suspendedNotice] = useState(() => {
     try {
       const flag = sessionStorage.getItem("wasel-suspended-notice");
@@ -48,9 +52,36 @@ export default function AuthFlow({ mode, returnTo }: {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (status === "authenticated" && !registeredPending)
+    if (status === "authenticated" && !registeredPending
+        && !registrationRejected)
       router.replace(destination);
-  }, [status, router, destination, registeredPending]);
+  }, [status, router, destination, registeredPending, registrationRejected]);
+
+  // شاشة انتظار موافقة الحكيم: قراره يوصل لحظياً وهي مفتوحة،
+  // فالموافقة تفتح الحساب وتودّي للوجهة، والرفض يبان بسببه.
+  const refreshPending = useCallback(async () => {
+    if (!getToken()) return;
+    try {
+      const res = await apiFetch("/api/users/profile");
+      const profile = (await res.json().catch(() => ({})))?.data;
+      if (!profile) return;
+      updateAuthUser({
+        fullName: profile.fullName, phoneNumber: profile.phoneNumber,
+        role: profile.role,
+        registrationStatus: profile.registrationStatus,
+        village: profile.village,
+      });
+      if (isRegistrationPending(profile.registrationStatus)) return;
+      setRegisteredPending(false);
+      if (profile.registrationStatus === "Rejected")
+        setRegistrationRejected(profile.registrationRejectedReason
+          || "طلب تسجيلك اترفض، تواصل مع إدارة واصل لو محتاج مساعدة.");
+    } catch { /* شاشة الانتظار تفضل زي ما هي */ }
+  }, []);
+  useDebouncedRefresh(
+    () => { if (registeredPending) void refreshPending(); },
+    (e) => e.eventType === "RegistrationRequestReviewed"
+      || e.eventType === "UserUpdated");
 
   function validate(): string | null {
     if (mode === "register" && name.trim().length < 2) return "اكتب الاسم الكامل.";
@@ -137,6 +168,17 @@ export default function AuthFlow({ mode, returnTo }: {
         <Link className="btn btn-primary" href="/cases">تصفح الحالات</Link>
         <Link className="btn btn-ghost" href="/account">حسابي</Link>
       </p>
+    </div>
+  );
+
+  if (registrationRejected) return (
+    <div className="panel" style={{ textAlign: "center" }}>
+      <div className="identity-icon bad" aria-hidden="true">✕</div>
+      <h3 style={{ fontSize: 21 }}>طلب تسجيلك اترفض</h3>
+      <p style={{ color: "#3E5A60", margin: "10px 0 18px" }}>
+        {registrationRejected}
+      </p>
+      <Link className="btn btn-primary" href="/cases">تصفح الحالات</Link>
     </div>
   );
 

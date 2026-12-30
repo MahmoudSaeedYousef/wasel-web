@@ -16,9 +16,10 @@ import { API_BASE } from "./api";
 import { apiFetch, getToken, updateAuthUser } from "./client";
 import { useAuth } from "./auth";
 import { egp } from "./format";
+import { fetchHakimQueueCounts } from "./hakim-donations";
 import {
-  eventDedupeKey, NO_DEDUPE_EVENTS, parseCaseEvent, RECONNECTED_EVENT,
-  toastForEvent,
+  DONATION_PLEDGE_EVENTS, eventDedupeKey, NO_DEDUPE_EVENTS,
+  parseCaseEvent, RECONNECTED_EVENT, toastForEvent,
   type AppNotification, type CaseEvent, type LiveToast,
 } from "./realtime-logic";
 
@@ -53,6 +54,27 @@ export function useRealtime(): RealtimeState {
 
 const TOAST_MS = 8000;
 const SUPPRESS_MS = 45000;
+
+// إعادة قراءة جلسة الواجهة من البروفايل: الاسم والدور وحالة
+// التسجيل والقرية تتزامن فالهيدر والبوابات ما تفضلش على القديم.
+// لو الحساب اتوقف أثناء الانقطاع، apiFetch بيخرج بأمان ويودي
+// لصفحة الدخول برسالة الإيقاف؛ ولو الجلب فشل بنفضل على آخر
+// قيمة معروفة لحد إعادة الاتصال أو الحدث الجاي. الزائر ما عندوش
+// جلسة، فما فيش طلب أصلًا.
+async function refreshSessionProfile(): Promise<void> {
+  if (!getToken()) return;
+  try {
+    const res = await apiFetch("/api/users/profile");
+    const body = await res.json().catch(() => null);
+    if (body?.data) updateAuthUser({
+      fullName: body.data.fullName,
+      phoneNumber: body.data.phoneNumber,
+      role: body.data.role,
+      registrationStatus: body.data.registrationStatus,
+      village: body.data.village,
+    });
+  } catch { /* آخر جلسة معروفة بتفضل لحد المحاولة الجاية */ }
+}
 
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const { status: authStatus, user } = useAuth();
@@ -116,6 +138,24 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     } catch { return false; /* الشارة بتفضل على آخر قيمة معروفة */ }
   }, []);
 
+  // عدّاد طابور الحكيم بيتحسب من القائمة الفعلية (تبرعات وتعهدات
+  // معلقة) وبيتصالح مع كل حدث وإعادة اتصال، مش زيادة بس: لو طلب
+  // اتحسم من جهاز تاني العداد ينقص. فشل الجلب بيخلي آخر قيمة.
+  const queueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshHakimQueueCount = useCallback(async () => {
+    if (!hakimRef.current || !getToken()) return;
+    const c = await fetchHakimQueueCounts().catch(() => null);
+    if (c && c.pendingDonations !== null && c.pendingPledges !== null) {
+      setHakimQueueCount(c.pendingDonations + c.pendingPledges);
+    }
+  }, []);
+  const scheduleHakimQueueRefresh = useCallback(() => {
+    if (queueTimer.current) clearTimeout(queueTimer.current);
+    queueTimer.current = setTimeout(() => {
+      void refreshHakimQueueCount();
+    }, 600);
+  }, [refreshHakimQueueCount]);
+
   const markNotificationRead = useCallback(async (id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
@@ -168,11 +208,15 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       if (!event) return;
       const key = eventDedupeKey(event);
       const now = Date.now();
-      const last = seenEvents.current.get(key);
-      // النسخة التانية من نفس الحدث (منقّاة بعد خاصة) بتتلغي
-      if (last !== undefined && now - last < 15000
-          && !NO_DEDUPE_EVENTS.has(event.eventType)) return;
-      seenEvents.current.set(key, now);
+      // النسخة التانية من نفس الحدث بنفس الرقم (منقّاة بعد
+      // خاصة) بتتلغي. حدث بلا رقم ما يتقمعش: حدثين حقيقيين
+      // مختلفين ورا بعض لازم الاتنين يعدّوا.
+      if (key !== null) {
+        const last = seenEvents.current.get(key);
+        if (last !== undefined && now - last < 15000
+            && !NO_DEDUPE_EVENTS.has(event.eventType)) return;
+        seenEvents.current.set(key, now);
+      }
       if (seenEvents.current.size > 300) {
         for (const [k, t] of seenEvents.current) {
           if (now - t > 60000) seenEvents.current.delete(k);
@@ -187,29 +231,17 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       }
       // هوية اتحسمت أو حساب اتعدل (دور/تسجيل): جلسة الواجهة
       // تتزامن مع البروفايل فالهيدر والبوابات ما تفضلش قديمة
-      if ((event.eventType === "IdentityReviewed"
+      if (event.eventType === "IdentityReviewed"
           || event.eventType === "UserUpdated"
           || event.eventType === "RegistrationRequestReviewed"
-          || event.eventType === "AccountSecurityChanged") && getToken()) {
-        void apiFetch("/api/users/profile")
-          .then((r) => r.json()).catch(() => null)
-          .then((b) => {
-            if (b?.data) updateAuthUser({
-              fullName: b.data.fullName,
-              phoneNumber: b.data.phoneNumber,
-              role: b.data.role,
-              registrationStatus: b.data.registrationStatus,
-              village: b.data.village,
-            });
-          });
+          || event.eventType === "AccountSecurityChanged") {
+        void refreshSessionProfile();
+      }
+      if (hakimRef.current && DONATION_PLEDGE_EVENTS.has(event.eventType)) {
+        scheduleHakimQueueRefresh();
       }
       const toast = toastForEvent(event, { isHakim: hakimRef.current }, egp);
-      if (toast) {
-        if (toast.hakimQueue && hakimRef.current) {
-          setHakimQueueCount((c) => c + 1);
-        }
-        pushToast(toast);
-      }
+      if (toast) pushToast(toast);
       for (const handler of handlers.current) {
         try { handler(event); } catch { /* مشترك واحد ما يوقعش الباقي */ }
       }
@@ -223,9 +255,14 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         await rejoin();
         // إعادة اتصال بعد انقطاع: الأحداث اللي فاتت ما بتتلعبش،
         // فبننبه كل المشتركين يعيدوا الجلب بصمت مرة واحدة،
-        // والشارة كمان. أول اتصال ما بيبعتش: البيانات لسه متجابة.
+        // والشارة كمان، والجلسة نفسها تتعاد قراءتها زي باقي
+        // البيانات: لو الحساب اتغير أو اتوقف والصفحة مفتوحة
+        // ما تفضلش على القديم. أول اتصال ما بيبعتش: البيانات
+        // والجلسة لسه متجابين.
         if (hasConnected.current && !stopped) {
+          void refreshSessionProfile();
           void refreshNotifications();
+          scheduleHakimQueueRefresh();
           const event: CaseEvent = {
             eventType: RECONNECTED_EVENT, caseId: null,
             occurredAt: new Date().toISOString(), version: 1, data: {},
@@ -256,7 +293,21 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       if (connectionRef.current === connection) connectionRef.current = null;
       void connection.stop().catch(() => {});
     };
-  }, [authStatus, user?.phoneNumber, pushToast, refreshNotifications]);
+  }, [authStatus, user?.phoneNumber, pushToast, refreshNotifications,
+    scheduleHakimQueueRefresh]);
+
+  // العدّاد بيتصالح أول ما الحكيم يدخل، ومع رجوع التبويب للواجهة
+  useEffect(() => {
+    if (!isHakim) { setHakimQueueCount(0); return; }
+    void refreshHakimQueueCount();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshHakimQueueCount();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isHakim, refreshHakimQueueCount]);
 
   // الشارة بتتجدد عند الدخول ورجوع التبويب للواجهة وحدث إشعار جديد
   useEffect(() => {
@@ -306,9 +357,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // فتح صفحة المعلّق ما بيصفّرش العدّاد: هو عدد فعلي، فبيتصالح
+  // من القائمة بدل ما يختفي ولسه فيه طلبات مستنية.
   const clearHakimQueueCount = useCallback(() => {
-    setHakimQueueCount(0);
-  }, []);
+    scheduleHakimQueueRefresh();
+  }, [scheduleHakimQueueRefresh]);
 
   const suppressedKeys = useMemo(() => {
     const set = new Set(toastSuppressed);
@@ -383,3 +436,4 @@ export function useDebouncedRefresh(
     return () => { off(); if (timer) clearTimeout(timer); };
   }, [subscribe]);
 }
+

@@ -103,7 +103,8 @@ try {
                      "stat-urgent", "حالات عاجلة"])
     assert.equal(home.includes(str), showVillageStats,
       `home village-stats element visibility must follow flag: ${str}`);
-  assert.ok(homePageSrc.includes("كن أول من يتبرع")
+  assert.ok(readFileSync("components/featured-urgent.tsx", "utf8")
+      .includes("كن أول من يتبرع")
     && homePageSrc.includes("c.id !== featured?.id")
     && homePageSrc.includes("urgent: true"),
     "featured urgent: first-donor text, grid dedupe, urgent filter");
@@ -172,7 +173,8 @@ try {
   // حملة الأسبوع شيب جوه البانر مش عنوان فوقه، والكارت كله قابل
   // للدوس وزر التبرع فوق الرابط الممتد بيشتغل لوحده
   assert.ok(!homePageSrc.includes("<h2>حملة الأسبوع</h2>")
-    && homePageSrc.includes("home-featured-chip")
+    && readFileSync("components/featured-urgent.tsx", "utf8")
+      .includes("home-featured-chip")
     && home.includes("⚡ حملة الأسبوع"),
     "campaign of week is a chip inside the banner, not a heading");
   assert.ok(homeCss.includes(".home-featured h3 a::after")
@@ -1397,6 +1399,29 @@ try {
     "reupload toast goes to hakim pending");
   assert.equal(logic.toastForEvent(reuploaded, { isHakim: false }, egpFmt),
     null, "reupload toast is hakim only");
+  // صندوق الإدارة: تنبيه فوري للحكيم بس، بيفتح قائمة الشغل نفسه،
+  // وتبرع الصندوق ما يعملش تنبيهين مع حدث طلب الدفع العام
+  for (const [ev, href] of [
+    ["CaseNeedReportCreated", "/hakim/admin/case-reports"],
+    ["FeedbackMessageCreated", "/hakim/admin/feedback"],
+    ["RegistrationRequestCreated", "/hakim/admin/registration-requests"],
+    ["PasswordResetRequestCreated", "/hakim/admin/password-reset-requests"],
+    ["FundDonationCreated", "/hakim/donations?tab=pending"],
+  ]) {
+    const evToast = logic.toastForEvent(logic.parseCaseEvent({
+      eventType: ev, caseId: null, occurredAt: "", version: 1,
+      data: { amount: 100 } }), { isHakim: true }, egpFmt);
+    assert.equal(evToast.href, href, `${ev} toast opens its list`);
+    assert.equal(logic.toastForEvent(logic.parseCaseEvent({
+      eventType: ev, caseId: null, occurredAt: "", version: 1,
+      data: { amount: 100 } }), { isHakim: false }, egpFmt), null,
+      `${ev} toast is hakim only`);
+  }
+  assert.equal(logic.toastForEvent(logic.parseCaseEvent({
+    eventType: "DonationPendingCreated", caseId: null, occurredAt: "",
+    version: 1, data: { donationId: "d9", amount: 100 } }),
+    { isHakim: true }, egpFmt), null,
+    "fund pending copy does not double-toast");
   // بانر: الأولوية والإغلاق بيكشف اللي بعده والتأجيل بيخفي مؤقتًا
   const now = Date.now();
   const cands = [
@@ -1511,6 +1536,20 @@ try {
   // فحص شامل للتحديث اللحظي: مجموعات الأحداث المشتركة وإعادة الاتصال
   assert.equal(logic.RECONNECTED_EVENT, "RealtimeReconnected",
     "reconnect synthetic event name");
+  // إعادة الاتصال تعيد قراءة الجلسة زي باقي البيانات: البروفايل
+  // يتجاب من جديد (حساب اتغير أو اتوقف أثناء الانقطاع ما يفضلش
+  // قديم)، ونفس الدالة بتخدم أحداث تعديل الحساب.
+  assert.ok(realtime.includes("refreshSessionProfile")
+      && realtime.includes("/api/users/profile"),
+    "session profile refresh helper exists");
+  const reconnectBlock = realtime.slice(
+    realtime.indexOf("hasConnected.current && !stopped"));
+  assert.ok(reconnectBlock.includes("refreshSessionProfile()")
+      && reconnectBlock.includes("refreshNotifications()")
+      && reconnectBlock.includes("RECONNECTED_EVENT"),
+    "reconnect refreshes session, notifications and subscribers");
+  assert.ok((realtime.match(/refreshSessionProfile\(\)/g) ?? []).length >= 2,
+    "session refresh used by account events and reconnect");
   for (const ev of ["CaseCreated", "CaseResearchRequested",
                     "CaseReportSubmitted", "CaseFulfilled"])
     assert.ok(logic.CASE_STAGE_EVENTS.has(ev), `stage events has ${ev}`);
@@ -1538,6 +1577,22 @@ try {
     assert.ok(logic.ACCOUNT_EVENTS.has(ev), `account events has ${ev}`);
   assert.ok(logic.CASE_REFRESH_EVENTS.has("CaseChanged"),
     "case changed refreshes public lists and case page");
+  // أرقام الكروت وحملة الأسبوع: كل حدث بيحرّك مبلغ أو كمية لازم
+  // يكون في مجموعة تحديث الحالة، بما فيه حسم الفائض
+  for (const ev of ["DonationPendingCreated", "DonationVerified",
+                    "DonationRejected", "PledgeCreated", "PledgeAccepted",
+                    "PledgeRejected", "PledgeCancelled",
+                    "DeliveryConfirmed", "CaseAwaitingConfirmation",
+                    "SurplusRedirected", "SurplusRefundRequested",
+                    "SurplusRefunded"])
+    assert.ok(logic.CASE_REFRESH_EVENTS.has(ev),
+      `case amounts refresh on ${ev}`);
+  // حملة الأسبوع حية من المتصفح زي الكارت، مش لقطة خادم مخزنة
+  const featuredSrc = readFileSync("components/featured-urgent.tsx", "utf8");
+  assert.ok(featuredSrc.includes("useDebouncedRefresh")
+    && featuredSrc.includes("CASE_REFRESH_EVENTS")
+    && featuredSrc.includes("/api/cases/"),
+    "featured urgent amounts refresh live from the browser");
   assert.ok(logic.CASE_STAGE_EVENTS.has("CaseChanged"),
     "case changed refreshes hakim and researcher lists");
   for (const ev of ["AppSettingChanged", "TransferMethodsChanged",
@@ -1551,6 +1606,39 @@ try {
     "setting key match");
   assert.ok(!logic.isAppSettingChanged(settingEv, "feedback.enabled"),
     "setting key mismatch");
+  // رقم واتساب الدعم حي في خطوة التبرع والفائض والتتبع: الهوك
+  // بيسمع مفتاح الباك إند support.whatsappNumber، ومفيش جلب
+  // مخزّن مرة واحدة يفضل على رقم قديم طول الجلسة.
+  const waEv = logic.parseCaseEvent({ eventType: "AppSettingChanged",
+    caseId: null, occurredAt: "", version: 1,
+    data: { key: "support.whatsappNumber" } });
+  assert.ok(logic.isAppSettingChanged(waEv,
+    "support.whatsappNumber", "support.whatsappDisplay"),
+    "support whatsapp setting key match");
+  const accountShared = readFileSync("components/account-shared.tsx", "utf8");
+  assert.ok(accountShared.includes('"support.whatsappNumber"'),
+    "useSupportWhatsApp listens to backend key");
+  for (const path of ["components/donate-flow.tsx",
+                      "components/surplus-choice.tsx",
+                      "components/track-flow.tsx",
+                      "components/rate-limit-notice.tsx"]) {
+    const src = readFileSync(path, "utf8");
+    assert.ok(src.includes("useSupportWhatsApp()"),
+      `${path} uses live support whatsapp`);
+    assert.ok(!src.includes("supportWhatsApp()"),
+      `${path} must not fetch support whatsapp once`);
+  }
+  assert.ok(!readFileSync("lib/donation-ui.ts", "utf8")
+    .includes("whatsAppCache"), "no stale whatsapp cache");
+  // الهيدر والفوتر حيين في كل الصفحات: PublicLive في الـlayout
+  // نفسه، وبالمفاتيح العامة بس فإعداد داخلي ما يحدّثش صفحة الحكيم.
+  assert.ok(readFileSync("app/layout.tsx", "utf8").includes("<PublicLive />"),
+    "layout mounts PublicLive for header/footer on every page");
+  const publicLive = readFileSync("components/public-live.tsx", "utf8");
+  for (const key of ["support.whatsappNumber", "village.name",
+                     "committee.name"])
+    assert.ok(publicLive.includes(`"${key}"`),
+      `public live listens to ${key}`);
   const attachEv = logic.parseCaseEvent({ eventType: "CaseChanged",
     caseId: "c1", occurredAt: "", version: 1,
     data: { caseId: "c1", change: "Attachments" } });
@@ -1570,6 +1658,39 @@ try {
     caseId: null, occurredAt: "", version: 1, data: { userId: "u2" } });
   assert.notEqual(logic.eventDedupeKey(idA), logic.eventDedupeKey(idB),
     "identity events dedupe per user");
+  // حدث بلا رقم ما يتقمعش: سطرا خطأ ورا بعض الاتنين يعدّوا
+  for (const statusCode of [500, 502]) {
+    const errEv = logic.parseCaseEvent({ eventType: "ErrorLogCreated",
+      caseId: null, occurredAt: "", version: 1,
+      data: { category: "Exception", statusCode } });
+    assert.equal(logic.eventDedupeKey(errEv), null,
+      "event without id is never deduped");
+  }
+  // مرفقان مختلفان على نفس الحالة ما يلغيوش بعض، ونفس المرفق يتقمع
+  const attA = logic.parseCaseEvent({ eventType: "CaseAttachmentAdded",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", attachmentId: "a1" } });
+  const attB = logic.parseCaseEvent({ eventType: "CaseAttachmentAdded",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", attachmentId: "a2" } });
+  assert.notEqual(logic.eventDedupeKey(attA), logic.eventDedupeKey(attB),
+    "attachment events dedupe per attachment");
+  assert.equal(logic.eventDedupeKey(attA), logic.eventDedupeKey(attA),
+    "same attachment copy dedupes");
+  // صفحات بلا سماع بقت تسمع حدثها وتعيد قراءة بياناتها
+  for (const [file, ev] of [
+    ["components/delete-account-flow.tsx", "UserUpdated"],
+    ["components/create-case-flow.tsx", "IdentityReviewed"],
+    ["components/auth-flow.tsx", "RegistrationRequestReviewed"],
+    ["components/reset-password-flow.tsx", "PasswordResetRequestReviewed"],
+    ["components/receipt-picker.tsx", "AppSettingChanged"],
+  ]) {
+    const src = readFileSync(file, "utf8");
+    assert.ok(src.includes("useDebouncedRefresh") && src.includes(ev),
+      `${file} listens for ${ev}`);
+  }
+  assert.ok(readFileSync("lib/donation-ui.ts", "utf8")
+    .includes("force = false"), "upload limits cache can be bypassed");
   const bell = readFileSync("components/notification-bell.tsx", "utf8");
   assert.ok(bell.includes("99+") && bell.includes("/notifications"),
     "bell badge cap and target");
