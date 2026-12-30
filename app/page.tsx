@@ -19,6 +19,12 @@ const iconProps = {
   "aria-hidden": true,
 } as const;
 
+// إخفاء مؤقت بقرار محمود 2026-12-30: قسم إحصائيات القرية
+// («نبض القرية في مكان واحد» في التطبيق) مخفي من الرئيسية مبدئيًا.
+// الكود زي ما هو تحت، والرجوع بتغيير الثابت ده لـ true بس.
+// ملحوظة: قسم «خير وصل لأهله» مش موجود على الويب أصلًا.
+const SHOW_HOME_VILLAGE_STATS = false;
+
 const DONATION_TYPES = [
   ["ZakatMal", "زكاة مال",
     <svg key="i" {...iconProps}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" /></svg>],
@@ -121,7 +127,7 @@ export default async function Home() {
 
       {featured && <FeaturedUrgent c={featured} />}
 
-      {stats && (
+      {SHOW_HOME_VILLAGE_STATS && stats && (
         <section style={{ paddingTop: 0 }}>
           <LiveStats initial={stats} runningCount={runningCount} urgentCount={urgentCount} />
         </section>
@@ -188,3 +194,4 @@ export default async function Home() {
     </div>
   );
 }
+
