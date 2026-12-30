@@ -1511,6 +1511,20 @@ try {
   // فحص شامل للتحديث اللحظي: مجموعات الأحداث المشتركة وإعادة الاتصال
   assert.equal(logic.RECONNECTED_EVENT, "RealtimeReconnected",
     "reconnect synthetic event name");
+  // إعادة الاتصال تعيد قراءة الجلسة زي باقي البيانات: البروفايل
+  // يتجاب من جديد (حساب اتغير أو اتوقف أثناء الانقطاع ما يفضلش
+  // قديم)، ونفس الدالة بتخدم أحداث تعديل الحساب.
+  assert.ok(realtime.includes("refreshSessionProfile")
+      && realtime.includes("/api/users/profile"),
+    "session profile refresh helper exists");
+  const reconnectBlock = realtime.slice(
+    realtime.indexOf("hasConnected.current && !stopped"));
+  assert.ok(reconnectBlock.includes("refreshSessionProfile()")
+      && reconnectBlock.includes("refreshNotifications()")
+      && reconnectBlock.includes("RECONNECTED_EVENT"),
+    "reconnect refreshes session, notifications and subscribers");
+  assert.ok((realtime.match(/refreshSessionProfile\(\)/g) ?? []).length >= 2,
+    "session refresh used by account events and reconnect");
   for (const ev of ["CaseCreated", "CaseResearchRequested",
                     "CaseReportSubmitted", "CaseFulfilled"])
     assert.ok(logic.CASE_STAGE_EVENTS.has(ev), `stage events has ${ev}`);
