@@ -88,14 +88,18 @@ export function useSupportWhatsApp(): string | null {
     apiFetch("/api/settings/public")
       .then((r) => r.json())
       .then((b) => {
-        if (b?.data?.supportWhatsAppNumber)
-          setWa(String(b.data.supportWhatsAppNumber));
+        const num = String(b?.data?.supportWhatsAppNumber ?? "")
+          .replace(/\D/g, "");
+        setWa(num || null);
       })
       .catch(() => {});
   }, []);
   useEffect(() => { load(); }, [load]);
-  // رقم الدعم اتغير: المفتاح بييجي للعامة في AppSettingChanged
+  // رقم الدعم اتغير: المفاتيح العامة بتيجي في AppSettingChanged
+  // بصيغة الباك إند (support.whatsappNumber)، وإعادة الاتصال
+  // بتعوّض اللي فات أثناء الانقطاع (useDebouncedRefresh).
   useDebouncedRefresh(load,
-    (e) => isAppSettingChanged(e, "supportWhatsAppNumber"));
+    (e) => isAppSettingChanged(e,
+      "support.whatsappNumber", "support.whatsappDisplay"));
   return wa;
 }
