@@ -1593,6 +1593,19 @@ try {
     && featuredSrc.includes("CASE_REFRESH_EVENTS")
     && featuredSrc.includes("/api/cases/"),
     "featured urgent amounts refresh live from the browser");
+  // صورة الحالة بعد إعادة الجلب الموثّقة ترجع للمسار العام
+  // /c/{id}/images/... بدل /uploads المحمي اللي بيرد 404،
+  // وبيانات الحالات ما تتخزنش خادم ولا راوتر فالصفحة التانية
+  // ما تفضلش بالأرقام القديمة بعد التنقل لها.
+  const apiSrc = readFileSync("lib/api.ts", "utf8");
+  assert.ok(apiSrc.includes('path.startsWith("/api/cases")')
+    && apiSrc.includes('cache: "no-store"')
+    && apiSrc.includes("isProtectedUpload")
+    && apiSrc.includes('/c/${c.id}/images/'),
+    "case data uncached, authenticated cover back to public image path");
+  assert.ok(readFileSync("next.config.ts", "utf8")
+    .includes("staleTimes: { dynamic: 0 }"),
+    "router does not reuse stale page snapshot on navigation");
   assert.ok(logic.CASE_STAGE_EVENTS.has("CaseChanged"),
     "case changed refreshes hakim and researcher lists");
   for (const ev of ["AppSettingChanged", "TransferMethodsChanged",
