@@ -92,11 +92,17 @@ try {
   // الأربعة من رئيسية الموبايل: حملة الأسبوع بأهم عاجلة مفتوحة،
   // تتبع في الهيدر، أرقام شغالة/عاجلة، وسطر أثرك للمسجل بس
   for (const str of ["حملة الأسبوع", "home-featured", "حالة عاجلة للاختبار",
-                     "اكتمل 60٪ من الهدف", "track-link", 'aria-label="تابع تبرعك"',
-                     "5 حالات شغالة دلوقتي", "stats-chip", "stats-4",
-                     "stat-urgent", "حالات عاجلة"])
+                     "اكتمل 60٪ من الهدف", "track-link", 'aria-label="تابع تبرعك"'])
     assert.ok(home.includes(str), `home missing mobile-parity element: ${str}`);
   const homePageSrc = readFileSync("app/page.tsx", "utf8");
+  // قسم إحصائيات القرية مخفي مؤقتًا بقرار محمود 2026-12-30 ورا فلاج:
+  // الفحص يتبع الفلاج، ظاهر يبقى لازم يظهر، مخفي يبقى لازم ما يظهرش
+  const showVillageStats =
+    /SHOW_HOME_VILLAGE_STATS\s*=\s*true/.test(homePageSrc);
+  for (const str of ["5 حالات شغالة دلوقتي", "stats-chip", "stats-4",
+                     "stat-urgent", "حالات عاجلة"])
+    assert.equal(home.includes(str), showVillageStats,
+      `home village-stats element visibility must follow flag: ${str}`);
   assert.ok(homePageSrc.includes("كن أول من يتبرع")
     && homePageSrc.includes("c.id !== featured?.id")
     && homePageSrc.includes("urgent: true"),
