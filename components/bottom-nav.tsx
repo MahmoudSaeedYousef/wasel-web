@@ -105,7 +105,7 @@ export default function BottomNav() {
         {hakim ? render(review, tasksCount) : researcher ? render(tasks, tasksCount) : render(cases)}
         {canAddCase && (
           <Link href="/create-case" className={`tab create ${pathname === "/create-case" ? "active" : ""}`}
-            title="اطلب مساعدة" aria-current={pathname === "/create-case" ? "page" : undefined}>
+            title="إضافة حالة" aria-current={pathname === "/create-case" ? "page" : undefined}>
             <span className="plus">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
                 <path d="M12 5v14M5 12h14" />

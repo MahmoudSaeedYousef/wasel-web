@@ -25,7 +25,7 @@ export interface UserProfile {
 
 export const REGISTRATION_PENDING_MESSAGE =
   "حسابك بانتظار موافقة الحكيم. تقدر تتصفح وتتبرع كضيف لحد ما يوافق، "
-  + "وإنشاء الحالات والتعهد العيني والتبرع باسم حسابك بيفتحوا بعد الموافقة.";
+  + "والتعهد العيني والتبرع باسم حسابك بيفتحوا بعد الموافقة.";
 
 export const isRegistrationPending = (
   status?: string | null,

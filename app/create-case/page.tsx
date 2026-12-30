@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import CreateCaseFlow from "@/components/create-case-flow";
 import CreateCaseGate from "@/components/add-case-gate";
-export const metadata: Metadata = { title: "اطلب مساعدة" };
+export const metadata: Metadata = { title: "إضافة حالة" };
 export default function CreateCasePage() {
   // المرحلة الأولى: الصفحة للباحث والحكيم بس، وغيرهم يقابل رسالة
   // محترمة من غير ما النموذج يتركّب (lib/phase-one).

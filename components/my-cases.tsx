@@ -108,10 +108,15 @@ export default function MyCases() {
     <div>
       {cases.length === 0 ? (
         <div style={{ textAlign: "center", padding: "10px 0" }}>
-          <p>لسه ما قدمتش أي طلب مساعدة.</p>
-          {canAddCase && (
+          <p>لا توجد حالات مسجلة باسمك حتى الآن.</p>
+          {canAddCase ? (
             <p style={{ marginTop: 6, color: "#5B6B70" }}>
               تقدر تقدم طلب لنفسك أو لحد تعرفه في القرية، واللجنة بتتحقق قبل أي نشر.
+            </p>
+          ) : (
+            <p style={{ marginTop: 6, color: "#5B6B70" }}>
+              لو تعرف أسرة محتاجة مساعدة، تقدر تستخدم{" "}
+              <Link href="/report-case">«بلّغ عن حالة»</Link> من غير حساب.
             </p>
           )}
         </div>

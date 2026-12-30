@@ -59,12 +59,12 @@ export default function ProfileFlow() {
         <h3 style={{ marginBottom: 6 }}>تأكيد الهوية</h3>
         <p style={{ color: "#3E5A60", marginBottom: 14 }}>
           {profile.identityStatus === "Verified"
-            ? "الهوية مؤكدة، ويمكنك إرسال طلباتك."
+            ? "الهوية مؤكدة."
             : profile.identityStatus === "Pending"
-              ? "وصلت صورة الهوية وهي بانتظار مراجعة الحكيم. وبعد اعتمادها يمكنك إرسال الطلب."
+              ? "وصلت صورة الهوية وهي بانتظار مراجعة الحكيم."
               : profile.identityStatus === "Rejected"
                 ? "يرجى رفع صورة أوضح للبطاقة والمحاولة مرة أخرى."
-                : "وثّق هويتك عشان تقدر تبعت طلب مساعدة."}
+                : "لسه ما وثّقتش هويتك."}
         </p>
         <span className={`badge ${profile.identityStatus === "Verified" ? "done" : profile.identityStatus === "Rejected" || profile.identityStatus === "NotSubmitted" ? "urgent" : ""}`}>
           {IDENTITY_LABEL[profile.identityStatus] ?? profile.identityStatus}
