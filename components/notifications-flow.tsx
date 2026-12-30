@@ -135,8 +135,8 @@ export default function NotificationsFlow() {
       {hakimQueueCount > 0 && (
         <Link className="notice info" href="/hakim/donations?tab=pending"
           style={{ display: "block", textDecoration: "none" }}>
-          🔔 <b>طابور المراجعة:</b> {hakimQueueCount} بانتظار مراجعتك من
-          ساعة ما فتحت الموقع. افتح المعلّق ‹
+          🔔 <b>طابور المراجعة:</b> {hakimQueueCount} بانتظار مراجعتك.
+          افتح المعلّق ‹
         </Link>
       )}
 
@@ -199,3 +199,4 @@ export default function NotificationsFlow() {
     </div>
   );
 }
+
