@@ -208,11 +208,15 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       if (!event) return;
       const key = eventDedupeKey(event);
       const now = Date.now();
-      const last = seenEvents.current.get(key);
-      // النسخة التانية من نفس الحدث (منقّاة بعد خاصة) بتتلغي
-      if (last !== undefined && now - last < 15000
-          && !NO_DEDUPE_EVENTS.has(event.eventType)) return;
-      seenEvents.current.set(key, now);
+      // النسخة التانية من نفس الحدث بنفس الرقم (منقّاة بعد
+      // خاصة) بتتلغي. حدث بلا رقم ما يتقمعش: حدثين حقيقيين
+      // مختلفين ورا بعض لازم الاتنين يعدّوا.
+      if (key !== null) {
+        const last = seenEvents.current.get(key);
+        if (last !== undefined && now - last < 15000
+            && !NO_DEDUPE_EVENTS.has(event.eventType)) return;
+        seenEvents.current.set(key, now);
+      }
       if (seenEvents.current.size > 300) {
         for (const [k, t] of seenEvents.current) {
           if (now - t > 60000) seenEvents.current.delete(k);

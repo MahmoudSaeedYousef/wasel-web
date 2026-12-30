@@ -1607,6 +1607,25 @@ try {
     caseId: null, occurredAt: "", version: 1, data: { userId: "u2" } });
   assert.notEqual(logic.eventDedupeKey(idA), logic.eventDedupeKey(idB),
     "identity events dedupe per user");
+  // حدث بلا رقم ما يتقمعش: سطرا خطأ ورا بعض الاتنين يعدّوا
+  for (const statusCode of [500, 502]) {
+    const errEv = logic.parseCaseEvent({ eventType: "ErrorLogCreated",
+      caseId: null, occurredAt: "", version: 1,
+      data: { category: "Exception", statusCode } });
+    assert.equal(logic.eventDedupeKey(errEv), null,
+      "event without id is never deduped");
+  }
+  // مرفقان مختلفان على نفس الحالة ما يلغيوش بعض، ونفس المرفق يتقمع
+  const attA = logic.parseCaseEvent({ eventType: "CaseAttachmentAdded",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", attachmentId: "a1" } });
+  const attB = logic.parseCaseEvent({ eventType: "CaseAttachmentAdded",
+    caseId: "c1", occurredAt: "", version: 1,
+    data: { caseId: "c1", attachmentId: "a2" } });
+  assert.notEqual(logic.eventDedupeKey(attA), logic.eventDedupeKey(attB),
+    "attachment events dedupe per attachment");
+  assert.equal(logic.eventDedupeKey(attA), logic.eventDedupeKey(attA),
+    "same attachment copy dedupes");
   const bell = readFileSync("components/notification-bell.tsx", "utf8");
   assert.ok(bell.includes("99+") && bell.includes("/notifications"),
     "bell badge cap and target");
