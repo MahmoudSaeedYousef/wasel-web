@@ -13,10 +13,11 @@ import { CopyButton } from "./share-actions";
 import ReceiptPicker from "./receipt-picker";
 import RateLimitNotice from "./rate-limit-notice";
 import {
-  apiErrorCode, rateLimitRetrySeconds, supportWhatsApp, whatsAppLink,
+  apiErrorCode, rateLimitRetrySeconds, whatsAppLink,
 } from "@/lib/donation-ui";
 import { useAuth } from "@/lib/auth";
 import { isRegistrationPending } from "@/lib/account";
+import { useSupportWhatsApp } from "./account-shared";
 
 // قيم DonationPurpose الحقيقية. تشغيل المنصة للتبرع العام بس.
 const CASE_PURPOSES = ["Sadaqa", "ZakatMal", "ZakatFitr", "Feeding", "KaffaratYameen"] as const;
@@ -57,7 +58,8 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [activeSecondsLeft, setActiveSecondsLeft] = useState<number | null>(null);
   const [paidMode, setPaidMode] = useState(covered);
-  const [whatsApp, setWhatsApp] = useState<string | null>(null);
+  // رقم الدعم حي: بيتجدد لو اتغير والخطوة مفتوحة
+  const whatsApp = useSupportWhatsApp();
   const [purposeOpen, setPurposeOpen] = useState(false);
   const purposeWrapRef = useRef<HTMLDivElement | null>(null);
   // قائمة الغرض على الموبايل تتقفل بالضغط براها أو بزر الهروب
@@ -74,7 +76,6 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
       document.removeEventListener("keydown", onKey);
     };
   }, [purposeOpen]);
-  useEffect(() => { void supportWhatsApp().then(setWhatsApp); }, []);
   const submitting = useRef(false);
   const joining = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
