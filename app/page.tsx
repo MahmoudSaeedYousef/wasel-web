@@ -146,7 +146,6 @@ export default async function Home() {
         ) : (
           <div className="notice info">مفيش حالات منشورة دلوقتي. تقدر تعمل تبرع عام وهيروح لأكتر حالة محتاجة.</div>
         )}
-        <p className="home-cases-all"><Link className="btn btn-ghost" href="/cases">كل الحالات</Link></p>
       </section>
 
       <section className="home-sec home-sec-tight">
