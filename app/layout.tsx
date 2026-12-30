@@ -14,6 +14,7 @@ import Onboarding from "@/components/onboarding";
 import { ServiceWorkerRegister } from "@/components/pwa-install";
 import { ShareApp } from "@/components/share-actions";
 import CloudflareAnalytics from "@/components/cloudflare-analytics";
+import PublicLive from "@/components/public-live";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -41,6 +42,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <AuthProvider>
         <RealtimeProvider>
+        {/* إعداد عام اتغير: الهيدر والفوتر يتحدثوا في كل الصفحات */}
+        <PublicLive />
         <header className="site">
           <div className="wrap topbar">
             <Link className="brand" href="/">
