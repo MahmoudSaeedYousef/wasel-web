@@ -4,7 +4,8 @@ import type { WaselCase } from "@/lib/types";
 import { egp } from "@/lib/format";
 import { buildCasesPath, parseCasesPage } from "@/lib/api";
 import { apiFetch } from "@/lib/client";
-import { apiErrorMessage, supportWhatsApp, whatsAppLink } from "@/lib/donation-ui";
+import { apiErrorMessage, whatsAppLink } from "@/lib/donation-ui";
+import { useSupportWhatsApp } from "./account-shared";
 import { useDebouncedRefresh } from "@/lib/realtime";
 import { CASE_REFRESH_EVENTS } from "@/lib/realtime-logic";
 
@@ -33,13 +34,11 @@ export default function SurplusChoice({
   const [busy, setBusy] = useState(false);
   const [doneTitle, setDoneTitle] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [whatsApp, setWhatsApp] = useState<string | null>(null);
+  const whatsApp = useSupportWhatsApp();
   const submitting = useRef(false);
   // مفتاح منع تكرار لكل اختيار بعينه: إعادة المحاولة بنفس الاختيار بنفس
   // المفتاح، وتغيير الاختيار مفتاح جديد، وبعد النجاح المفتاح بيتدوّر.
   const choiceKey = useRef<{ signature: string; key: string } | null>(null);
-
-  useEffect(() => { supportWhatsApp().then(setWhatsApp); }, []);
 
   // حالات مشابهة مفتوحة كالموبايل: مالية منشورة مش مستنية تأكيد
   // اكتمال، المتبقي يكفي المبلغ، مش الحالة الأصلية، والمشابهة
