@@ -55,6 +55,27 @@ export function useRealtime(): RealtimeState {
 const TOAST_MS = 8000;
 const SUPPRESS_MS = 45000;
 
+// إعادة قراءة جلسة الواجهة من البروفايل: الاسم والدور وحالة
+// التسجيل والقرية تتزامن فالهيدر والبوابات ما تفضلش على القديم.
+// لو الحساب اتوقف أثناء الانقطاع، apiFetch بيخرج بأمان ويودي
+// لصفحة الدخول برسالة الإيقاف؛ ولو الجلب فشل بنفضل على آخر
+// قيمة معروفة لحد إعادة الاتصال أو الحدث الجاي. الزائر ما عندوش
+// جلسة، فما فيش طلب أصلًا.
+async function refreshSessionProfile(): Promise<void> {
+  if (!getToken()) return;
+  try {
+    const res = await apiFetch("/api/users/profile");
+    const body = await res.json().catch(() => null);
+    if (body?.data) updateAuthUser({
+      fullName: body.data.fullName,
+      phoneNumber: body.data.phoneNumber,
+      role: body.data.role,
+      registrationStatus: body.data.registrationStatus,
+      village: body.data.village,
+    });
+  } catch { /* آخر جلسة معروفة بتفضل لحد المحاولة الجاية */ }
+}
+
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const { status: authStatus, user } = useAuth();
   const isHakim = user?.role === "Hakim";
@@ -206,21 +227,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       }
       // هوية اتحسمت أو حساب اتعدل (دور/تسجيل): جلسة الواجهة
       // تتزامن مع البروفايل فالهيدر والبوابات ما تفضلش قديمة
-      if ((event.eventType === "IdentityReviewed"
+      if (event.eventType === "IdentityReviewed"
           || event.eventType === "UserUpdated"
           || event.eventType === "RegistrationRequestReviewed"
-          || event.eventType === "AccountSecurityChanged") && getToken()) {
-        void apiFetch("/api/users/profile")
-          .then((r) => r.json()).catch(() => null)
-          .then((b) => {
-            if (b?.data) updateAuthUser({
-              fullName: b.data.fullName,
-              phoneNumber: b.data.phoneNumber,
-              role: b.data.role,
-              registrationStatus: b.data.registrationStatus,
-              village: b.data.village,
-            });
-          });
+          || event.eventType === "AccountSecurityChanged") {
+        void refreshSessionProfile();
       }
       if (hakimRef.current && DONATION_PLEDGE_EVENTS.has(event.eventType)) {
         scheduleHakimQueueRefresh();
@@ -240,8 +251,12 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         await rejoin();
         // إعادة اتصال بعد انقطاع: الأحداث اللي فاتت ما بتتلعبش،
         // فبننبه كل المشتركين يعيدوا الجلب بصمت مرة واحدة،
-        // والشارة كمان. أول اتصال ما بيبعتش: البيانات لسه متجابة.
+        // والشارة كمان، والجلسة نفسها تتعاد قراءتها زي باقي
+        // البيانات: لو الحساب اتغير أو اتوقف والصفحة مفتوحة
+        // ما تفضلش على القديم. أول اتصال ما بيبعتش: البيانات
+        // والجلسة لسه متجابين.
         if (hasConnected.current && !stopped) {
+          void refreshSessionProfile();
           void refreshNotifications();
           scheduleHakimQueueRefresh();
           const event: CaseEvent = {
