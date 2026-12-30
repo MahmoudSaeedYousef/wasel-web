@@ -16,9 +16,10 @@ import { API_BASE } from "./api";
 import { apiFetch, getToken, updateAuthUser } from "./client";
 import { useAuth } from "./auth";
 import { egp } from "./format";
+import { fetchHakimQueueCounts } from "./hakim-donations";
 import {
-  eventDedupeKey, NO_DEDUPE_EVENTS, parseCaseEvent, RECONNECTED_EVENT,
-  toastForEvent,
+  DONATION_PLEDGE_EVENTS, eventDedupeKey, NO_DEDUPE_EVENTS,
+  parseCaseEvent, RECONNECTED_EVENT, toastForEvent,
   type AppNotification, type CaseEvent, type LiveToast,
 } from "./realtime-logic";
 
@@ -116,6 +117,24 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     } catch { return false; /* الشارة بتفضل على آخر قيمة معروفة */ }
   }, []);
 
+  // عدّاد طابور الحكيم بيتحسب من القائمة الفعلية (تبرعات وتعهدات
+  // معلقة) وبيتصالح مع كل حدث وإعادة اتصال، مش زيادة بس: لو طلب
+  // اتحسم من جهاز تاني العداد ينقص. فشل الجلب بيخلي آخر قيمة.
+  const queueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshHakimQueueCount = useCallback(async () => {
+    if (!hakimRef.current || !getToken()) return;
+    const c = await fetchHakimQueueCounts().catch(() => null);
+    if (c && c.pendingDonations !== null && c.pendingPledges !== null) {
+      setHakimQueueCount(c.pendingDonations + c.pendingPledges);
+    }
+  }, []);
+  const scheduleHakimQueueRefresh = useCallback(() => {
+    if (queueTimer.current) clearTimeout(queueTimer.current);
+    queueTimer.current = setTimeout(() => {
+      void refreshHakimQueueCount();
+    }, 600);
+  }, [refreshHakimQueueCount]);
+
   const markNotificationRead = useCallback(async (id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
@@ -203,13 +222,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
             });
           });
       }
-      const toast = toastForEvent(event, { isHakim: hakimRef.current }, egp);
-      if (toast) {
-        if (toast.hakimQueue && hakimRef.current) {
-          setHakimQueueCount((c) => c + 1);
-        }
-        pushToast(toast);
+      if (hakimRef.current && DONATION_PLEDGE_EVENTS.has(event.eventType)) {
+        scheduleHakimQueueRefresh();
       }
+      const toast = toastForEvent(event, { isHakim: hakimRef.current }, egp);
+      if (toast) pushToast(toast);
       for (const handler of handlers.current) {
         try { handler(event); } catch { /* مشترك واحد ما يوقعش الباقي */ }
       }
@@ -226,6 +243,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         // والشارة كمان. أول اتصال ما بيبعتش: البيانات لسه متجابة.
         if (hasConnected.current && !stopped) {
           void refreshNotifications();
+          scheduleHakimQueueRefresh();
           const event: CaseEvent = {
             eventType: RECONNECTED_EVENT, caseId: null,
             occurredAt: new Date().toISOString(), version: 1, data: {},
@@ -256,7 +274,21 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
       if (connectionRef.current === connection) connectionRef.current = null;
       void connection.stop().catch(() => {});
     };
-  }, [authStatus, user?.phoneNumber, pushToast, refreshNotifications]);
+  }, [authStatus, user?.phoneNumber, pushToast, refreshNotifications,
+    scheduleHakimQueueRefresh]);
+
+  // العدّاد بيتصالح أول ما الحكيم يدخل، ومع رجوع التبويب للواجهة
+  useEffect(() => {
+    if (!isHakim) { setHakimQueueCount(0); return; }
+    void refreshHakimQueueCount();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshHakimQueueCount();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isHakim, refreshHakimQueueCount]);
 
   // الشارة بتتجدد عند الدخول ورجوع التبويب للواجهة وحدث إشعار جديد
   useEffect(() => {
@@ -306,9 +338,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // فتح صفحة المعلّق ما بيصفّرش العدّاد: هو عدد فعلي، فبيتصالح
+  // من القائمة بدل ما يختفي ولسه فيه طلبات مستنية.
   const clearHakimQueueCount = useCallback(() => {
-    setHakimQueueCount(0);
-  }, []);
+    scheduleHakimQueueRefresh();
+  }, [scheduleHakimQueueRefresh]);
 
   const suppressedKeys = useMemo(() => {
     const set = new Set(toastSuppressed);
@@ -383,3 +417,4 @@ export function useDebouncedRefresh(
     return () => { off(); if (timer) clearTimeout(timer); };
   }, [subscribe]);
 }
+
