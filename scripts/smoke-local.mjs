@@ -1397,6 +1397,29 @@ try {
     "reupload toast goes to hakim pending");
   assert.equal(logic.toastForEvent(reuploaded, { isHakim: false }, egpFmt),
     null, "reupload toast is hakim only");
+  // صندوق الإدارة: تنبيه فوري للحكيم بس، بيفتح قائمة الشغل نفسه،
+  // وتبرع الصندوق ما يعملش تنبيهين مع حدث طلب الدفع العام
+  for (const [ev, href] of [
+    ["CaseNeedReportCreated", "/hakim/admin/case-reports"],
+    ["FeedbackMessageCreated", "/hakim/admin/feedback"],
+    ["RegistrationRequestCreated", "/hakim/admin/registration-requests"],
+    ["PasswordResetRequestCreated", "/hakim/admin/password-reset-requests"],
+    ["FundDonationCreated", "/hakim/donations?tab=pending"],
+  ]) {
+    const evToast = logic.toastForEvent(logic.parseCaseEvent({
+      eventType: ev, caseId: null, occurredAt: "", version: 1,
+      data: { amount: 100 } }), { isHakim: true }, egpFmt);
+    assert.equal(evToast.href, href, `${ev} toast opens its list`);
+    assert.equal(logic.toastForEvent(logic.parseCaseEvent({
+      eventType: ev, caseId: null, occurredAt: "", version: 1,
+      data: { amount: 100 } }), { isHakim: false }, egpFmt), null,
+      `${ev} toast is hakim only`);
+  }
+  assert.equal(logic.toastForEvent(logic.parseCaseEvent({
+    eventType: "DonationPendingCreated", caseId: null, occurredAt: "",
+    version: 1, data: { donationId: "d9", amount: 100 } }),
+    { isHakim: true }, egpFmt), null,
+    "fund pending copy does not double-toast");
   // بانر: الأولوية والإغلاق بيكشف اللي بعده والتأجيل بيخفي مؤقتًا
   const now = Date.now();
   const cands = [
