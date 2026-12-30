@@ -1,15 +1,13 @@
 import Link from "next/link";
 import { fetchCasesPage, fetchSettings, fetchStats } from "@/lib/api";
 import { scanOpenCases } from "@/lib/cases-scan";
-import CaseCard, { CaseAmounts } from "@/components/case-card";
+import CaseCard from "@/components/case-card";
+import FeaturedUrgent from "@/components/featured-urgent";
 import { VillageSun } from "@/components/brand";
 import HomeBanner from "@/components/home-banner";
 import HomeImpact from "@/components/home-impact";
 import LiveStats from "@/components/live-stats";
 import HomeLive from "@/components/home-live";
-import { imageUrl } from "@/lib/api";
-import { confirmedShare, itemTotals, progressShares } from "@/lib/format";
-import type { WaselCase } from "@/lib/types";
 
 // أيقونات خطية بنفس السمك واللون (روح Lucide) بدل الإيموجي،
 // بمسارات المعاينة المعتمدة حرفيًا ومن غير أي مكتبة إضافية.
@@ -39,48 +37,6 @@ const DONATION_TYPES = [
   ["PlatformOperations", "تشغيل المنصة",
     <svg key="i" {...iconProps}><circle cx="12" cy="12" r="3.2" /><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" /></svg>],
 ] as const;
-
-// «حملة الأسبوع» (زي رئيسية التطبيق): أهم حالة عاجلة مفتوحة
-// في كارت كبير، والقسم يختفي خالص لو مفيش عاجلة مفتوحة.
-function FeaturedUrgent({ c }: { c: WaselCase }) {
-  const img = imageUrl(c.defaultImageUrl);
-  // العينية نسبتها باللي اتسلّم من الكميات، زي المؤكد في المالي.
-  const inKind = c.caseType === "PhysicalItem" && (c.items?.length ?? 0) > 0;
-  const totals = inKind ? itemTotals(c.items ?? []) : null;
-  const pct = totals
-    ? Math.round(progressShares(totals.delivered, totals.reserved, totals.target).confirmedPct)
-    : Math.round(confirmedShare(c));
-  const noDonationsYet = totals
-    ? totals.delivered <= 0 && totals.reserved <= 0
-    : c.donorsCount <= 0 && c.collectedAmount <= 0 && c.pledgedAmount <= 0;
-  return (
-    <section className="home-sec home-featured-sec">
-      <article className="home-featured">
-        <div className="home-featured-media">
-          {img ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="thumb" src={img} alt="" loading="lazy" />
-          ) : (
-            <VillageSun className="thumb" />
-          )}
-          {/* زي التطبيق: «حملة الأسبوع» شيب جوه البانر نفسه، مش عنوان فوقه */}
-          <div className="home-featured-tags">
-            <span className="badge home-featured-chip">⚡ حملة الأسبوع</span>
-            <span className="badge urgent home-featured-urgent">عاجلة</span>
-          </div>
-        </div>
-        <div className="home-featured-body">
-          <h3><Link href={`/cases/${c.id}`}>{c.title}</Link></h3>
-          <p className="home-featured-pct">
-            {noDonationsYet ? (inKind ? "كن أول من يتعهد" : "كن أول من يتبرع") : `اكتمل ${pct}٪ من الهدف`}
-          </p>
-          <CaseAmounts c={c} />
-          <Link className="btn btn-primary" href={`/cases/${c.id}#donate`}>تبرع الآن</Link>
-        </div>
-      </article>
-    </section>
-  );
-}
 
 export default async function Home() {
   const [scan, urgentScan, publishedPage, urgentPage, stats, settings] = await Promise.all([
