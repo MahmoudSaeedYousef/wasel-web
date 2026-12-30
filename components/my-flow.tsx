@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
@@ -48,9 +48,14 @@ export default function MyFlow() {
   const registrationPending = authStatus === "authenticated"
     && authUser?.registrationStatus === "PendingApproval";
   const [tab, setTab] = useState<"donations" | "requests">("donations");
+  // بانر الرئيسية بيفتح «أثري» على العملية نفسها: /my?donation=<id>
+  const [targetDonationId, setTargetDonationId] = useState<string | null>(null);
+  const targetHandled = useRef<string | null>(null);
+  const targetScrolled = useRef<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "requests")
-      setTab("requests");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "requests") setTab("requests");
+    setTargetDonationId(params.get("donation"));
   }, []);
   const chooseTab = (t: "donations" | "requests") => {
     setTab(t);
@@ -156,6 +161,31 @@ export default function MyFlow() {
     finally { setRefreshing(false); }
   }, [load]);
 
+  // العملية المطلوبة ممكن تكون في صفحة تانية من السجل: نروح لصفحتها
+  // من غير فلتر، ونفتح رفع المرفق لو هي المعلّقة لاستكماله.
+  useEffect(() => {
+    if (!targetDonationId || state !== "ready"
+        || targetHandled.current === targetDonationId) return;
+    const idx = history.findIndex((d) => d.id === targetDonationId);
+    if (idx < 0) return;
+    targetHandled.current = targetDonationId;
+    setFilter("all");
+    setPage(Math.floor(idx / MY_PAGE_SIZE) + 1);
+    const d = history[idx];
+    if (authStatus === "authenticated" && d.status === "Pending"
+        && d.type !== "InKind" && d.isSuspended)
+      setOpenReceiptId(d.id);
+  }, [targetDonationId, state, history, authStatus]);
+  useEffect(() => {
+    if (!targetDonationId
+        || targetHandled.current !== targetDonationId
+        || targetScrolled.current === targetDonationId) return;
+    const el = document.getElementById(`my-op-${targetDonationId}`);
+    if (!el) return;
+    targetScrolled.current = targetDonationId;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [targetDonationId, state, page, filter, openReceiptId]);
+
   if (tab === "requests") return <div className="panel wide">{tabs}<MyCases /></div>;
   if (state === "loading") return <div className="panel wide">{tabs}بنحمّل أثرك…</div>;
   if (state === "guest") return (
@@ -253,7 +283,8 @@ export default function MyFlow() {
         </div>
       )}
       {pageItems.length ? pageItems.map((d) => (
-        <div key={d.id} className="my-op">
+        <div key={d.id} id={`my-op-${d.id}`}
+          className={`my-op${d.id === targetDonationId ? " target" : ""}`}>
           <div className="my-op-head">
             <h3>{d.caseTitle ?? d.itemName ?? (d.purpose ? PURPOSE_LABEL[d.purpose] ?? d.purpose : "تبرع")}</h3>
             <span className={`badge ${d.isSuspended ? "wait"

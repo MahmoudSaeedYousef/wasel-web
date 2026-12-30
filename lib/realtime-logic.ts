@@ -211,7 +211,8 @@ export function toastForEvent(
       return { id, icon: "📎", title: "تبرعك معلّق لاستكمال المرفقات",
         body: str(d.reason)
           ?? "ارفع المرفق الناقص من أثري، والمبلغ يفضل محجوز لحد ما تكمله.",
-        href: "/my", surfaceKey: null };
+        href: str(d.donationId) ? `/my?donation=${d.donationId}` : "/my",
+        surfaceKey: str(d.donationId) ? `suspended:${d.donationId}` : null };
     }
     case "DonationReceiptUploaded": {
       // إعادة رفع بعد تعليق: الطلب رجع للحكيم يراجعه.
@@ -278,19 +279,23 @@ export function toastForEvent(
 }
 
 // ── بانر الرئيسية الذكي ──────────────────────────────────────────
-// ترتيب النوع هو ترتيب الأولوية نفسه، زي الموبايل بالظبط.
+// ترتيب النوع هو ترتيب الأولوية نفسه: الإجراء المطلوب من المستخدم
+// الأول (استكمال إيصال معلّق، رفع إثبات، تعهد راجع)، وبعده اللي
+// مستني غيره (تعهد عند الحكيم)، ثم النتيجة والمراجعة والتعريف
+// وأقرب حالة.
 export type BannerKind =
-  | "urgentConfirm" | "urgentProof" | "urgentReturned"
-  | "newResult" | "inReview" | "intro" | "noHistory";
+  | "suspendedDonation" | "urgentProof" | "urgentReturned"
+  | "urgentConfirm" | "newResult" | "inReview" | "intro" | "noHistory";
 
 export const BANNER_PRIORITY: Record<BannerKind, number> = {
-  urgentConfirm: 0, urgentProof: 1, urgentReturned: 2,
-  newResult: 3, inReview: 4, intro: 5, noHistory: 6,
+  suspendedDonation: 0, urgentProof: 1, urgentReturned: 2,
+  urgentConfirm: 3, newResult: 4, inReview: 5, intro: 6, noHistory: 7,
 };
 
 export function bannerSnoozeMs(kind: BannerKind): number {
   const hour = 3600_000;
-  if (kind === "urgentConfirm" || kind === "urgentProof") return 2 * hour;
+  if (kind === "suspendedDonation" || kind === "urgentConfirm"
+      || kind === "urgentProof") return 2 * hour;
   if (kind === "urgentReturned" || kind === "newResult") return 12 * hour;
   return 24 * hour;
 }
@@ -342,8 +347,8 @@ export function resolveBanner(
 // ── تحديثاتك ─────────────────────────────────────────────────────
 export interface PersonalUpdate {
   id: string;
-  kind: "pledgeConfirm" | "pledgeProof" | "pledgeReturned"
-    | "newResult" | "inReview" | "archived";
+  kind: "suspendedDonation" | "pledgeConfirm" | "pledgeProof"
+    | "pledgeReturned" | "newResult" | "inReview" | "archived";
   date: string;
   unread: boolean;
   text: string;
@@ -364,6 +369,11 @@ export interface HistoryLike {
   id: string; status: string; date?: string; createdAt?: string;
   caseTitle?: string | null; caseId?: string | null;
   amount?: number | null; itemName?: string | null;
+  // حقول التعليق لاستكمال المرفقات من نفس سجل «أثري»
+  // (/api/donations/my-history)، من غير endpoint أو باك إند جديد.
+  type?: string | null; isSuspended?: boolean;
+  suspensionReason?: string | null; suspendedAtUtc?: string | null;
+  completionDeadlineUtc?: string | null; isSuspensionOverdue?: boolean;
 }
 export interface MyCaseLike {
   id: string; title: string; status: string; createdAt: string;
@@ -387,7 +397,7 @@ export function buildPersonalUpdates(
       items.push({ id, kind: "pledgeConfirm", date: p.confirmDeadline,
         unread: !seen.has(id),
         text: `تعهدك في حالة «${p.caseTitle}» بانتظار مراجعة الحكيم`,
-        detail: itemDetail, actionLabel: "أكمل الآن", actionHref: "/my" });
+        detail: itemDetail, actionLabel: "شوف التعهد", actionHref: "/my" });
     }
     if (p.status === "Verified" && p.requiresProof) {
       const id = `proof:${p.id}`;
@@ -408,7 +418,27 @@ export function buildPersonalUpdates(
   for (const d of history) {
     const status = d.status.trim().toLowerCase();
     const date = d.date ?? d.createdAt ?? "";
-    if (status === "delivered" || status === "verified") {
+    if (status === "pending" && d.isSuspended && d.type !== "InKind") {
+      // معلّق لاستكمال المرفقات: إجراء على المستخدم ومهلته ٧٢ ساعة،
+      // فهو أول مرشح بانر، والأقرب لنهاية المهلة الأول.
+      const id = `suspended:${d.id}`;
+      const deadline = d.completionDeadlineUtc ?? null;
+      const reason = (d.suspensionReason ?? "").trim();
+      const where = d.caseTitle ? ` لحالة «${d.caseTitle}»` : "";
+      const when = d.isSuspensionOverdue
+        ? "عدت مهلة الإكمال (٧٢ ساعة) والطلب رجع للحكيم يحسمه، ومفيش رفض تلقائي."
+        : deadline
+          ? `كمّل المرفق قبل ${arabicDateSafe(deadline)} (٧٢ ساعة من التعليق).`
+          : "كمّل المرفق الناقص عشان الطلب يرجع للحكيم.";
+      items.push({ id, kind: "suspendedDonation",
+        date: deadline ?? d.suspendedAtUtc ?? date,
+        unread: !seen.has(id),
+        text: `تبرعك${where} معلّق لاستكمال المرفقات والمبلغ محجوز.`
+          + (reason ? ` الناقص: ${reason}.` : "") + ` ${when}`,
+        detail: d.amount ? egp(d.amount) : null,
+        actionLabel: "كمّل إرفاق الإيصال",
+        actionHref: `/my?donation=${d.id}` });
+    } else if (status === "delivered" || status === "verified") {
       const id = `result:${d.id}`;
       items.push({ id, kind: "newResult", date, unread: !seen.has(id),
         text: status === "delivered"
@@ -453,7 +483,11 @@ export function bannerCandidatesFromUpdates(
 ): BannerCandidate[] {
   const out: BannerCandidate[] = [];
   for (const u of updates) {
-    if (u.kind === "pledgeConfirm") {
+    if (u.kind === "suspendedDonation") {
+      out.push({ kind: "suspendedDonation", eventKey: u.id, seenKey: null,
+        sortValue: Date.parse(u.date) || Number.MAX_SAFE_INTEGER,
+        text: u.text, actionLabel: u.actionLabel, actionHref: u.actionHref });
+    } else if (u.kind === "pledgeConfirm") {
       const pledgeId = u.id.slice("pledge:".length);
       out.push({ kind: "urgentConfirm", eventKey: `confirm:${pledgeId}`,
         seenKey: null, sortValue: Date.parse(u.date) || 0,
