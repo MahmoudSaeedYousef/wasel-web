@@ -758,14 +758,10 @@ footer.site a{color:#fff;text-decoration:none}
 }
 
 /* تركيز الرئيسية على الصغير (قرار محمود 2026-12-28): مع حملة أسبوع
-   الشبكة وعنوانها يختفوا تحت 860px ويبقى زر «كل الحالات» بس،
-   والشاشة الكبيرة بالشبكة كاملة زي ما هي */
-.home-cases-all{margin-top:22px}
+   قسم الحالات يختفي تحت 860px وتبقى الحملة بس (زر «كل الحالات»
+   اتشال بقرار محمود 2026-12-30)، والكبيرة بالشبكة كاملة زي ما هي */
 @media (max-width:860px){
-  .home-cases-sec-focus{padding:6px 0 18px}
-  .home-cases-sec-focus h2,.home-cases-sec-focus .section-sub,
-  .home-cases-sec-focus .cards,.home-cases-sec-focus .notice{display:none}
-  .home-cases-sec-focus .home-cases-all{margin-top:0}
+  .home-cases-sec-focus{display:none}
 }
 
 /* أثري: كل عملية (تبرع أو تعهد) كارت منفصل بحدود ومسافة واضحة،
