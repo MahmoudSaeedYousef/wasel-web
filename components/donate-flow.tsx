@@ -226,6 +226,17 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
 
   const locked = !!queue?.queueRequired && !queue.isActive && !result && !paidMode;
   const queueState = queue?.state;
+  // «أتممت الدفع بالفعل» يظهر في سياقه بس زي الموبايل (قرار محمود
+  // 2026-12-30): الشيت مقفول بالطابور، أو المهلة انتهت، أو الحالة
+  // اكتملت/مستنية تأكيد، أو الباك إند سامح بتسجيل الدفع الفعلي، أو
+  // المبلغ أكبر من المتبقي. في التدفق العادي ما يظهرش، فالمتبرع اللي
+  // لسه ما حوّلش ما يحتارش بين زرين شبه بعض. والوضع نفسه لو مفتوح
+  // الزر يفضل عشان «رجوع للتبرع العادي».
+  const showPaidToggle = paidMode || locked
+    || queue?.canRegisterAlreadyPaid === true
+    || queueState === "expired" || queueState === "case_completed"
+    || queueState === "awaiting_confirmation"
+    || (!!waselCase && amt > remaining);
 
   async function submit(paidAlready: boolean) {
     if (submitting.current) return;
@@ -583,7 +594,7 @@ export default function DonateFlow({ waselCase, methods, methodsError, initialPu
           </div>
         </div>
       </fieldset>
-      {waselCase && !covered && (
+      {waselCase && !covered && showPaidToggle && (
         <>
           {locked && !paidMode && (
             <p style={{ fontSize: 14, color: "#5B6B70", marginTop: 12 }}>

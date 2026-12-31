@@ -197,6 +197,23 @@ try {
     "covered case must show already-paid path");
   assert.ok(coveredPage.includes("أتممت الدفع بالفعل"),
     "covered case must show already-paid submit");
+  // قرار محمود 2026-12-30: زر «أتممت الدفع بالفعل» في سياقه بس زي
+  // الموبايل، مش دايمًا. التدفق العادي (حالة مفتوحة بلا طابور مقفول
+  // وبلا مبلغ أكبر من المتبقي) ما يظهرش فيه الزر، وسياقاته في المصدر:
+  // قفل طابور/مهلة/اكتمال/canRegisterAlreadyPaid/مبلغ أكبر من المتبقي.
+  const normalCasePage = await (await fetch(`${WEB}/cases/${caseId}`)).text();
+  assert.ok(normalCasePage.includes("تبرع للحالة دي")
+    && !normalCasePage.includes(">أتممت الدفع بالفعل<"),
+    "normal flow must not show already-paid toggle");
+  const donateFlowSrc = readFileSync("components/donate-flow.tsx", "utf8");
+  assert.ok(donateFlowSrc.includes("const showPaidToggle = paidMode || locked")
+    && donateFlowSrc.includes("queue?.canRegisterAlreadyPaid === true")
+    && donateFlowSrc.includes('queueState === "expired"')
+    && donateFlowSrc.includes('queueState === "case_completed"')
+    && donateFlowSrc.includes('queueState === "awaiting_confirmation"')
+    && donateFlowSrc.includes("amt > remaining")
+    && donateFlowSrc.includes("waselCase && !covered && showPaidToggle"),
+    "already-paid toggle contexts missing");
   const casesPage = await (await fetch(`${WEB}/cases`)).text();
   assert.ok(casesPage.includes("مفتوحة للتبرع") && casesPage.includes("رتّب حسب"),
     "cases page missing server filters/sort");
